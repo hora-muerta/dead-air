@@ -9,7 +9,7 @@
         "command": "npm run check:audio"
       },
       "description": "Checks loudness and length of every clip after the audio build.",
-      "matcher": "public/audio/manifest\\.json$",
+      "matcher": "(public/audio/.*|story/cast\\.json)$",
       "timeout": 60,
       "enabled": true
     }

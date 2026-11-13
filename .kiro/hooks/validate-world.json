@@ -6,7 +6,7 @@
       "trigger": "PostFileSave",
       "action": {
         "type": "command",
-        "command": "npm run validate:world && npm run check:content"
+        "command": "npm run validate:world && npm run check:content && npm test"
       },
       "description": "Re-validates the story graph when a station file is saved.",
       "matcher": "story/[^/]+\\.json$",

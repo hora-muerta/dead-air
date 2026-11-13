@@ -14,7 +14,8 @@ A log of the sessions where Kiro did the work: mode, model, and what changed. Ne
   - Ran the test suite (13 files, 116 tests, all passing) and the linter (clean).
   - Added this journal.
   - Added four workspace skills in `.kiro/skills/`: `security-gate`, `mirror-review`, `voice-direction` and `demo-video`.
-  - Added four agent hooks in `.kiro/hooks/` (`validate-world`, `audio-gate`, `a11y-review`, `privacy-gate`) and the `npm run check:audio` gate (170 clips pass). Task 15.1 stays open: the hooks do not yet run the graph property tests or watch `story/cast.json`.
+  - Added four agent hooks in `.kiro/hooks/` (`validate-world`, `audio-gate`, `a11y-review`, `privacy-gate`) and the `npm run check:audio` gate (170 clips pass).
+  - Closed task 15.1: `validate-world` now also runs `npm test` (graph property tests) on `story/*.json` saves, and `audio-gate` now fires on any save under `public/audio/` or on `story/cast.json`.
 
 ## 12 Nov 2026: spec, steering, engine and voices (earlier work)
 

@@ -293,7 +293,7 @@ Requirements 1 to 10 read "Station" as "World" and "scene" as "node" (see the sc
     - _Requirements: 8.1, 8.2, 10.1, 10.3, 5.4_
 
 - [ ] 15. Kiro hooks
-  - [ ] 15.1 Add the save hooks
+  - [x] 15.1 Add the save hooks
     - `.kiro/hooks/graph-tests-on-save.json`: runs the graph property tests when `story/*.json` is saved
     - `.kiro/hooks/audio-checks-on-save.json`: runs the audio checks when `public/audio/**` or `story/cast.json` changes
     - _Requirements: 10.3_
