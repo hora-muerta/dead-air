@@ -18,6 +18,7 @@ import { WebSpeechRecognizer } from '../adapters/web-speech.ts';
 import { LiveLlmMapper, liveGuideUrl } from '../adapters/live-llm-mapper.ts';
 import { UI } from './i18n.ts';
 import { segmentsFor, type Segment, type SegmentEvent } from './segments.ts';
+import { createFailureNotice, playSentence } from './sentence.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -101,15 +102,12 @@ function segmentsOf(e: SegmentEvent): Segment[] {
 }
 
 let lastSentence: Segment[] = [];
-let audioFailureShown = false; // true from the first missing clip until Retry (R13.7: announce once)
-
-function onAudioMissing(): void {
-  if (audioFailureShown) return;
-  audioFailureShown = true;
-  status(ui().audioFailed);
-  $('btn-retry').hidden = false;
-}
-
+// R13.7: announce once from the first missing clip until Retry.
+const failure = createFailureNotice({
+  announce: status,
+  message: () => ui().audioFailed,
+  get retry() { return $('btn-retry'); },
+});
 /** Waits `ms`, ending early when a newer sentence starts. Gives a caption without audio time to be read. */
 function readPause(ms: number, token: number): Promise<void> {
   return new Promise((resolve) => {
@@ -119,33 +117,26 @@ function readPause(ms: number, token: number): Promise<void> {
   });
 }
 
-/** Plays the Segments one after another. Each caption is set when its clip starts. Returns false when cut short. */
+/** Plays the Segments one after another (see sentence.ts). Returns false when cut short. */
 async function speak(segments: Segment[]): Promise<boolean> {
   const token = ++speechToken;
   mixer.stopNarration();
   lastSentence = segments;
   narrating = segments.length > 0;
-  const caption = $('caption');
-  for (const seg of segments) {
-    if (token !== speechToken) return false;
-    const result = await mixer.playNarration(seg.ref, s.lang, seg.text, () => {
-      if (token === speechToken) caption.textContent = seg.text;
-    });
-    if (token !== speechToken) return false;
-    if (result === 'missing') {
-      caption.textContent = seg.text;
-      onAudioMissing();
-      await readPause(Math.min(4000, 600 + seg.text.length * 45), token);
-    }
-  }
-  narrating = false;
-  return true;
+  const done = await playSentence(segments, s.lang, {
+    playNarration: (ref, l, text, onStart) => mixer.playNarration(ref, l, text, onStart),
+    caption: $('caption'),
+    isCurrent: () => token === speechToken,
+    onMissing: failure.onMissing,
+    pause: (ms) => readPause(ms, token),
+  });
+  if (done) narrating = false;
+  return done;
 }
 
 async function retryAudio(): Promise<void> {
   await narration.reload();
-  audioFailureShown = false;
-  $('btn-retry').hidden = true;
+  failure.reset();
   $('surface').focus({ preventScroll: true });
   void speak(lastSentence);
 }

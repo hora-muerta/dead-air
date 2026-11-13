@@ -1,9 +1,17 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { SOUNDS, impulseResponse } from '../src/adapters/procedural-sounds.ts';
 import { classifyStroke, keyToAction, tapsToAction, SWIPE_PX } from '../src/adapters/touch-keyboard.ts';
 import { parseWorld } from '../src/engine/serialize.ts';
+import { catalog, ROOT } from '../tools/line-catalog.ts';
+import { segmentsFor, type Segment } from '../src/player/segments.ts';
+import { createFailureNotice, playSentence, type SentenceDeps } from '../src/player/sentence.ts';
+import { WebAudioSpatialMixer, type NarrationSource } from '../src/adapters/web-audio-mixer.ts';
+import { exitLabelKey, optionNumberKey } from '../src/engine/assets.ts';
+import { UI } from '../src/player/i18n.ts';
+import type { Lang, World } from '../src/engine/types.ts';
 
 const worlds = ['tower', 'maze', 'booth'].map((w) => parseWorld(readFileSync(`story/${w}.json`, 'utf8')));
 
@@ -95,4 +103,258 @@ describe('palette contrast >= 4.5:1 (Req 5.2)', () => {
     it(`${fg} on bg`, () => { expect(ratio(v(fg), v('bg'))).toBeGreaterThanOrEqual(4.5); });
     it(`${fg} on button bg`, () => { expect(ratio(v(fg), '#14100b')).toBeGreaterThanOrEqual(4.5); });
   }
+});
+
+// ---- Player units (voice-mcp 7.4; R13.1, R13.2, R13.5, R13.7, R13.9). Node env, no DOM: minimal fakes only ----
+const load = (id: string): World => JSON.parse(readFileSync(join(ROOT, 'story', `${id}.json`), 'utf8')) as World;
+const lines = catalog();
+const texts = new Map(lines.map((l) => [l.id, l.text]));
+const refs = (segs: Segment[]): string[] => segs.map((s) => s.ref);
+
+// ---- The mapping table of the design ("Player change"), one example per row ----
+describe('segmentsFor: one example per row of the mapping table', () => {
+  const maze = load('maze');
+  const booth = load('booth');
+  const node = Object.values(maze.nodes).find((n) => n.exits.length >= 2)!;
+  const ids = node.exits.slice(0, 2).map((e) => e.id);
+  const ctx = (lang: Lang) => ({ world: maze, node, lang, texts });
+  const label = (id: string, lang: Lang) => `${exitLabelKey(maze.id, node.id, id)}/${lang}`;
+
+  it('play_narration and play_hint: the world clip', () => {
+    const ref = node.narration.en.audio;
+    expect(refs(segmentsFor({ kind: 'play_narration', ref }, ctx('en')))).toEqual([ref]);
+    const hint = node.hints[0];
+    if (hint) expect(refs(segmentsFor({ kind: 'play_hint', ref: hint.audio.es }, ctx('es')))).toEqual([hint.audio.es]);
+  });
+  it('announce without sys: none', () => {
+    expect(segmentsFor({ kind: 'announce', text: 'x' }, ctx('en'))).toEqual([]);
+  });
+  it('announce no_way and no_exits', () => {
+    expect(refs(segmentsFor({ kind: 'announce', text: 'x', sys: { kind: 'no_way' } }, ctx('en')))).toEqual(['sys/no_way/en']);
+    expect(refs(segmentsFor({ kind: 'announce', text: 'x', sys: { kind: 'no_exits' } }, ctx('es')))).toEqual(['sys/no_exits/es']);
+  });
+  it('announce options: header, then number word and label for each exit', () => {
+    const got = refs(segmentsFor({ kind: 'announce', text: 'x', sys: { kind: 'options', exitIds: ids } }, ctx('en')));
+    expect(got).toEqual(['sys/options/en', `${optionNumberKey(1)}/en`, label(ids[0]!, 'en'), `${optionNumberKey(2)}/en`, label(ids[1]!, 'en')]);
+  });
+  it('announce exit: the exit label', () => {
+    expect(refs(segmentsFor({ kind: 'announce', text: 'x', sys: { kind: 'exit', exitId: ids[0]! } }, ctx('es')))).toEqual([label(ids[0]!, 'es')]);
+  });
+  it('announce intensity: one, two or three', () => {
+    const got = ([1, 2, 3] as const).map((level) => refs(segmentsFor({ kind: 'announce', text: 'x', sys: { kind: 'intensity', level } }, ctx('en'))));
+    expect(got).toEqual([['sys/intensity/one/en'], ['sys/intensity/two/en'], ['sys/intensity/three/en']]);
+  });
+  it('reask', () => {
+    expect(refs(segmentsFor({ kind: 'reask' }, ctx('en')))).toEqual(['sys/reask/en']);
+  });
+  it('clarify: sys/clarify, then label, sys/or, label; go: gives an exit label, others sys/cmd, duplicates removed', () => {
+    const got = refs(segmentsFor({ kind: 'clarify', candidates: [`go:${ids[0]}`, 'turn:-90', 'turn:90', 'advance', 'act', 'listen', 'turn:90', `go:${ids[0]}`] }, ctx('en')));
+    expect(got).toEqual([
+      'sys/clarify/en', label(ids[0]!, 'en'), 'sys/or/en', 'sys/cmd/turn_left/en', 'sys/or/en', 'sys/cmd/turn_right/en',
+      'sys/or/en', 'sys/cmd/advance/en', 'sys/or/en', 'sys/cmd/act/en', 'sys/or/en', 'sys/cmd/listen/en',
+    ]);
+  });
+  it('clarify with global: candidates gives sys/cmd/<name>', () => {
+    const got = refs(segmentsFor({ kind: 'clarify', candidates: ['global:repeat', 'global:help', 'global:menu'] }, ctx('en')));
+    expect(got).toEqual(['sys/clarify/en', 'sys/cmd/repeat/en', 'sys/or/en', 'sys/cmd/help/en', 'sys/or/en', 'sys/cmd/menu/en']);
+  });
+  it('touch-choices notice', () => {
+    expect(refs(segmentsFor({ kind: 'touch_choices' }, ctx('es')))).toEqual(['sys/touch_choices/es']);
+  });
+  it('bulletin: world clips plus live:name, or the noName clip alone', () => {
+    const b = booth.bulletin!;
+    const c = { world: booth, node: booth.nodes[booth.startNodeId]!, lang: 'en' as Lang, texts };
+    expect(refs(segmentsFor({ kind: 'bulletin' }, { ...c, liveName: 'Ana, from Lima.' }))).toEqual([b.intro.en.audio, 'live:name', b.outro.en.audio]);
+    expect(refs(segmentsFor({ kind: 'bulletin' }, c))).toEqual([b.noName.en.audio]);
+  });
+});
+
+// ---- Playback with the real mixer and fakes ----
+interface FakeSynth { speak: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn>; getVoices: ReturnType<typeof vi.fn> }
+interface FakeEl { textContent: string | null; hidden: boolean }
+
+/** A mixer wired to a fake AudioContext. Clips in `available` play (and end on a microtask); all others are missing. */
+function makeMixer(available: ReadonlySet<string>) {
+  const log = { active: 0, maxActive: 0, started: [] as string[] };
+  const param = { setTargetAtTime: () => {} };
+  const ctx = {
+    currentTime: 0,
+    createBufferSource() {
+      const src = {
+        buffer: null as unknown, onended: null as null | (() => void), connect: () => {}, stop: () => {},
+        start() {
+          log.active += 1;
+          log.maxActive = Math.max(log.maxActive, log.active);
+          log.started.push(String(src.buffer));
+          queueMicrotask(() => { log.active -= 1; src.onended?.(); });
+        },
+      };
+      return src;
+    },
+  };
+  const source: NarrationSource = { load: async (ref) => (available.has(ref) ? (ref as unknown as AudioBuffer) : null) };
+  const mixer = new WebAudioSpatialMixer(source);
+  Object.assign(mixer as unknown as Record<string, unknown>, {
+    ctx, narrIn: {}, ambBus: { gain: param }, staticGain: { gain: param }, style: 'behind',
+  });
+  return { mixer, log };
+}
+
+/** Fake #caption: records every text written to it. */
+class FakeCaption {
+  history: (string | null)[] = [];
+  private t: string | null = '';
+  set textContent(v: string | null) { this.t = v; this.history.push(v); }
+  get textContent(): string | null { return this.t; }
+}
+
+function makePage(mixer: WebAudioSpatialMixer, lang: Lang = 'en') {
+  const caption = new FakeCaption();
+  const retry: FakeEl = { textContent: '', hidden: true };
+  const announced: string[] = [];
+  const notice = createFailureNotice({ announce: (t) => announced.push(t), message: () => UI[lang].audioFailed, retry });
+  const deps: SentenceDeps = {
+    playNarration: (ref, l, text, onStart) => mixer.playNarration(ref, l, text, onStart),
+    caption, isCurrent: () => true, onMissing: notice.onMissing, pause: async () => {},
+  };
+  return { caption, retry, announced, notice, deps };
+}
+
+describe('playSentence', () => {
+  let synth: FakeSynth;
+  beforeEach(() => {
+    synth = {
+      speak: vi.fn((u: { onend?: () => void }) => { queueMicrotask(() => u.onend?.()); }),
+      cancel: vi.fn(),
+      getVoices: vi.fn(() => [{ name: 'local-en', lang: 'en-US', localService: true }, { name: 'local-es', lang: 'es-MX', localService: true }]),
+    };
+    vi.stubGlobal('speechSynthesis', synth);
+    vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; onend?: () => void; onerror?: () => void; constructor(t: string) { this.text = t; } });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const optionsSentence = (): Segment[] => {
+    const w = load('maze');
+    const n = Object.values(w.nodes).find((x) => x.exits.length >= 2)!;
+    return segmentsFor({ kind: 'announce', text: 'x', sys: { kind: 'options', exitIds: n.exits.slice(0, 2).map((e) => e.id) } }, { world: w, node: n, lang: 'en', texts });
+  };
+
+  it('plays the clips in sentence order, never two at once, and sets each caption when its clip starts (R13.1, R13.5)', async () => {
+    const segs = optionsSentence();
+    expect(segs).toHaveLength(5);
+    const { mixer, log } = makeMixer(new Set(refs(segs)));
+    const page = makePage(mixer);
+    expect(await playSentence(segs, 'en', page.deps)).toBe(true);
+    expect(log.started).toEqual(refs(segs));
+    expect(log.maxActive).toBe(1);
+    expect(page.caption.history).toEqual(segs.map((s) => s.text));
+    expect(page.announced).toEqual([]);
+    expect(page.retry.hidden).toBe(true);
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it('a missing clip shows the caption, announces once, shows Retry and never calls speechSynthesis.speak (R13.7, R13.2)', async () => {
+    const segs = optionsSentence();
+    const { mixer, log } = makeMixer(new Set()); // Manifest empty or missing
+    const page = makePage(mixer);
+    expect(await playSentence(segs, 'en', page.deps)).toBe(true);
+    expect(log.started).toEqual([]);
+    expect(page.caption.history).toEqual(segs.map((s) => s.text));
+    expect(page.announced).toEqual([UI.en.audioFailed]); // once, although five clips failed
+    expect(page.retry.hidden).toBe(false);
+    expect(synth.speak).not.toHaveBeenCalled();
+    expect(synth.getVoices).not.toHaveBeenCalled();
+  });
+
+  it('one clip failing in the middle: its text becomes the caption, the rest still play, one announcement', async () => {
+    const segs = optionsSentence();
+    const gone = segs[2]!.ref;
+    const { mixer, log } = makeMixer(new Set(refs(segs).filter((r) => r !== gone)));
+    const page = makePage(mixer);
+    await playSentence(segs, 'en', page.deps);
+    expect(log.started).toEqual(refs(segs).filter((r) => r !== gone));
+    expect(page.caption.history).toEqual(segs.map((s) => s.text));
+    expect(page.announced).toHaveLength(1);
+    expect(page.retry.hidden).toBe(false);
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it('Retry resets the notice: the button hides and the next failure announces again', async () => {
+    const segs = optionsSentence().slice(0, 2);
+    const { mixer } = makeMixer(new Set());
+    const page = makePage(mixer);
+    await playSentence(segs, 'en', page.deps);
+    expect(page.announced).toHaveLength(1);
+    page.notice.reset();
+    expect(page.retry.hidden).toBe(true);
+    await playSentence(segs, 'en', page.deps);
+    expect(page.announced).toHaveLength(2);
+    expect(page.retry.hidden).toBe(false);
+  });
+
+  it('a newer sentence cuts the old one short and later clips are not played', async () => {
+    const segs = optionsSentence();
+    const { mixer, log } = makeMixer(new Set(refs(segs)));
+    const page = makePage(mixer);
+    let current = true;
+    const done = await playSentence(segs, 'en', { ...page.deps, isCurrent: () => current, playNarration: async (r, l, t, s) => { const out = await page.deps.playNarration(r, l, t, s); current = false; return out; } });
+    expect(done).toBe(false);
+    expect(log.started).toHaveLength(1);
+  });
+
+  it('live:name is the only ref that reaches speechSynthesis, with or without clips around it (R13.2, R13.3)', async () => {
+    const booth = load('booth');
+    const node = booth.nodes[booth.startNodeId]!;
+    const segs = segmentsFor({ kind: 'bulletin' }, { world: booth, node, lang: 'en', texts, liveName: 'Ana, from Lima.' });
+    for (const available of [new Set(refs(segs)), new Set<string>()]) {
+      synth.speak.mockClear();
+      const { mixer } = makeMixer(available);
+      const page = makePage(mixer);
+      await playSentence(segs, 'en', page.deps);
+      expect(synth.speak).toHaveBeenCalledTimes(1);
+      expect((synth.speak.mock.calls[0]![0] as { text: string }).text).toBe('Ana, from Lima.');
+    }
+  });
+
+  it('live:name with no local voice is not spoken and stays in the caption (R13.13)', async () => {
+    synth.getVoices.mockReturnValue([{ name: 'remote', lang: 'en-US', localService: false }]);
+    const { mixer } = makeMixer(new Set());
+    const page = makePage(mixer);
+    await playSentence([{ ref: 'live:name', text: 'Ana, from Lima.' }], 'en', page.deps);
+    expect(synth.speak).not.toHaveBeenCalled();
+    expect(page.caption.history).toEqual(['Ana, from Lima.']);
+  });
+
+  it('no Line_Catalog ref reaches speechSynthesis.speak, with a clip or without, in both languages', async () => {
+    for (const available of ['all', 'none'] as const) {
+      const { mixer } = makeMixer(available === 'all' ? new Set(lines.map((l) => l.id)) : new Set());
+      const page = makePage(mixer);
+      for (const l of lines) await playSentence([{ ref: l.id, text: l.text }], l.lang, page.deps);
+    }
+    expect(synth.speak).not.toHaveBeenCalled();
+    expect(synth.getVoices).not.toHaveBeenCalled();
+  });
+
+  it('with no AudioContext at all (audio never started) a clip is missing and nothing is spoken', async () => {
+    const mixer = new WebAudioSpatialMixer(null);
+    const page = makePage(mixer);
+    await playSentence([{ ref: 'sys/reask/en', text: texts.get('sys/reask/en')! }], 'en', page.deps);
+    expect(page.retry.hidden).toBe(false);
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+});
+
+describe('createFailureNotice', () => {
+  it('announces once per failure run and toggles the button', () => {
+    const retry = { hidden: true };
+    const out: string[] = [];
+    const n = createFailureNotice({ announce: (t) => out.push(t), message: () => 'm', retry });
+    n.onMissing(); n.onMissing(); n.onMissing();
+    expect(out).toEqual(['m']);
+    expect(retry.hidden).toBe(false);
+    n.reset();
+    expect(retry.hidden).toBe(true);
+    n.onMissing();
+    expect(out).toEqual(['m', 'm']);
+  });
 });

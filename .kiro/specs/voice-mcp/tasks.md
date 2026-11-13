@@ -118,7 +118,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - _Requirements: R1.8, R1.12, R3.5, R5.10, R7.1, R7.2, R7.3, R7.4, R7.5, R7.6, R7.9, R7.10, R7.11, R7.12, R7.13, R9.5, R12.1, R12.2, R14.2, R14.3_
   - Checkpoint: `npm test`, `npm run lint` and `npm run typecheck` pass. Ask the user if questions arise.
 
-- [ ] 7. Player: segments, captions and Retry
+- [x] 7. Player: segments, captions and Retry
   - [x] 7.1 Tag system announces in the engine
     - `src/engine/types.ts`: `SysSay` and optional `announce.sys`. `src/engine/step.ts`: set it at the five system announce sites. `text` stays; the engine stays pure.
     - _Requirements: R13.1, R13.9_
@@ -131,7 +131,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - `index.html`: `#btn-retry`, a real `<button>`, hidden by default, reachable by keyboard and screen reader.
     - `src/player/i18n.ts`: remove `reask`, `clarify`, `or`, `touchChoices` and `draftVoice`; add `audioFailed` and `retry` in en and es.
     - _Requirements: R13.1, R13.2, R13.3, R13.4, R13.5, R13.7, R13.8, R13.13_
-  - [ ] 7.4 Write Player tests
+  - [x] 7.4 Write Player tests
     - `test/voice-lines.test.ts`: for all stations, nodes, intensities 1 to 3, both languages and every allowed intent, every Segment from `segmentsFor` except `live:name` is a Line_Catalog entry. The release gate of task 8 then requires a Manifest clip for each.
     - `test/player-units.test.ts`: one example per row of the mapping table; a missing clip shows the caption, announces once, shows Retry and never calls `speechSynthesis`: no ref other than `live:name` reaches `speechSynthesis`, with or without a clip.
     - _Requirements: R13.1, R13.2, R13.5, R13.7, R13.9_

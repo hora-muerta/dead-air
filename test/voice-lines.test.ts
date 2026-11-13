@@ -1,11 +1,14 @@
 // Exhaustive checks over the real Line_Catalog (voice-mcp R4.3 to R4.7, R4.9 to R4.14).
 // Example tests, no randomness. Later tasks append their own describe blocks to this file.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { catalog, ROOT } from '../tools/line-catalog.ts';
 import { clipFile } from '../src/engine/assets.ts';
-import type { Line, SystemLinesFile } from '../src/engine/types.ts';
+import type { GameState, Heading, Intent, Lang, Level, Line, Node, SystemLinesFile, World } from '../src/engine/types.ts';
+import { initialState, step } from '../src/engine/step.ts';
+import { segmentsFor, type SegmentEvent } from '../src/player/segments.ts';
+import { GLOBAL_COMMANDS, normalize } from '../src/intent/matcher.ts';
 
 const lines: Line[] = catalog();
 const spoken = lines.filter((l) => l.kind === 'system_phrase' || l.kind === 'bulletin_stinger');
@@ -227,6 +230,105 @@ describe('Bulletin_Name_Stinger holds no name and no placeholder (R4.14)', () =>
         const caps = rest.filter((w) => /^\p{Lu}/u.test(w) && w !== 'I');
         expect(caps, l.id).toEqual([]);
       }
+    }
+  });
+});
+
+// ---- Player coverage (voice-mcp 7.4, R13.9): every Segment the Player can request is a Line_Catalog entry ----
+describe('every Segment the Player can request is a Line_Catalog entry (R13.9)', () => {
+  const catalogIds = new Set(lines.map((l) => l.id));
+  const worlds: World[] = readdirSync(join(ROOT, 'story'))
+    .filter((f) => /^(tower|maze|booth|cemetery)\.json$/.test(f))
+    .map((f) => JSON.parse(readFileSync(join(ROOT, 'story', f), 'utf8')) as World);
+  const texts = new Map(lines.map((l) => [l.id, l.text]));
+  const LANGS: Lang[] = ['en', 'es'];
+  const LEVELS: Level[] = [1, 2, 3];
+  const HEADINGS: Heading[] = [0, 90, 180, 270];
+
+  /** Intents the engine accepts at a node, including wrong, empty and unknown-exit cases. */
+  function intentsAt(w: World, n: Node, lang: Lang): Intent[] {
+    const cands = [
+      ...n.exits.map((e) => `go:${e.id}`), 'turn:90', 'turn:-90', 'advance', 'act', 'listen',
+      ...Object.keys(GLOBAL_COMMANDS[lang]).map((p) => `global:${normalize(p)}`),
+    ];
+    const out: Intent[] = [
+      { type: 'turn', deltaDeg: 90 }, { type: 'turn', deltaDeg: -90 },
+      { type: 'advance' }, { type: 'act' }, { type: 'listen' }, { type: 'repeat' }, { type: 'menu' }, { type: 'help' },
+      { type: 'set_lang', lang: 'en' }, { type: 'set_lang', lang: 'es' },
+      ...LEVELS.map((level): Intent => ({ type: 'set_intensity', level })),
+      { type: 'go', exitId: '__no_such_exit__' },
+      ...n.exits.map((e): Intent => ({ type: 'go', exitId: e.id })),
+      { type: 'ambiguous', candidates: cands },
+      { type: 'none' },
+      { type: 'answer', text: 'zzz no answer' },
+      { type: 'tick', dtSec: 100000 },
+    ];
+    if (n.lock) for (const a of [...n.lock.answers.en, ...n.lock.answers.es]) out.push({ type: 'answer', text: a });
+    return out;
+  }
+
+  /** Every state the engine can be in at a node: each facing, each intensity, each count of unmatched answers. */
+  function statesAt(w: World, n: Node, lang: Lang, level: Level): GameState[] {
+    const out: GameState[] = [];
+    for (const facingDeg of HEADINGS) for (const unmatchedCount of [0, 1]) for (const playerName of [null, 'Ana']) {
+      out.push({
+        worldId: w.id, nodeId: n.id, facingDeg, lang, intensity: level, visited: [n.id], idleSec: 0, hintsGiven: 0,
+        unmatchedCount, ended: null, unlocked: [], playerName, events: [],
+      });
+    }
+    // A solved lock opens the exit it guards; an ended game bumps.
+    if (n.lock) out.push({ ...out[0]!, unlocked: [n.lock.id] });
+    out.push({ ...out[0]!, ended: { endingId: 'x', escaped: false } });
+    return out;
+  }
+
+  let checked = 0;
+  const bad: string[] = [];
+  function check(label: string, ev: SegmentEvent, w: World, node: Node, lang: Lang): void {
+    for (const liveName of [null, 'Ana, from Lima.']) {
+      for (const seg of segmentsFor(ev, { world: w, node, lang, texts, liveName })) {
+        checked += 1;
+        if (seg.ref === 'live:name') continue;
+        if (!catalogIds.has(seg.ref)) bad.push(`${w.id}/${node.id} ${lang} ${label}: ${seg.ref}`);
+      }
+    }
+  }
+
+  it('holds for every world, node, intensity 1 to 3, language and intent the engine accepts', () => {
+    for (const w of worlds) for (const n of Object.values(w.nodes)) for (const lang of LANGS) for (const level of LEVELS) {
+      for (const st of statesAt(w, n, lang, level)) {
+        for (const intent of intentsAt(w, n, lang)) {
+          const next = step(w, st, intent);
+          const after = w.nodes[next.nodeId]!;
+          for (const ev of next.events) check(`${intent.type}:${ev.kind}`, ev, w, after, next.lang);
+        }
+      }
+      check('touch_choices', { kind: 'touch_choices' }, w, n, lang);
+      check('reask', { kind: 'reask' }, w, n, lang);
+    }
+    expect(bad).toEqual([]);
+    expect(checked).toBeGreaterThan(1000);
+  });
+
+  it('holds for the opening events of every world, language and intensity', () => {
+    for (const w of worlds) for (const lang of LANGS) for (const level of LEVELS) {
+      for (const playerName of [null, 'Ana']) {
+        const s0 = { ...initialState(w, lang, playerName), intensity: level };
+        for (const ev of s0.events) check(`initial:${ev.kind}`, ev, w, w.nodes[s0.nodeId]!, lang);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('every bulletin Segment is a catalog entry, and live:name appears only with a name', () => {
+    for (const w of worlds.filter((x) => x.bulletin)) for (const lang of LANGS) {
+      const node = w.nodes[w.startNodeId]!;
+      const ctx = { world: w, node, lang, texts };
+      const withName = segmentsFor({ kind: 'bulletin' }, { ...ctx, liveName: 'Ana, from Lima.' }).map((s) => s.ref);
+      const noName = segmentsFor({ kind: 'bulletin' }, ctx).map((s) => s.ref);
+      expect(withName.filter((r) => r === 'live:name')).toHaveLength(1);
+      expect(noName).not.toContain('live:name');
+      for (const r of [...withName, ...noName]) if (r !== 'live:name') expect(catalogIds.has(r), r).toBe(true);
     }
   });
 });
