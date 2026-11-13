@@ -164,7 +164,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - If Kiro cannot connect, apply the R14.6 fallback: `@modelcontextprotocol/sdk` 1.32.2, exact pin, with a `THIRD_PARTY.md` row. If Kiro speaks only the 2026-07-28 MCP revision, the owner decides (design, Risks and Open Points 1).
     - _Requirements: R2.9, R14.6, R14.14_
 
-- [ ] 10. Render the system lines and close the release gate
+- [x] 10. Render the system lines and close the release gate
   - [x] 10.1 GPU-RUN: render every pending system line with `render_line`
     - Needs ZONOS3 and the GPU. For many lines, start the server by hand first; the MCP reuses it and never stops it.
     - Call `list_lines` with `lang: "all"`, then `render_line` for each System_Phrase and the stinger in that order, then `measure` each.
@@ -175,8 +175,11 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - The 82 renders after the clearance ran in list order. Their `measure` calls were sent in batches that were not always in list order (read-only, no effect on results). All 130 were measured, and every `withinGate` is true.
     - `list_lines` with `lang: "all"` returns an empty list.
     - _Requirements: R4.8, R9.10, R9.13, R10.1, R14.8, R14.9_
-  - [ ] 10.2 Run the release checks
+  - [x] 10.2 Run the release checks
     - `npm run check:audio`, `npm run check:coverage` and `npm run build:replay` all pass. `list_lines` with `lang: "all"` returns an empty list.
+    - Result (13 Nov 2026): `check:audio` OK, 300 clips. `check:coverage` OK, 300 of 300 Lines. `build:replay` exit 0. `npm test` 352 passed. Lint and typecheck clean. `list_lines` with `lang: "all"` returns an empty list.
+    - Test fix needed for this gate: two example tests in `test/voice-mcp.test.ts` (5.4) assumed some system lines were still pending. The first now compares the server count with the catalog's pending set. The second removes one clip per language on the fixture. Neither weakens what it checks.
+    - The 130 system lines still need a human listen. Nothing is verified.
     - _Requirements: R9.13, R13.9, R14.12_
   - Final checkpoint: ensure all tests pass, ask the user if questions arise.
 

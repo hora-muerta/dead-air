@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clipFile } from '../src/engine/assets.ts';
 import type { Line, ManifestEntry } from '../src/engine/types.ts';
 import { renderKey } from '../tools/audio-measure.ts';
-import { catalog, hostVoice, readCast } from '../tools/line-catalog.ts';
+import { catalog, hostVoice, pendingReason, readCast, readManifest } from '../tools/line-catalog.ts';
 import { STOP_WARNING, createRenderer, installShutdown } from '../tools/voice-mcp/lifecycle.ts';
 import type { BuildResult, RenderOutcome, ServeCommand, ServeResult, TimerApi } from '../tools/voice-mcp/lifecycle.ts';
 import { createServer as createMcpServer } from '../tools/voice-mcp/server.ts';
@@ -580,7 +580,10 @@ describe('voice-mcp server (task 5.4)', () => {
       expect(there.ms).toBeLessThan(10_000);
       expect(there.tools).toEqual(['list_lines', 'measure', 'render_line']);
       expect(there.lines).toEqual(here.lines);
-      expect((here.lines as unknown[]).length).toBeGreaterThan(0);
+      // Checked against the catalog itself, so it holds whether 0 or 130 system lines are rendered.
+      const manifest = readManifest(REPO);
+      const pending = catalog(REPO).filter((l) => pendingReason(l, manifest, hostVoice(readCast(REPO), l.lang), REPO) !== null);
+      expect((here.lines as unknown[]).length).toBe(pending.length);
     });
 
     it('a repository copy gives the same list_lines with and without .env.local', async () => {
@@ -713,6 +716,9 @@ describe('voice-mcp server (task 5.4)', () => {
     });
 
     it('filters by lang: en is the default, es and all', async () => {
+      // One pending clip per language on the fixture, so both lists are non-empty however many lines are rendered.
+      rmSync(join(root, 'public', clipFile('sys/reask/en')), { force: true });
+      rmSync(join(root, 'public', clipFile('sys/reask/es')), { force: true });
       const en = await list();
       const es = await list('es');
       const all = await list('all');
