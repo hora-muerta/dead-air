@@ -1528,5 +1528,437 @@
     "voiceId": "host-es",
     "sha256": "4ab13e66c6c700f61580064ecc9a2d7bbd2ec4ce5b7cec483ffe7e932e02747b",
     "renderKey": "5fc17a2e6f3399b7d4537b91e743ef6763c15b7d576f251d72833e7341141826"
+  },
+  {
+    "ref": "sys/reask/en",
+    "file": "audio/sys/reask.en.mp3",
+    "durationSec": 2.73,
+    "integratedLufs": -17,
+    "voiceId": "host-en",
+    "sha256": "7d53b94f632750e49ffece2b19d1eb17705d05a6a910b0e0cd4c67b67ae64e67",
+    "renderKey": "1ba0e89ff33925e41db171fa8a1d42bee6dab6bbcec76f62c4470b8ae1a9c28e"
+  },
+  {
+    "ref": "sys/reask/es",
+    "file": "audio/sys/reask.es.mp3",
+    "durationSec": 2.33,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "44bf71ce3bb3c863785f541b6b66959fff96f4c72f0faf58503b2c6b372492ea",
+    "renderKey": "a0567103626517461d63b9629101ae586c314ecbc78eab45c516420dff286fd6"
+  },
+  {
+    "ref": "sys/clarify/en",
+    "file": "audio/sys/clarify.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.7,
+    "voiceId": "host-en",
+    "sha256": "7e0841b3cfc3fab57d6e328bd24f192cd933cf38bf0a4c2ba89965b122fea97a",
+    "renderKey": "a21877f584ae80214e92729594f225a1ca86a80eb749857282fd308d91a0ec69"
+  },
+  {
+    "ref": "sys/clarify/es",
+    "file": "audio/sys/clarify.es.mp3",
+    "durationSec": 2.4,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "edd72b56286030ebabc9b9ce41dbf8ebc06871f2352418566dd6ccb4e872831f",
+    "renderKey": "ee2a3e4421f1fd12254a9becb70e581126f7f80978ad1084569828d0965be60a"
+  },
+  {
+    "ref": "sys/or/en",
+    "file": "audio/sys/or.en.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -16.5,
+    "voiceId": "host-en",
+    "sha256": "4fa5f61c8af01408c52df893aca709fb95c029141d6935bc5705fde88a41d43d",
+    "renderKey": "d0a3933153031c76852620f2acdd251ebdfdb0652aa55e0c4ab5e149569bee6d"
+  },
+  {
+    "ref": "sys/or/es",
+    "file": "audio/sys/or.es.mp3",
+    "durationSec": 2.4,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "e3b51a83e0406381dbb1b38c4d9d16dc5141d0eaa6e2f6f2b397f1b00b2d6bd3",
+    "renderKey": "e91d82584dd34d7c87e997c0df11bd48cf841b3bbd435fde38785376421ef38a"
+  },
+  {
+    "ref": "sys/options/en",
+    "file": "audio/sys/options.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "8eccdf14a90b62b591b5f2f870bc059ba84d6c9d27ec1b478c75a39c562aca6a",
+    "renderKey": "87988299418c202ec2b55c5631ff6064ab05a617377c0dec92695d66d78e6f4c"
+  },
+  {
+    "ref": "sys/options/es",
+    "file": "audio/sys/options.es.mp3",
+    "durationSec": 1.67,
+    "integratedLufs": -16.3,
+    "voiceId": "host-es",
+    "sha256": "6aacfcc97b69cedd27f888e5828c6d6a9d7c90f71ec10e03b7da7713d697b651",
+    "renderKey": "ff650a146a8819c1c2b977c892e174dee1563cf9f843cbddceccabcb0a894030"
+  },
+  {
+    "ref": "sys/num/one/en",
+    "file": "audio/sys/num.one.en.mp3",
+    "durationSec": 3.73,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "4cce7af18a54c74a915d0f85dc891fc2310acfa59761db93e2ca95f425a57e5f",
+    "renderKey": "9b8378a52d748558e455b53c80e86cee879c623fe36113938890bc95d0b15e32"
+  },
+  {
+    "ref": "sys/num/one/es",
+    "file": "audio/sys/num.one.es.mp3",
+    "durationSec": 3.13,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "1c1035bb22b69dccb7862dd433ec7e8ad2689e22cebca529d01930a7594d86a2",
+    "renderKey": "a6a96f170895029fa2780d0bdcae8267bd59059245d587b52357d2b7e35f6787"
+  },
+  {
+    "ref": "sys/num/two/en",
+    "file": "audio/sys/num.two.en.mp3",
+    "durationSec": 2.13,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "fc759599633d726ba7291d93338dc89e1d49bc3287009f2dbfbe9c0fd4fd6030",
+    "renderKey": "1f8428500c28cb8b8412c1e05b275003bfd57878458cb1ceccf5a7fbceaf9b38"
+  },
+  {
+    "ref": "sys/num/two/es",
+    "file": "audio/sys/num.two.es.mp3",
+    "durationSec": 0.8,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "9b40d9352f1658f871816ca799a261e70b1beee52c7fc7e0b2c404c739045d75",
+    "renderKey": "da07cb299638b542fea4bca63466e242c738e5dabed8a372af8941a52252f335"
+  },
+  {
+    "ref": "sys/num/three/en",
+    "file": "audio/sys/num.three.en.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "f8bbfe13c5fcbf70fa1c850e1e4b47a1c586382e88816c28f537afe2bb617cac",
+    "renderKey": "64074c48a60dbe17fe06d4f8bb5ad2e8c06996229996e1d9581f6d1de16aa95d"
+  },
+  {
+    "ref": "sys/num/three/es",
+    "file": "audio/sys/num.three.es.mp3",
+    "durationSec": 0.8,
+    "integratedLufs": -16.3,
+    "voiceId": "host-es",
+    "sha256": "dcc95cdfa4c9447019bd1dd8478b00848d7416805154d6945cb4d4a657d28463",
+    "renderKey": "895792b9ae3a7cd49680e6919786be86d9bc6dd1ddea2625265153da0a149231"
+  },
+  {
+    "ref": "sys/no_way/en",
+    "file": "audio/sys/no_way.en.mp3",
+    "durationSec": 1.8,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "e162392f6102e51a60b2edfa76f91733b409e60872b505b5835d6a60a6d7f532",
+    "renderKey": "82cce6c4e4f05a3e59353ccdf0f630cfe730b64285fa47383d7ba675c3ad45c2"
+  },
+  {
+    "ref": "sys/no_way/es",
+    "file": "audio/sys/no_way.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "b77ce1266b24c2cc24634b4ff981bf0964800b83026c834a0c82c84288ccfd00",
+    "renderKey": "080041b5b89246ba4c388de8672ab46e5456ccdf28d877c17f90f112496c36e6"
+  },
+  {
+    "ref": "sys/no_exits/en",
+    "file": "audio/sys/no_exits.en.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "cb22288268b485ce4aec7c7bebf941bba28ab2ba2d9070bc74f75e7bc38c1e68",
+    "renderKey": "2e46bbf402f490fc93a4af9e9293a70eec57d0b4a5c2bbb578b1bb2bd4cb1acd"
+  },
+  {
+    "ref": "sys/no_exits/es",
+    "file": "audio/sys/no_exits.es.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "214291bc9de00055fc554e76de5df74b2502dd529111bc7f1042d62b6c7efd92",
+    "renderKey": "0b1a46a8a1fca5236755210da6b1378de655a4e5067ef6e4b99bf9c94ae2d3c2"
+  },
+  {
+    "ref": "sys/intensity/one/en",
+    "file": "audio/sys/intensity.one.en.mp3",
+    "durationSec": 2.53,
+    "integratedLufs": -16.6,
+    "voiceId": "host-en",
+    "sha256": "dfd2805dee4cecbb60d1f2d4bd750781813d89f7bd9d1e4dc1faa8f220c9c331",
+    "renderKey": "e374975faa4d85b1253ccb32c7df869ea41e7c23d4742a4eb8104efbb4934636"
+  },
+  {
+    "ref": "sys/intensity/one/es",
+    "file": "audio/sys/intensity.one.es.mp3",
+    "durationSec": 2.27,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "98fa92629770c7c68bba87b9ef9826e7dacd5855f1cdbb8fecef7ea6c61035fb",
+    "renderKey": "62d5aa421b3f5c5bfa5998d7fcc478492f1a1c91070b0c51d56f6fe64d506ad5"
+  },
+  {
+    "ref": "sys/intensity/two/en",
+    "file": "audio/sys/intensity.two.en.mp3",
+    "durationSec": 2.4,
+    "integratedLufs": -16.6,
+    "voiceId": "host-en",
+    "sha256": "06e16dda0c329bf213444944c4d6398127a8d4a47138618b5f70249769e28b0e",
+    "renderKey": "91f04031c622750f1dfd567c4f4a35242813c555dd4a89599897ac387dee684c"
+  },
+  {
+    "ref": "sys/intensity/two/es",
+    "file": "audio/sys/intensity.two.es.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "a2e6029960f8ddaaaf6d064f73532c8d9b019495c4b0530e47e36062e3be18ea",
+    "renderKey": "9bd4c3a6868759843ee3a19708fcf002842ca420e2d9798ecc4d7579af265f78"
+  },
+  {
+    "ref": "sys/intensity/three/en",
+    "file": "audio/sys/intensity.three.en.mp3",
+    "durationSec": 2.53,
+    "integratedLufs": -16.5,
+    "voiceId": "host-en",
+    "sha256": "6871e42ec1d1265e8667f4c4bd1cb8a3ea229f1b35be692ac4e6fae509f0229e",
+    "renderKey": "f3578cf3c94f4a25f1ef0e8e7c8dbe321a424a58e46f75d6625540f527ba2ce9"
+  },
+  {
+    "ref": "sys/intensity/three/es",
+    "file": "audio/sys/intensity.three.es.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "764298c805f3bc99758a7c7264a36061558c4f824e0d6b44b64463f01c86f2a1",
+    "renderKey": "693cc4d1158a9748edc2bbfb2e4757edbf643f9ab651c3d9e5fe0093359d1a92"
+  },
+  {
+    "ref": "sys/touch_choices/en",
+    "file": "audio/sys/touch_choices.en.mp3",
+    "durationSec": 4.07,
+    "integratedLufs": -16.5,
+    "voiceId": "host-en",
+    "sha256": "0c8dc9ac7ff167c0da2d6fecfcf3206de64079641957798c3f42e5dd6986aaa2",
+    "renderKey": "fd622c6d75f01af7ce5779bcf1ce539ebf0083caa0c98ebe66ceb05cb4bd5aec"
+  },
+  {
+    "ref": "sys/touch_choices/es",
+    "file": "audio/sys/touch_choices.es.mp3",
+    "durationSec": 3.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "000025921dfed85e08fb8200e778bf4e282d093e1e709085bfea8dcf4a419987",
+    "renderKey": "f7411f58a4bb177471bf92c29571a74372a3852a662886a58172a25659d55351"
+  },
+  {
+    "ref": "sys/cmd/turn_left/en",
+    "file": "audio/sys/cmd.turn_left.en.mp3",
+    "durationSec": 2.67,
+    "integratedLufs": -16.6,
+    "voiceId": "host-en",
+    "sha256": "776fd7527612c906289b4c7b36285b2effaf4a9627b687cc59362103fe969b8b",
+    "renderKey": "92c086d2056111d2d8b9ca791785aa61d77196d625fc728c1b1954902f168d54"
+  },
+  {
+    "ref": "sys/cmd/turn_left/es",
+    "file": "audio/sys/cmd.turn_left.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "73d548faf07ef93f66dc839269679fb1a715508a4f1fa0194f5d4c564f31c5c5",
+    "renderKey": "876adfa89c0ae449308a2dde1386c15b3d27f8ed540d31adc887d878df805d9d"
+  },
+  {
+    "ref": "sys/cmd/turn_right/en",
+    "file": "audio/sys/cmd.turn_right.en.mp3",
+    "durationSec": 2.6,
+    "integratedLufs": -17,
+    "voiceId": "host-en",
+    "sha256": "3f76041f6aefaa15885ed585147e6ea83b028819e0d352b538e016aae9d5c2df",
+    "renderKey": "124d3468f5f639bfecd4fa07211929d86139d54b89c358067ca8ae9c5fa453ba"
+  },
+  {
+    "ref": "sys/cmd/turn_right/es",
+    "file": "audio/sys/cmd.turn_right.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "c880b90c63b4c3d180db8571ee3a114a934be38e08564340207e8ac1151805a5",
+    "renderKey": "d5eeb86148835adac39ea2075c332522c0cc7394ea1baf880f918bfc9b2ac205"
+  },
+  {
+    "ref": "sys/cmd/advance/en",
+    "file": "audio/sys/cmd.advance.en.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "fcf8205baf9c7fec78765705b3c878f794ac139601906e5b07ad0a4df0e8d64c",
+    "renderKey": "5faf716c4eec1214ede34861f970fc6992cdd6ddb2678c2e3fbce502ae836825"
+  },
+  {
+    "ref": "sys/cmd/advance/es",
+    "file": "audio/sys/cmd.advance.es.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "7ee442d5329779258771dbad2bffd587ede7f4e9f986c5b41f8e9e0fa7292c34",
+    "renderKey": "bcc7a4ec107aae9c96ed434d04db819c8d8974a8db84b77dcdc3e48d970bae3a"
+  },
+  {
+    "ref": "sys/cmd/act/en",
+    "file": "audio/sys/cmd.act.en.mp3",
+    "durationSec": 3,
+    "integratedLufs": -16.3,
+    "voiceId": "host-en",
+    "sha256": "a366fbde78404b7161f3048b4ed2d4324ee0fb2cc68b5aa49a31ab16ace57fee",
+    "renderKey": "82b616b8d4357c8b2bf3a13b72e7ade7b849ad656aa32dcc8e5b5694deb398f7"
+  },
+  {
+    "ref": "sys/cmd/act/es",
+    "file": "audio/sys/cmd.act.es.mp3",
+    "durationSec": 2.4,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "73e53f9e39712d20313f8ac5c58ac3a9f3fdd918b26f0ddbad355ffa09e952bc",
+    "renderKey": "737a2253e7b4761165003a37aa166ed3b6ec7d9482b34fa68f80227b2def653c"
+  },
+  {
+    "ref": "sys/cmd/listen/en",
+    "file": "audio/sys/cmd.listen.en.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.1,
+    "voiceId": "host-en",
+    "sha256": "f0f29bb8eaebf4cf58a8e61f08499b997b8c7d41c86c40e76a2fa96eaa3a16b6",
+    "renderKey": "a1c0a40a0f261014c70b866f0a910e82df00e4d766eaab202cf7f4dc2d35863c"
+  },
+  {
+    "ref": "sys/cmd/listen/es",
+    "file": "audio/sys/cmd.listen.es.mp3",
+    "durationSec": 1,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "46dfd6cd4b3babc32cc76d0133ad58c68729ab6b7688479021fb58a30a1490d1",
+    "renderKey": "577be5887d39bdc3e270cbb98ff224d36f3c386064080ca09ad82973bcd3425d"
+  },
+  {
+    "ref": "sys/cmd/repeat/en",
+    "file": "audio/sys/cmd.repeat.en.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -17,
+    "voiceId": "host-en",
+    "sha256": "712948b6381ae543a0214e34579a111fc64fe31a4ea869e6141ce26336b383cc",
+    "renderKey": "e3d56b3ad1bb29329dd5fa2472fa7683e73b3a622d79f2a1543a17771eb6bba2"
+  },
+  {
+    "ref": "sys/cmd/repeat/es",
+    "file": "audio/sys/cmd.repeat.es.mp3",
+    "durationSec": 1.13,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "c9f4991d718d067f7b5ac34b02805c409ad2b2b60e740a911e2a104be8b09734",
+    "renderKey": "4988226014a8127153eae482e1d65bcd8d9893b30e4868af65430b7958ac4d62"
+  },
+  {
+    "ref": "sys/cmd/menu/en",
+    "file": "audio/sys/cmd.menu.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.5,
+    "voiceId": "host-en",
+    "sha256": "fec88245a47cb5c43ba7a089c980f41597d277253fd988106c6c9fb3a3bcf511",
+    "renderKey": "66b750e5a023c8dcc0ff91dbcc5828a6ac37f8e2190bd3a94b66da745aa0229f"
+  },
+  {
+    "ref": "sys/cmd/menu/es",
+    "file": "audio/sys/cmd.menu.es.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "48792f1d6f7b6d645fee1423687e2d77de2a16b137c94a59f77891d93295e68d",
+    "renderKey": "900f4802ca9e0a2c32272512ea5226c64d4a5e911c0fc569e3697cc7aa882356"
+  },
+  {
+    "ref": "sys/cmd/help/en",
+    "file": "audio/sys/cmd.help.en.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.7,
+    "voiceId": "host-en",
+    "sha256": "8e1f40978336a227510955c05eea0f72c46a87c8241365c19509951922639e8c",
+    "renderKey": "55a23b681bb2d4a7099c178ce0ec0aa2599e1b3a1a75494ff906bdc5676d11aa"
+  },
+  {
+    "ref": "sys/cmd/help/es",
+    "file": "audio/sys/cmd.help.es.mp3",
+    "durationSec": 1.13,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "fc2aee38660c9401349389884c705bd26820b395b6bffaabaf4a99e1feccaac5",
+    "renderKey": "15917851198b179d82ea5ce3ca889258ad93d31150a69c96c1c38897413c7ec2"
+  },
+  {
+    "ref": "sys/cmd/english/en",
+    "file": "audio/sys/cmd.english.en.mp3",
+    "durationSec": 2.93,
+    "integratedLufs": -16.7,
+    "voiceId": "host-en",
+    "sha256": "8c273ab86ad281c8032cd44f3cd6d06ec733d434f4ba9bfb365abc55c17c3bf8",
+    "renderKey": "1da2ac5d1b41fc7a1a9ff9afda8f52c8190e472ebc3610e13e1510fe3fb9db7e"
+  },
+  {
+    "ref": "sys/cmd/english/es",
+    "file": "audio/sys/cmd.english.es.mp3",
+    "durationSec": 1.13,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "3e1d552073559c72ccca53123467057620775253ca3873f027888ce622102146",
+    "renderKey": "741a32cf87015f0065cc81a9145b43bab6bb7a28947af092f70e353d77702d29"
+  },
+  {
+    "ref": "sys/cmd/spanish/en",
+    "file": "audio/sys/cmd.spanish.en.mp3",
+    "durationSec": 3.13,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "239e6c372c86fd89489161604b0c928f51c433d3f6ba1c1b8ea50bfb910abb94",
+    "renderKey": "d9e1855f0ff3662e282d49061a370a1c676ba5c29c8dbd1b77a7c596185462b7"
+  },
+  {
+    "ref": "sys/cmd/spanish/es",
+    "file": "audio/sys/cmd.spanish.es.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "0e91c888a7d72ed7610823403324ee397ab76bd044fbcec166224dba4e3e6554",
+    "renderKey": "e7437bb71d30a0090b6ad62ffb23a900a5a6998c2d8447d692d16b0b466f2603"
+  },
+  {
+    "ref": "sys/bulletin_stinger/en",
+    "file": "audio/sys/bulletin_stinger.en.mp3",
+    "durationSec": 3,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "e8fac0a856c30276a3ef91810b8f622cb252e7d1a4bc1f0165eea120adac1e70",
+    "renderKey": "fdafcd44185417dfbf39eafcc92612fb8726c4d9866f26757c2a5cd4762d560c"
+  },
+  {
+    "ref": "sys/bulletin_stinger/es",
+    "file": "audio/sys/bulletin_stinger.es.mp3",
+    "durationSec": 2.87,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "70fcf601bca38bbf95b0053d91a8a5d2b99200d63091ed7cc406aee317030481",
+    "renderKey": "6f3ac4c3a1f6588ca6d84b52c15f4915192be9c6fe784d2d6babf3156c6208d0"
   }
 ]
