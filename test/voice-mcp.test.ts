@@ -611,7 +611,7 @@ describe('voice-mcp server (task 5.4)', () => {
 
     it('treats the user name as a whole word only', () => {
       const secrets = { literals: [], words: ['ana'] };
-      expect(redact('ana, ana. banana ana_x xana ana9 /home/ana/x "ana"', secrets)).toBe('***, ***. banana ana_x xana ana9 /home/***/x "***"');
+      expect(redact('ana, ana. banana ana_x xana ana9 /home/ana/x "ana"', secrets)).toBe('***, ***. banana ana_x xana ana9 /home/***/x "***"'); // hygiene-allow: fake user name "ana", a redaction fixture
     });
 
     it('keeps the last 2,000 characters after redaction', () => {

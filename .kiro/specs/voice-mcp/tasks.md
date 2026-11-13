@@ -136,7 +136,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - `test/player-units.test.ts`: one example per row of the mapping table; a missing clip shows the caption, announces once, shows Retry and never calls `speechSynthesis`: no ref other than `live:name` reaches `speechSynthesis`, with or without a clip.
     - _Requirements: R13.1, R13.2, R13.5, R13.7, R13.9_
 
-- [ ] 8. Release gate and repository hygiene
+- [x] 8. Release gate and repository hygiene
   - [x] 8.1 Add `tools/check-coverage.ts` and the scripts
     - `tools/check-coverage.ts` uses `tools/line-catalog.ts` and fails, naming each Line_Id and Pending_Reason, when any Line of the catalog is pending.
     - `package.json`: `check:coverage`; `check:deps` = `npm audit --audit-level=high` (needs the network, run before push); `build:replay` = `validate:world && check:content && check:audio && check:coverage && test && build`. No dependency added.
@@ -145,7 +145,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - Add an "Accepted advisories" note for GHSA-g3hv-75wg-m249 (moderate, `minimatch` in the eslint development chain).
     - Check that the `host-en`, `host-es` and ZONOS3-Mini weights rows hold source, version, an allowed license, id and date checked.
     - _Requirements: R12.4, R12.5, R14.6_
-  - [ ] 8.3 Write hygiene and bundle tests
+  - [x] 8.3 Write hygiene and bundle tests
     - `test/repo-hygiene.test.ts`: R14.4 (a) to (c), each with a failing sample; `engines.node` is `>=22.18` and `tech.md` states 22.18; every dependency is an exact pin equal to `package-lock.json`; the new files of this feature hold no Prohibited_Data; `check-coverage` fails on a temp fixture with one missing clip.
     - `test/smoke.replay.test.ts`: `dist/` has no Voice_MCP_Server or SDK file and no `list_lines` or `render_line` string; `speechSynthesis` appears only in the `live:name` path; the existing privacy checks stay green.
     - _Requirements: R1.9, R2.7, R2.8, R13.3, R13.6, R13.10, R13.11, R13.12, R14.4, R14.5, R14.12, R14.13_
