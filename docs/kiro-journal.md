@@ -2,6 +2,10 @@
 
 A log of the sessions where Kiro did the work: mode, model, and what changed. Newest entries first.
 
+- 13 Nov 2026. Mode: Spec, requirements-first. Model: Claude Opus 5.5. Applied the owner's second round to the voice-mcp spec (no MCP SDK: hand-written JSON-RPC loop; plain `npm audit` failing on high or critical with the eslint `minimatch` advisory accepted; R13 title; spoken exit phrases added; Spanish stinger; local-only browser voice for the name) and wrote `tasks.md`. No code or audio changed.
+- 13 Nov 2026. Mode: Spec, requirements-first. Model: Claude Opus 5.5. Applied the owner's decisions and review findings to `.kiro/specs/voice-mcp/requirements.md` (bulletin name out of scope, renderKey in the Manifest, release audio gate, Node 22.18, Prohibited_Data), added `engines` to `package.json`, set Node 22.18+ in `tech.md`, and wrote `design.md`. No audio rendered.
+- 13 Nov 2026. Mode: independent cross-model review. Model: GPT 5.6 Terra. Reviewed voice-mcp requirements against privacy, path, secret, dependency-pin and on-demand ZONOS3 rules; no source or spec files changed.
+- 13 Nov 2026. Mode: Spec, requirements-first (subagent). Model: Claude Opus 5.5. Wrote `.kiro/specs/voice-mcp/requirements.md` (local stdio MCP server with `list_lines`, `render_line`, `measure`; ZONOS3 system phrases and bulletin-name stinger; no browser voice in the player). No audio rendered yet.
 - 13 Nov 2026, 10:45 PST. Mode: Default agent. Model: Claude Haiku 5.5. Added conditional steering `story-authoring.md` (fileMatch `story/**/*.json`) and always-on `accessibility.md` (summary of the 10 rules in `docs/front-contract.md`), and added the journal rule to `tech.md`.
 
 ## 13 Nov 2026: repository baseline and license

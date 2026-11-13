@@ -1,5 +1,5 @@
 # Tech conventions
-- One language: TypeScript (strict). Node 20+. Static web app (Vite, no framework required). Tests: Vitest + fast-check.
+- One language: TypeScript (strict). Node 22.18+ (native TypeScript). Static web app (Vite, no framework required). Tests: Vitest + fast-check.
 - Story is data: `story/*.json` (scene graph). The engine is a pure function `(state, choice) -> state`. No I/O in the engine.
 - Every scene has: `id`, `audio` (file ref), `transcript`, `durationSec`, `choices[]` (each with `keywords`, `key`, `target`), `intensity`.
 - Audio is PRE-GENERATED per scene and branch (no live TTS in the player path) so voice latency is zero. Live generation only in the offline build step.
