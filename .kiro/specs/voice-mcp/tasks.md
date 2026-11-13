@@ -155,7 +155,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
   - [x] 9.1 Write `tools/voice-mcp/README.md`
     - `.env.local` setup from `.env.local.example`, registration in `.kiro/settings/mcp.json`, each tool's arguments with one example call, and one statement per security property of R1, R7, R8 and R11.
     - _Requirements: R14.7_
-  - [ ] 9.2 Write `docs/voice-mcp-acceptance.md`
+  - [x] 9.2 Write `docs/voice-mcp-acceptance.md`
     - Steps: (a) a synthesis request with no token and one with a stale token are both refused and write no audio; (b) `ss -ltn` shows `127.0.0.1:1919` and no other address; (c) Kiro launches the server from the Repository_Root, lists exactly the three tools and gets a `list_lines` result.
     - The token stays in a shell variable and is never printed. Empty fields for date and outcome.
     - _Requirements: R8.3, R8.6, R8.7, R14.14_
