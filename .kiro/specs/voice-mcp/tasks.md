@@ -101,7 +101,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - Every file in `tools/voice-mcp/` imports only `node:` modules or repository files.
     - _Requirements: R1.4, R1.6, R1.7, R1.11, R2.9, R3.6, R5.4, R5.7, R5.9, R5.11, R5.12, R5.13, R6.6, R8.1, R10.2, R10.3, R10.8, R10.9, R11.2, R11.3, R11.6, R14.6_
 
-- [ ] 6. `render_line` and the ZONOS3 lifecycle
+- [x] 6. `render_line` and the ZONOS3 lifecycle
   - [x] 6.1 Implement `tools/voice-mcp/lifecycle.ts`
     - `createRenderer({ serve, build, timers })` with injected `serve` and `build`: FIFO queue of 20, ownership flag, `status` 10 s, `stop` 30 s, render 300 s (server start included; waiting and `stop` excluded), SIGTERM then SIGKILL after 10 s.
     - `try/finally` runs `stop` exactly once when owned, following R7.4 and R7.5. A failed `stop` adds the warning and keeps ownership. Shutdown on stdin close, SIGINT or SIGTERM.
@@ -110,7 +110,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - Steps 1 to 13 of the design's render_line sequence: unknown argument, `checkId`, `voiceCleared`, `readZonosDir`, `up_to_date`, queue, lifecycle, `build-audio --engine zonos3 --line <catalog id>`, result mapping (`server_down` to `server_unavailable`, `auth` to `render_failed` "authentication failed", `gate_failed` with reasons, others to `render_failed`), `humanListen: "needed"`.
     - Add `render_line` to `tools/list` with `readOnlyHint: false`, so the list holds exactly the three tools.
     - _Requirements: R1.8, R1.12, R3.1, R3.5, R6.4, R7.1, R8.1, R8.5, R9.2, R9.5, R9.10, R9.11, R9.12, R9.16, R12.1, R12.2, R12.3_
-  - [ ] 6.3 Write lifecycle example tests in `test/voice-mcp.test.ts`
+  - [x] 6.3 Write lifecycle example tests in `test/voice-mcp.test.ts`
     - With a Serve_Script stub, a build stub and fake timers: the four call orders of R14.3 (a) to (d), with the 300 s limit reached by simulated time.
     - One example per failure point of R7.10, each asserting `stop` runs exactly once when owned. A full queue starts no process. An unknown `status` answer runs neither `start` nor `stop`. A failed `stop` adds the warning and the next trigger runs `stop` again. Shutdown stops an owned server.
     - `voice_not_cleared` for each condition (a) to (d), before the config check. `config_missing` within 1,000 ms with no process. `up_to_date` runs no build. `tools/list` holds exactly three tools with the right hints.

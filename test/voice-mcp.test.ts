@@ -11,6 +11,8 @@ import { clipFile } from '../src/engine/assets.ts';
 import type { Line, ManifestEntry } from '../src/engine/types.ts';
 import { renderKey } from '../tools/audio-measure.ts';
 import { catalog, hostVoice, readCast } from '../tools/line-catalog.ts';
+import { STOP_WARNING, createRenderer, installShutdown } from '../tools/voice-mcp/lifecycle.ts';
+import type { BuildResult, RenderOutcome, ServeCommand, ServeResult, TimerApi } from '../tools/voice-mcp/lifecycle.ts';
 import { createServer as createMcpServer } from '../tools/voice-mcp/server.ts';
 import { ENV_ALLOW_LIST, REPO_ROOT, childEnv, redact, redactTail, run as runChild } from '../tools/voice-mcp/proc.ts';
 import { ENV_MAX_BYTES, parseEnv, readZonosDir } from '../tools/voice-mcp/env.ts';
@@ -862,6 +864,577 @@ describe('voice-mcp server (task 5.4)', () => {
           expect(existsSync(target), `${f} imports ${s}`).toBe(true);
         }
       }
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 6.3: lifecycle and render_line examples. A Serve_Script stub, a build stub and a fake clock replace every real
+// process and every real wait (R14.2). The 300 s and 30 s limits are reached by simulated time. The one block that
+// runs a real child runs `build-audio --engine fake` on a temp copy of the fixtures.
+// ---------------------------------------------------------------------------------------------------------------------
+describe('voice-mcp lifecycle and render_line (task 6.3)', () => {
+  // ---- fake clock: the renderer gets it through `timers`; `advance` fires due timers in order and drains microtasks.
+  function fakeClock() {
+    let now = 0;
+    let seq = 0;
+    const pending = new Map<number, { at: number; fn: () => void }>();
+    const timers: TimerApi = {
+      setTimeout(fn, ms) {
+        const id = ++seq;
+        pending.set(id, { at: now + ms, fn });
+        return id;
+      },
+      clearTimeout(h) {
+        pending.delete(h as number);
+      },
+    };
+    const flush = (): Promise<void> => new Promise((r) => setImmediate(r));
+    async function advance(ms: number): Promise<void> {
+      const target = now + ms;
+      await flush();
+      for (;;) {
+        let next: [number, { at: number; fn: () => void }] | undefined;
+        for (const e of pending) if (e[1].at <= target && (!next || e[1].at < next[1].at)) next = e;
+        if (!next) break;
+        pending.delete(next[0]);
+        now = Math.max(now, next[1].at);
+        next[1].fn();
+        await flush();
+      }
+      now = target;
+      await flush();
+    }
+    const sleep = (ms: number): Promise<void> => new Promise((r) => timers.setTimeout(r, ms));
+    return { timers, advance, sleep };
+  }
+  type Clock = ReturnType<typeof fakeClock>;
+
+  type ServeFn = (o: { signal: AbortSignal; zonos3Dir: string }) => Promise<ServeResult>;
+  type BuildFn = (o: { signal: AbortSignal; zonos3Dir: string; tag?: string }) => Promise<BuildResult>;
+  interface Script {
+    status?: ServeFn;
+    start?: ServeFn;
+    stop?: ServeFn;
+    build?: BuildFn;
+    /** Is the ZONOS3_Server already running when the test begins? */
+    running?: boolean;
+    /** Simulated duration of the default `start` and `stop`. */
+    startMs?: number;
+    stopMs?: number;
+  }
+  /** A child that ends only when it is aborted, like `proc.run` after SIGTERM. */
+  const hangServe: ServeFn = (o) => new Promise((res) => o.signal.addEventListener('abort', () => res({ code: null, output: '' }), { once: true }));
+  const hangBuild: BuildFn = (o) => new Promise((res) => o.signal.addEventListener('abort', () => res({ ok: false, output: '' }), { once: true }));
+  const failedStop: ServeFn = async () => ({ code: 1, output: 'stop failed' });
+
+  /** The renderer with stubs. `calls` lists every Serve_Script command and every build, in order. The script is read on every call. */
+  function rig(script: Script = {}, clock: Clock = fakeClock()) {
+    const calls: string[] = [];
+    const state = { running: script.running ?? false };
+    const renderer = createRenderer({
+      timers: clock.timers,
+      async serve(cmd: ServeCommand, o) {
+        calls.push(cmd);
+        const custom = script[cmd];
+        if (custom) return custom(o);
+        if (cmd === 'status') return { code: 0, output: state.running ? 'running (pid 7)\n' : 'not running\n' };
+        if (cmd === 'start') {
+          if (script.startMs) await clock.sleep(script.startMs);
+          state.running = true;
+          return { code: 0, output: '' };
+        }
+        if (script.stopMs) await clock.sleep(script.stopMs);
+        state.running = false;
+        return { code: 0, output: '' };
+      },
+      async build(o) {
+        calls.push('build');
+        return script.build ? script.build(o) : { ok: true, output: '', payload: { ok: true } };
+      },
+    });
+    return { clock, calls, state, script, renderer };
+  }
+  type Rig = ReturnType<typeof rig>;
+
+  /** Starts one render. 'returned' goes into `calls` when the call returns, so order against `stop` is visible. */
+  function begin(rg: Rig, tag = 'x'): { p: Promise<RenderOutcome>; box: { value?: RenderOutcome } } {
+    const box: { value?: RenderOutcome } = {};
+    const p = rg.renderer.render({ zonos3Dir: '/z', tag }).then((v) => {
+      rg.calls.push('returned');
+      box.value = v;
+      return v;
+    });
+    return { p, box };
+  }
+  const count = (calls: string[], what: string): number => calls.filter((c) => c === what).length;
+
+  // ---- R14.3: the four call orders
+  describe('call orders (R14.3)', () => {
+    // The renderer reads `status` a second time after `start` (R7.7: the server must be running when start ends).
+    it('(a) not running, render succeeds: status, start, status, build, stop, then return', async () => {
+      const rg = rig();
+      const out = await begin(rg).p;
+      expect(out.status).toBe('rendered');
+      expect(rg.calls).toEqual(['status', 'start', 'status', 'build', 'stop', 'returned']);
+      expect(rg.renderer.owned).toBe(false);
+    });
+
+    it('(b) not running, render fails: stop before return and render_failed', async () => {
+      const rg = rig({ build: async () => { throw new Error('boom'); } });
+      const out = await begin(rg).p;
+      expect(out).toMatchObject({ status: 'error', code: 'render_failed' });
+      expect(rg.calls).toEqual(['status', 'start', 'status', 'build', 'stop', 'returned']);
+    });
+
+    it('(c) not running, the render reaches 300 s of simulated time: stop before return and timeout', async () => {
+      const rg = rig({ build: hangBuild });
+      const { p, box } = begin(rg);
+      await rg.clock.advance(299_999);
+      expect(box.value).toBeUndefined();
+      expect(rg.calls).toEqual(['status', 'start', 'status', 'build']);
+      await rg.clock.advance(1);
+      expect(await p).toMatchObject({ status: 'error', code: 'timeout' });
+      expect(rg.calls).toEqual(['status', 'start', 'status', 'build', 'stop', 'returned']);
+    });
+
+    it('(d) already running, render succeeds: status, build and nothing else', async () => {
+      const rg = rig({ running: true });
+      const out = await begin(rg).p;
+      expect(out.status).toBe('rendered');
+      expect(rg.calls).toEqual(['status', 'build', 'returned']);
+      expect(rg.renderer.owned).toBe(false);
+    });
+
+    it('the 300 s include the server start: 200 s to start leave 100 s for the render', async () => {
+      const rg = rig({ build: hangBuild, startMs: 200_000 });
+      const { p, box } = begin(rg);
+      await rg.clock.advance(200_000);
+      expect(rg.calls).toEqual(['status', 'start', 'status', 'build']);
+      await rg.clock.advance(99_999);
+      expect(box.value).toBeUndefined();
+      await rg.clock.advance(1);
+      expect(await p).toMatchObject({ status: 'error', code: 'timeout' });
+      expect(count(rg.calls, 'stop')).toBe(1);
+    });
+
+    it('the 300 s exclude the stop: a 29 s stop after the timeout leaves the outcome as timeout, with no warning', async () => {
+      const rg = rig({ build: hangBuild, stopMs: 29_000 });
+      const { p } = begin(rg);
+      await rg.clock.advance(300_000);
+      await rg.clock.advance(29_000);
+      const out = await p;
+      expect(out).toMatchObject({ status: 'error', code: 'timeout' });
+      expect(out).not.toHaveProperty('warning');
+    });
+
+    it('a build that ignores the abort is given up after the 10 s grace', async () => {
+      const rg = rig({ build: () => new Promise<BuildResult>(() => {}) });
+      const { p, box } = begin(rg);
+      await rg.clock.advance(300_000);
+      expect(box.value).toBeUndefined();
+      await rg.clock.advance(10_000);
+      expect(await p).toMatchObject({ status: 'error', code: 'timeout' });
+      expect(count(rg.calls, 'stop')).toBe(1);
+    });
+  });
+
+  // ---- R7.10: one example per failure point, stop exactly once when owned
+  describe('failure points (R7.10)', () => {
+    const build = (payload: unknown): BuildFn => async () => ({ ok: false, output: '', payload });
+    const points: { name: string; script: Script; status: string; code?: string; drive?: (c: Clock) => Promise<void> }[] = [
+      { name: 'during the start command (exit code 1)', script: { start: async () => ({ code: 1, output: 'hash mismatch' }) }, status: 'error', code: 'server_unavailable' },
+      { name: 'during the start command (it throws)', script: { start: async () => { throw new Error('spawn'); } }, status: 'error', code: 'server_unavailable' },
+      { name: 'when the server is not running after start', script: { start: async () => ({ code: 0, output: '' }) }, status: 'error', code: 'server_unavailable' },
+      { name: 'during the Build_Audio_Step', script: { build: build({ ok: false, code: 'failed', reasons: ['engine error'] }) }, status: 'build_failed' },
+      { name: 'during the Audio_Gate check', script: { build: build({ ok: false, code: 'gate_failed', reasons: ['too loud'] }) }, status: 'build_failed' },
+      { name: 'during the Manifest write', script: { build: build({ ok: false, code: 'failed', reasons: ['manifest write failed'] }) }, status: 'build_failed' },
+      { name: 'when the ZONOS3_Server ends by itself', script: { build: build({ ok: false, code: 'server_down' }) }, status: 'build_failed' },
+      { name: 'when the ZONOS3_Server rejects the Session_Token', script: { build: build({ ok: false, code: 'auth' }) }, status: 'build_failed' },
+      { name: 'at the 300 s timeout', script: { build: hangBuild }, status: 'error', code: 'timeout', drive: (c) => c.advance(300_000) },
+      { name: 'on an unexpected internal error', script: { build: async () => { throw new Error('unexpected'); } }, status: 'error', code: 'render_failed' },
+    ];
+    for (const pt of points) {
+      it(`${pt.name}: owned, so stop runs exactly once before the call returns`, async () => {
+        const rg = rig(pt.script);
+        const { p } = begin(rg);
+        await pt.drive?.(rg.clock);
+        const out = await p;
+        expect(out.status).toBe(pt.status);
+        if (pt.code) expect(out).toMatchObject({ code: pt.code });
+        expect(count(rg.calls, 'start')).toBe(1);
+        expect(count(rg.calls, 'stop')).toBe(1);
+        expect(rg.calls.slice(-2)).toEqual(['stop', 'returned']);
+        expect(rg.renderer.owned).toBe(false);
+        expect(out).not.toHaveProperty('warning');
+      });
+    }
+
+    it('a failure with a server this process did not start runs no stop (R7.3)', async () => {
+      const rg = rig({ running: true, build: async () => { throw new Error('boom'); } });
+      expect(await begin(rg).p).toMatchObject({ status: 'error', code: 'render_failed' });
+      expect(count(rg.calls, 'start')).toBe(0);
+      expect(count(rg.calls, 'stop')).toBe(0);
+    });
+  });
+
+  describe('queue, status answers and stop failures', () => {
+    it('a full queue (the 21st waiting call) returns render_failed and starts no process', async () => {
+      const rg = rig({ running: true, build: hangBuild });
+      const first = begin(rg, 'first');
+      const waiting = Array.from({ length: 20 }, (_, i) => begin(rg, `w${i}`));
+      await rg.clock.advance(0);
+      expect(rg.renderer.waiting).toBe(20);
+      const before = [...rg.calls];
+      expect(before).toEqual(['status', 'build']);
+
+      const extra = await rg.renderer.render({ zonos3Dir: '/z', tag: 'extra' });
+      expect(extra).toMatchObject({ status: 'error', code: 'render_failed' });
+      expect((extra as { message: string }).message).toContain('queue is full');
+      expect(rg.calls).toEqual(before);
+      expect(rg.renderer.waiting).toBe(20);
+
+      // Clean up: shutdown ends the running render and wakes the waiting calls without starting anything.
+      await rg.renderer.shutdown();
+      const all = await Promise.all([first.p, ...waiting.map((w) => w.p)]);
+      expect(all.every((o) => o.status === 'error')).toBe(true);
+      expect(count(rg.calls, 'status')).toBe(1);
+      expect(count(rg.calls, 'start')).toBe(0);
+    });
+
+    it('calls run one at a time, in order of arrival', async () => {
+      const order: string[] = [];
+      const rg = rig({ running: true, build: async (o) => { order.push(`${o.tag}:in`); await rg.clock.sleep(10); order.push(`${o.tag}:out`); return { ok: true, output: '' }; } });
+      const all = ['a', 'b', 'c'].map((t) => begin(rg, t));
+      await rg.clock.advance(100);
+      await Promise.all(all.map((x) => x.p));
+      expect(order).toEqual(['a:in', 'a:out', 'b:in', 'b:out', 'c:in', 'c:out']);
+    });
+
+    const unknownStatus: [string, ServeFn, number?][] = [
+      ['answers neither running nor not running', async () => ({ code: 0, output: 'maybe\n' })],
+      ['fails with an exit code', async () => ({ code: 1, output: 'running (pid 1)\n' })],
+      ['throws', async () => { throw new Error('spawn'); }],
+      ['does not end within 10 s', hangServe, 10_000],
+    ];
+    for (const [name, status, wait] of unknownStatus) {
+      it(`a status that ${name} gives server_unavailable and runs neither start nor stop`, async () => {
+        const rg = rig({ status });
+        const { p } = begin(rg);
+        if (wait) {
+          await rg.clock.advance(wait - 1);
+          expect(rg.calls).toEqual(['status']);
+          await rg.clock.advance(1);
+        }
+        expect(await p).toMatchObject({ status: 'error', code: 'server_unavailable' });
+        expect(rg.calls).toEqual(['status', 'returned']);
+        expect(rg.renderer.owned).toBe(false);
+      });
+    }
+
+    it('a failed stop adds the warning, keeps ownership and the next trigger runs stop again', async () => {
+      const rg = rig({ stop: failedStop });
+      const first = await begin(rg).p;
+      expect(first.status).toBe('rendered');
+      expect(first).toMatchObject({ warning: STOP_WARNING });
+      expect(STOP_WARNING).toBe('ZONOS3 may still be running; stop it by hand');
+      expect(rg.renderer.owned).toBe(true);
+      expect(count(rg.calls, 'stop')).toBe(1);
+
+      rg.script.stop = undefined; // the next stop works
+      const second = await begin(rg).p;
+      expect(second.status).toBe('rendered');
+      expect(second).not.toHaveProperty('warning');
+      // The server is still running and the record still says we started it: reuse it, no new start, stop again.
+      expect(count(rg.calls, 'start')).toBe(1);
+      expect(count(rg.calls, 'stop')).toBe(2);
+      expect(rg.renderer.owned).toBe(false);
+    });
+
+    it('a stop that does not end within 30 s adds the warning and keeps the outcome', async () => {
+      const rg = rig({ stop: hangServe, build: async () => ({ ok: false, output: '', payload: { ok: false, code: 'failed' } }) });
+      const { p, box } = begin(rg);
+      await rg.clock.advance(29_999);
+      expect(box.value).toBeUndefined();
+      await rg.clock.advance(1);
+      const out = await p;
+      expect(out.status).toBe('build_failed');
+      expect(out).toMatchObject({ warning: STOP_WARNING });
+      expect(rg.renderer.owned).toBe(true);
+    });
+  });
+
+  // ---- R7.6: shutdown
+  describe('shutdown (R7.6)', () => {
+    function fakeIo() {
+      const handlers = new Map<string, () => void>();
+      const exits: number[] = [];
+      const io = {
+        stdin: { on: (e: 'end' | 'close', f: () => void) => { handlers.set(`stdin:${e}`, f); } },
+        proc: { on: (e: 'SIGINT' | 'SIGTERM', f: () => void) => { handlers.set(e, f); } },
+        exit: (c: number) => { exits.push(c); },
+      };
+      return { io, exits, fire: (k: string) => handlers.get(k)!() };
+    }
+
+    it('stdin close ends a running render, stops the owned server once and exits 0 once', async () => {
+      const rg = rig({ build: hangBuild });
+      const x = fakeIo();
+      installShutdown(rg.renderer, x.io);
+      const { p } = begin(rg);
+      await rg.clock.advance(0);
+      expect(rg.renderer.owned).toBe(true);
+      x.fire('stdin:end');
+      x.fire('SIGINT'); // a second trigger changes nothing
+      await rg.clock.advance(0);
+      expect(await p).toMatchObject({ status: 'error', code: 'render_failed' });
+      expect(count(rg.calls, 'stop')).toBe(1);
+      expect(x.exits).toEqual([0]);
+      expect(rg.renderer.owned).toBe(false);
+    });
+
+    for (const trigger of ['stdin:close', 'SIGINT', 'SIGTERM']) {
+      it(`${trigger} stops a server that is still owned after a failed stop`, async () => {
+        const rg = rig({ stop: failedStop });
+        const x = fakeIo();
+        installShutdown(rg.renderer, x.io);
+        await begin(rg).p;
+        expect(rg.renderer.owned).toBe(true);
+        rg.script.stop = undefined;
+        x.fire(trigger);
+        await rg.clock.advance(0);
+        expect(count(rg.calls, 'stop')).toBe(2);
+        expect(x.exits).toEqual([0]);
+        expect(rg.renderer.owned).toBe(false);
+      });
+    }
+
+    it('with no owned server, shutdown runs no stop and exits', async () => {
+      const rg = rig({ running: true });
+      const x = fakeIo();
+      installShutdown(rg.renderer, x.io);
+      await begin(rg).p;
+      x.fire('SIGTERM');
+      await rg.clock.advance(0);
+      expect(count(rg.calls, 'stop')).toBe(0);
+      expect(x.exits).toEqual([0]);
+    });
+
+    it('exits after 30 s when stop does not end', async () => {
+      const rg = rig({ stop: failedStop });
+      const x = fakeIo();
+      installShutdown(rg.renderer, x.io);
+      await begin(rg).p;
+      rg.script.stop = hangServe;
+      x.fire('stdin:close');
+      await rg.clock.advance(29_999);
+      expect(x.exits).toEqual([]);
+      await rg.clock.advance(1);
+      expect(x.exits).toEqual([0]);
+    });
+
+    it('after shutdown a new render call returns render_failed and starts nothing', async () => {
+      const rg = rig();
+      await rg.renderer.shutdown();
+      expect(await rg.renderer.render({ zonos3Dir: '/z' })).toMatchObject({ status: 'error', code: 'render_failed' });
+      expect(rg.calls).toEqual([]);
+    });
+  });
+
+  // ---- render_line through the server, on a temp copy of the fixtures
+  describe('render_line tool (server with an injected renderer)', () => {
+    const LINE = 'station/bulletin_intro/en'; // long text, shared by two worlds
+    const temps: string[] = [];
+    let root: string;
+    afterEach(() => {
+      for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
+    });
+    beforeEach(() => {
+      root = mkdtempSync(join(tmpdir(), 'voice-mcp-render-'));
+      temps.push(root);
+      mkdirSync(join(root, 'story/voices'), { recursive: true });
+      mkdirSync(join(root, 'audio-cache'), { recursive: true });
+      mkdirSync(join(root, 'zonos'));
+      for (const f of ['tower', 'maze', 'booth', 'cast', 'system-lines']) copyFileSync(join(REPO, `story/${f}.json`), join(root, `story/${f}.json`));
+      copyFileSync(join(REPO, 'THIRD_PARTY.md'), join(root, 'THIRD_PARTY.md'));
+      copyFileSync(join(REPO, 'audio-cache/index.json'), join(root, 'audio-cache/index.json'));
+      for (const f of ['host_en', 'host_es']) writeFileSync(join(root, `story/voices/${f}.wav`), 'dummy reference');
+      cpSync(join(REPO, 'public/audio'), join(root, 'public/audio'), { recursive: true });
+    });
+
+    const withEnv = (): void => writeFileSync(join(root, '.env.local'), 'ZONOS3_DIR=zonos\n');
+    const removeClip = (id: string): void => rmSync(join(root, 'public', clipFile(id)));
+    const open = (script: Script = {}) => {
+      const rg = rig(script);
+      const handle = createMcpServer({ root, renderer: rg.renderer }).handleLine;
+      const call = async (name: string, args: unknown): Promise<Reply> => JSON.parse((await handle(callTool(1, name, args)))!) as Reply;
+      return { rg, handle, call };
+    };
+    type Listed = { id: string; reason: string };
+    const listAll = async (call: (n: string, a: unknown) => Promise<Reply>): Promise<Listed[]> => toolBody(await call('list_lines', { lang: 'all' })).lines as Listed[];
+
+    describe('voice_not_cleared (R12.1), before the config check', () => {
+      const editCast = (fn: (host: Record<string, unknown>) => void, voiceId = 'host-en'): void => {
+        const p = join(root, 'story/cast.json');
+        const cast = JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>[];
+        fn(cast.find((c) => c.voiceId === voiceId)!);
+        writeFileSync(p, JSON.stringify(cast, null, 2));
+      };
+      const cases: [string, () => void][] = [
+        ['(a) clonesRealPerson is true', () => editCast((h) => { h.clonesRealPerson = true; })],
+        ['(a) clonesRealPerson is the string "false"', () => editCast((h) => { h.clonesRealPerson = 'false'; })],
+        ['(a) clonesRealPerson is missing', () => editCast((h) => { delete h.clonesRealPerson; })],
+        ['(b) the origin does not start with "Synthetic:"', () => editCast((h) => { h.referenceOrigin = 'synthetic: lower case'; })],
+        ['(b) the reference clip file is missing', () => rmSync(join(root, 'story/voices/host_en.wav'))],
+        ['(c) THIRD_PARTY.md has no row for the voice id', () => {
+          const p = join(root, 'THIRD_PARTY.md');
+          writeFileSync(p, readFileSync(p, 'utf8').replaceAll('host-en', 'host-xx'));
+        }],
+        ['(d) the license is not on the allowed list', () => {
+          editCast((h) => { h.license = 'GPL-3.0'; });
+          const p = join(root, 'THIRD_PARTY.md');
+          writeFileSync(p, `${readFileSync(p, 'utf8')}\n| Test row | host-en | GPL-3.0 | x |\n`);
+        }],
+      ];
+      for (const [name, mutate] of cases) {
+        it(`${name}: voice_not_cleared, no process, no file changed, even with no .env.local`, async () => {
+          removeClip(LINE);
+          mutate();
+          const { rg, call } = open();
+          const before = snapshot(root);
+          const res = await call('render_line', { id: LINE });
+          expect(res.result!.isError).toBe(true);
+          const body = toolBody(res);
+          expect(body.code).toBe('voice_not_cleared');
+          expect(String(body.message).length).toBeGreaterThan(0);
+          expect(String(body.message)).not.toContain('ZONOS3_DIR');
+          expect(rg.calls).toEqual([]);
+          expect(changedPaths(before, snapshot(root))).toEqual([]);
+        });
+      }
+
+      it('is per language: a broken Spanish voice leaves the English Line on to the config check', async () => {
+        editCast((h) => { h.clonesRealPerson = true; }, 'host-es');
+        const { rg, call } = open();
+        expect(toolBody(await call('render_line', { id: 'station/bulletin_intro/es' })).code).toBe('voice_not_cleared');
+        expect(toolBody(await call('render_line', { id: LINE })).code).toBe('config_missing');
+        expect(rg.calls).toEqual([]);
+      });
+
+      it('an invalid or unknown id and an unknown argument come first', async () => {
+        editCast((h) => { h.clonesRealPerson = true; });
+        const { rg, call } = open();
+        expect(toolBody(await call('render_line', { id: 'Not Valid' })).code).toBe('invalid_id');
+        expect(toolBody(await call('render_line', { id: 'tower/nope/en' })).code).toBe('unknown_id');
+        expect((await call('render_line', { id: 'Not Valid', extra: 1 })).error!.code).toBe(-32602);
+        expect(rg.calls).toEqual([]);
+      });
+    });
+
+    it('config_missing within 1,000 ms, with no process, for a pending Line and for an up-to-date one', async () => {
+      const { rg, call } = open();
+      const pendingIds = new Set((await listAll(call)).map((l) => l.id));
+      const upToDate = catalog(root).find((l) => l.kind === 'world_clip' && l.lang === 'en' && !pendingIds.has(l.id));
+      removeClip(LINE);
+      const before = snapshot(root);
+      const t0 = Date.now();
+      const res = await call('render_line', { id: LINE });
+      expect(Date.now() - t0).toBeLessThan(1000);
+      expect(res.result!.isError).toBe(true);
+      expect(toolBody(res).code).toBe('config_missing');
+      expect(String(toolBody(res).message)).not.toContain(root);
+      if (upToDate) expect(toolBody(await call('render_line', { id: upToDate.id })).code).toBe('config_missing'); // before the up_to_date decision
+      expect(rg.calls).toEqual([]);
+      expect(changedPaths(before, snapshot(root))).toEqual([]);
+    });
+
+    it('up_to_date runs no build and no Serve_Script command and writes nothing', async () => {
+      withEnv();
+      const { rg, call } = open();
+      const pending = new Set((await listAll(call)).map((l) => l.id));
+      const line = catalog(root).find((l) => l.kind === 'world_clip' && l.lang === 'en' && !pending.has(l.id));
+      expect(line, 'the fixture needs at least one up-to-date Line').toBeDefined();
+      const before = snapshot(root);
+      const res = await call('render_line', { id: line!.id });
+      expect(res.result!.isError).toBeUndefined();
+      expect(toolBody(res)).toMatchObject({ id: line!.id, status: 'up_to_date', file: clipFile(line!.id), humanListen: 'needed' });
+      expect(rg.calls).toEqual([]);
+      expect(changedPaths(before, snapshot(root))).toEqual([]);
+    });
+
+    it('tools/list holds exactly three tools with the right hints', async () => {
+      const { handle } = open();
+      const reply = JSON.parse((await handle(rpc(1, 'tools/list')))!) as Reply;
+      const tools = reply.result!.tools as { name: string; annotations: Record<string, unknown>; inputSchema: { additionalProperties: boolean } }[];
+      expect(tools.map((t) => [t.name, t.annotations.readOnlyHint])).toEqual([['list_lines', true], ['measure', true], ['render_line', false]]);
+      for (const t of tools) expect(t.inputSchema.additionalProperties).toBe(false);
+    });
+
+    describe('results of a render through the tool', () => {
+      const cases: { name: string; build: BuildFn; code: string; message?: string }[] = [
+        { name: 'gate_failed with the reasons', build: async () => ({ ok: false, output: '', payload: { ok: false, code: 'gate_failed', reasons: ['loudness out of range'] } }), code: 'gate_failed', message: 'loudness out of range' },
+        { name: 'auth gives render_failed "authentication failed"', build: async () => ({ ok: false, output: '', payload: { ok: false, code: 'auth' } }), code: 'render_failed', message: 'authentication failed' },
+        { name: 'server_down gives server_unavailable', build: async () => ({ ok: false, output: '', payload: { ok: false, code: 'server_down' } }), code: 'server_unavailable' },
+        { name: 'a failed Manifest write gives render_failed', build: async () => ({ ok: false, output: '', payload: { ok: false, code: 'failed', reasons: ['manifest write failed'] } }), code: 'render_failed', message: 'manifest write failed' },
+        { name: 'an unexpected build error gives render_failed', build: async () => { throw new Error('boom'); }, code: 'render_failed' },
+      ];
+      for (const c of cases) {
+        it(`${c.name}; stop runs once and no file changes`, async () => {
+          withEnv();
+          removeClip(LINE);
+          const { rg, call } = open({ build: c.build });
+          const before = snapshot(root);
+          const res = await call('render_line', { id: LINE });
+          expect(res.result!.isError).toBe(true);
+          expect(toolBody(res).code).toBe(c.code);
+          if (c.message) expect(String(toolBody(res).message)).toContain(c.message);
+          expect(rg.calls).toEqual(['status', 'start', 'status', 'build', 'stop']);
+          expect(changedPaths(before, snapshot(root))).toEqual([]);
+        });
+      }
+
+      it('a timeout at 300 s of simulated time gives timeout and one stop', async () => {
+        withEnv();
+        removeClip(LINE);
+        const { rg, call } = open({ build: hangBuild });
+        const p = call('render_line', { id: LINE });
+        await rg.clock.advance(300_000);
+        const res = await p;
+        expect(res.result!.isError).toBe(true);
+        expect(toolBody(res).code).toBe('timeout');
+        expect(rg.calls).toEqual(['status', 'start', 'status', 'build', 'stop']);
+      });
+
+      it('a failed stop puts the warning in the tool result', async () => {
+        withEnv();
+        removeClip(LINE);
+        const { call } = open({ stop: failedStop, build: async () => ({ ok: false, output: '', payload: { ok: false, code: 'server_down' } }) });
+        const body = toolBody(await call('render_line', { id: LINE }));
+        expect(body.code).toBe('server_unavailable');
+        expect(body.warning).toBe(STOP_WARNING);
+      });
+    });
+
+    it('after a rendered result, list_lines returns the earlier list minus that Line', async () => {
+      withEnv();
+      removeClip(LINE);
+      const buildFake: BuildFn = async ({ tag }) => {
+        const r = await run(root, ['--engine', 'fake', '--line', tag!]);
+        const payload = lastJson(r);
+        return { ok: r.code === 0 && payload.ok === true, output: r.stdout, payload };
+      };
+      const { rg, call } = open({ build: buildFake });
+      const earlier = await listAll(call);
+      expect(earlier.find((l) => l.id === LINE)?.reason).toBe('missing_file');
+
+      const res = await call('render_line', { id: LINE });
+      expect(res.result!.isError, JSON.stringify(res)).toBeUndefined();
+      expect(toolBody(res)).toMatchObject({ id: LINE, status: 'rendered', file: clipFile(LINE), engine: 'zonos3', humanListen: 'needed' });
+      expect(rg.calls).toEqual(['status', 'start', 'status', 'build', 'stop']);
+      expect(existsSync(join(root, 'public', clipFile(LINE)))).toBe(true);
+
+      const later = await listAll(call);
+      expect(later).toEqual(earlier.filter((l) => l.id !== LINE));
     });
   });
 });
