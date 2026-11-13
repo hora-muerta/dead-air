@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "validate-world",
+      "trigger": "PostFileSave",
+      "action": {
+        "type": "command",
+        "command": "npm run validate:world && npm run check:content"
+      },
+      "description": "Re-validates the story graph when a station file is saved.",
+      "matcher": "story/[^/]+\\.json$",
+      "timeout": 60,
+      "enabled": true
+    }
+  ]
+}

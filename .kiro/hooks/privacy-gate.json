@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "privacy-gate",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "agent",
+        "prompt": "Use the security-gate skill on the files changed by this task (git diff against the last commit plus untracked files). Report findings by severity with file:line, or say \"no findings\". Report only, never auto-fix."
+      },
+      "description": "Security and privacy check after every spec task.",
+      "enabled": true
+    }
+  ]
+}

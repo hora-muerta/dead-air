@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "a11y-review",
+      "trigger": "PostFileSave",
+      "action": {
+        "type": "agent",
+        "prompt": "Review the saved change against the 10 rules in docs/front-contract.md. List each violation with file:line, or say \"no violations\"."
+      },
+      "description": "Reviews player and page changes against the accessibility and privacy rules.",
+      "matcher": "(src/player/.*|index\\.html)$",
+      "enabled": true
+    }
+  ]
+}
