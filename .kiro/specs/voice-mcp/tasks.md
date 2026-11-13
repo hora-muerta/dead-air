@@ -182,6 +182,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
 - Tests need no GPU, no ZONOS3 and no network (R14.2).
 - No npm package is added (R14.6). The MCP SDK appears only as the fallback in 9.3.
 - `tools/zonos3/serve.sh` already deletes the token on `stop`, creates a new 256-bit token readable only by its user, and passes it as `ZONOS3_ACCESS_TOKEN` (R8.3, R8.6, R8.7). No change is planned; 9.3 confirms the server side.
+  - **Owner-approved exception (2026-11-13):** the 9.3 run found that `serve.sh start` failed with a false "model hash mismatch" when called by a relative path, because the path of `MODELS.sha256` was built from `$0` after the `cd` into the weights folder. The owner approved a fix to `serve.sh` as an exception to "no change is planned": the script folder is resolved once before any `cd`, and a missing `MODELS.sha256` gives "missing MODELS.sha256". The token handling (R8.3, R8.6, R8.7), the loopback flags and the hash check itself are unchanged.
 - After task 1, the browser voice is used only through `pickLocalVoice`, so no text leaves the device. System sentences still use it, when a local voice exists, until task 7.3 removes it. From task 7.3, system sentences are caption-only (polite live region) until their clips are rendered in task 10. After task 8, `build:replay` fails on purpose until task 10.
 - A Human_Listen is recorded with the Line_Id, the date (YYYY-MM-DD) and the outcome (`accepted` or `rejected`) in the task notes and the journal line (R14.11).
 

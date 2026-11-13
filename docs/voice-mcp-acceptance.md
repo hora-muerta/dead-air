@@ -123,10 +123,15 @@ Overall outcome: pass
 
 Deviations from the written steps:
 
-- `serve.sh` was called by its absolute path, not as `tools/zonos3/serve.sh`. Called by a relative path,
-  `start` fails with "model hash mismatch". The script builds the path of `MODELS.sha256` from `$0` inside a
-  subshell that has already changed into the weights folder, so the relative path no longer resolves. The
-  MCP server is not affected because it calls `serve.sh` by its absolute path. The hash check itself was not
-  changed or skipped: `start` ran it and passed.
+- `serve.sh` was called by its absolute path, not as `tools/zonos3/serve.sh`. This run found a bug: called
+  by a relative path, `start` failed with a false "model hash mismatch". The script built the path of
+  `MODELS.sha256` from `$0` inside a subshell that had already changed into the weights folder, so the
+  relative path no longer resolved. The MCP server was not affected because it calls `serve.sh` by its
+  absolute path. The hash check itself was not changed or skipped during the run: `start` ran it and passed.
+  The bug was fixed right after the run, in the commit "zonos3: fix serve.sh hash check with a relative
+  path": the script folder is now resolved once before any `cd`, and a missing `MODELS.sha256` says so
+  instead of reporting a hash mismatch. After the fix, `tools/zonos3/serve.sh stop` then
+  `tools/zonos3/serve.sh start` from the repository root printed `zonos3-server up`. Wrong hashes still
+  give "model hash mismatch". The steps above can now be followed as written.
 - Step (c) 1 did not stop ZONOS3: the owner asked to leave it running for task 10.1. The token variable was
   unset and the scratch folder deleted.
