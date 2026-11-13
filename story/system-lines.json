@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "lines": [
+    {
+      "key": "sys/reask",
+      "kind": "system_phrase",
+      "text": {
+        "en": "I didn't catch that. Say it again?",
+        "es": "No te entendí. ¿Me lo repites?"
+      }
+    },
+    {
+      "key": "sys/clarify",
+      "kind": "system_phrase",
+      "text": {
+        "en": "Which one did you mean?",
+        "es": "¿Cuál quisiste decir?"
+      }
+    },
+    {
+      "key": "sys/or",
+      "kind": "system_phrase",
+      "text": {
+        "en": "or",
+        "es": "o"
+      }
+    },
+    {
+      "key": "sys/options",
+      "kind": "system_phrase",
+      "text": {
+        "en": "Here are your options.",
+        "es": "Estas son tus opciones."
+      }
+    },
+    {
+      "key": "sys/num/one",
+      "kind": "system_phrase",
+      "text": {
+        "en": "One.",
+        "es": "Uno."
+      }
+    },
+    {
+      "key": "sys/num/two",
+      "kind": "system_phrase",
+      "text": {
+        "en": "Two.",
+        "es": "Dos."
+      }
+    },
+    {
+      "key": "sys/num/three",
+      "kind": "system_phrase",
+      "text": {
+        "en": "Three.",
+        "es": "Tres."
+      }
+    },
+    {
+      "key": "sys/no_way",
+      "kind": "system_phrase",
+      "text": {
+        "en": "There's no way through here.",
+        "es": "No hay paso por aquí."
+      }
+    },
+    {
+      "key": "sys/no_exits",
+      "kind": "system_phrase",
+      "text": {
+        "en": "There are no exits here.",
+        "es": "Aquí no hay salidas."
+      }
+    },
+    {
+      "key": "sys/intensity/one",
+      "kind": "system_phrase",
+      "text": {
+        "en": "Intensity one. Mild.",
+        "es": "Intensidad uno. Suave."
+      }
+    },
+    {
+      "key": "sys/intensity/two",
+      "kind": "system_phrase",
+      "text": {
+        "en": "Intensity two. Tense.",
+        "es": "Intensidad dos. Tensa."
+      }
+    },
+    {
+      "key": "sys/intensity/three",
+      "kind": "system_phrase",
+      "text": {
+        "en": "Intensity three. Dread.",
+        "es": "Intensidad tres. Pavor."
+      }
+    },
+    {
+      "key": "sys/touch_choices",
+      "kind": "system_phrase",
+      "text": {
+        "en": "I'm having trouble hearing you. Pick a number, or tap an option.",
+        "es": "Me cuesta oírte. Elige un número o toca una opción."
+      }
+    },
+    {
+      "key": "sys/cmd/turn_left",
+      "kind": "system_phrase",
+      "text": {
+        "en": "turn left",
+        "es": "gira a la izquierda"
+      }
+    },
+    {
+      "key": "sys/cmd/turn_right",
+      "kind": "system_phrase",
+      "text": {
+        "en": "turn right",
+        "es": "gira a la derecha"
+      }
+    },
+    {
+      "key": "sys/cmd/advance",
+      "kind": "system_phrase",
+      "text": {
+        "en": "go forward",
+        "es": "avanza"
+      }
+    },
+    {
+      "key": "sys/cmd/act",
+      "kind": "system_phrase",
+      "text": {
+        "en": "use it",
+        "es": "úsalo"
+      }
+    },
+    {
+      "key": "sys/cmd/listen",
+      "kind": "system_phrase",
+      "text": {
+        "en": "listen",
+        "es": "escucha"
+      }
+    },
+    {
+      "key": "sys/cmd/repeat",
+      "kind": "system_phrase",
+      "text": {
+        "en": "repeat that",
+        "es": "repite"
+      }
+    },
+    {
+      "key": "sys/cmd/menu",
+      "kind": "system_phrase",
+      "text": {
+        "en": "the station list",
+        "es": "la lista de estaciones"
+      }
+    },
+    {
+      "key": "sys/cmd/help",
+      "kind": "system_phrase",
+      "text": {
+        "en": "help",
+        "es": "ayuda"
+      }
+    },
+    {
+      "key": "sys/cmd/english",
+      "kind": "system_phrase",
+      "text": {
+        "en": "English",
+        "es": "inglés"
+      }
+    },
+    {
+      "key": "sys/cmd/spanish",
+      "kind": "system_phrase",
+      "text": {
+        "en": "Spanish",
+        "es": "español"
+      }
+    },
+    {
+      "key": "sys/bulletin_stinger",
+      "kind": "bulletin_stinger",
+      "text": {
+        "en": "This one's for you, out there in the dark.",
+        "es": "Esta va para ti, allá afuera, en la oscuridad."
+      }
+    }
+  ],
+  "durationSec": {}
+}

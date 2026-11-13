@@ -8,60 +8,60 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
 
 ## Tasks
 
-- [ ] 1. Privacy fix: browser voice limited to local voices
-  - [ ] 1.1 Add `pickLocalVoice` and use it for every browser-voice call
+- [x] 1. Privacy fix: browser voice limited to local voices
+  - [x] 1.1 Add `pickLocalVoice` and use it for every browser-voice call
     - New `src/adapters/local-voice.ts`: pure `pickLocalVoice(voices, lang)` returns the first voice with `localService === true` whose `lang` starts with the active language, else null (also while `getVoices()` is still empty). No fallback to the default voice.
     - `src/adapters/web-audio-mixer.ts`: `speakDraft` keeps its name and its callers for now, but it picks its voice only with `pickLocalVoice`. When it returns null, `speakDraft` speaks nothing and the text shows only in `#caption` (polite live region, set with `textContent`). This applies to every ref, `live:name` and system sentences alike, so no text leaves the device.
     - System sentences keep using the local browser voice until task 7.3 removes it, so the game stays audible meanwhile.
     - _Requirements: R13.13_
-  - [ ] 1.2 Write `test/local-voice.test.ts` (example tests)
+  - [x] 1.2 Write `test/local-voice.test.ts` (example tests)
     - Fake voice list with a remote voice first and a local one second: the local one is chosen.
     - Only remote voices: `speechSynthesis.speak` is not called and the caption shows the text. This holds for `live:name` and for a system sentence.
     - A local voice for another language only: nothing is spoken.
     - _Requirements: R13.13_
 
-- [ ] 2. Line_Catalog, system lines and id check
-  - [ ] 2.1 Add `story/system-lines.json` and the spoken exit phrases
+- [x] 2. Line_Catalog, system lines and id check
+  - [x] 2.1 Add `story/system-lines.json` and the spoken exit phrases
     - `schemaVersion: 1`, the 24 fixed keys with the en and es texts of the design table (Spanish stinger "Esta va para ti, allá afuera, en la oscuridad."), and an empty `durationSec` map written with sorted keys.
     - `story/tower.json`: insert a new first phrase and keep every existing phrase: `door_6b` "knock on six b" / "toca en el seis b", `door_4c` "go to four c" / "ve al cuatro c", `open_4c` "open four c" / "abre el cuatro c".
     - `npm test` stays green, including the graph and lock property tests.
     - _Requirements: R4.1, R4.6, R4.7, R4.9, R4.10, R4.11, R4.12, R4.13, R4.14, R4.17_
-  - [ ] 2.2 Implement the Line_Catalog and `checkId`
+  - [x] 2.2 Implement the Line_Catalog and `checkId`
     - `src/engine/types.ts`: `Line` type and optional `ManifestEntry.renderKey`.
     - `src/engine/assets.ts`: pure, browser-safe `lineCatalog(worlds, systemLines)` and the Line_Id builders of the design (exit label = `exit.phrases[lang][0]`, option numbers up to the largest exit count). Expected total: 300 Lines (170 World_Clips, 130 system and stinger Lines).
     - Move `renderKey()` and `MASTER_VERSION` from `tools/build-audio.ts` to `tools/audio-measure.ts`, formula unchanged.
     - New `tools/line-catalog.ts`: `catalog()`, `checkId()` (grammar, then exact `Set.has`; no trimming, case folding, normalization or decoding), `pendingReason()` (order `missing_file`, `missing_manifest_entry`, `failed_gate`, `stale`; unreadable Manifest counts as empty; non-finite numbers fail the gate), `voiceCleared()` (conditions (a) to (d)), `validateCatalog()`.
     - _Requirements: R4.1, R4.2, R4.3, R4.4, R4.5, R4.6, R4.7, R5.7, R5.8, R5.13, R6.1, R6.2, R6.3, R6.4, R6.7, R12.1, R12.2_
-  - [ ] 2.3 Write the Property 2 test in `test/voice-mcp.properties.test.ts`
+  - [x] 2.3 Write the Property 2 test in `test/voice-mcp.properties.test.ts`
     - **Property 2: Id validation**: for all strings x, `checkId(x)` returns a Line if and only if x is identical to a Line_Id of the catalog.
     - fast-check, at least 100 runs, test name tagged `Feature: voice-mcp, Property 2: Id validation`. Generator as in the design, plus one fixed example per R6.5 category.
     - **Validates: Requirements R6.1, R6.2, R6.3, R6.4, R6.5, R6.7, R14.1**
-  - [ ] 2.4 Write exhaustive catalog checks in `test/voice-lines.test.ts`
+  - [x] 2.4 Write exhaustive catalog checks in `test/voice-lines.test.ts`
     - Unique Line_Ids; injective clip paths inside `public/audio` with no `..` and no absolute part.
     - One en and one es Line for every system key and the stinger.
     - Text rules for every `system_phrase` and `bulletin_stinger`; the stinger holds no name and no placeholder.
     - _Requirements: R4.3, R4.4, R4.5, R4.6, R4.7, R4.9, R4.10, R4.11, R4.12, R4.13, R4.14_
 
-- [ ] 3. Local env file for `ZONOS3_DIR`
-  - [ ] 3.1 Implement `tools/voice-mcp/env.ts` and the ignore rule
+- [x] 3. Local env file for `ZONOS3_DIR`
+  - [x] 3.1 Implement `tools/voice-mcp/env.ts` and the ignore rule
     - `parseEnv` (UTF-8, LF or CRLF, KEY rules, last entry wins, blank, comment and invalid lines skipped, one matching pair of outer quotes removed), `printEnv` (value always in double quotes, one LF per line, empty map gives empty text), `readZonosDir()` (reads the file at call time, 65,536-byte limit, relative value resolved from the Repository_Root, `config_missing` naming `ZONOS3_DIR` with no path).
     - New `.env.local.example` with one comment line and `ZONOS3_DIR=`. Add `.env.local` to `.gitignore`.
     - _Requirements: R3.1, R3.2, R3.3, R3.5, R3.7, R3.8, R3.9, R3.11, R3.12_
-  - [ ] 3.2 Write the Property 1 test in `test/voice-mcp.properties.test.ts`
+  - [x] 3.2 Write the Property 1 test in `test/voice-mcp.properties.test.ts`
     - **Property 1: Env round trip**: `parseEnv(printEnv(m))` equals `m` for 0 to 32 valid keys and single-line values of 0 to 1,000 characters.
     - fast-check, at least 100 runs, test name tagged `Feature: voice-mcp, Property 1: Env round trip`. Generator as in the design.
     - **Validates: Requirements R3.7, R3.8, R3.9, R3.10, R3.11, R3.12, R14.1**
-  - [ ] 3.3 Write env example tests in `test/voice-mcp.test.ts`
+  - [x] 3.3 Write env example tests in `test/voice-mcp.test.ts`
     - Duplicate key (last wins, also when empty), skipped lines, CRLF.
     - Each `config_missing` cause: file missing, unreadable, over 65,536 bytes; key absent, empty, not a folder. The message has no path.
     - _Requirements: R3.5, R3.8, R3.11_
 
 - [ ] 4. Single-line builds with atomic commit
-  - [ ] 4.1 Add auth handling to `tools/tts/engine.ts`
+  - [x] 4.1 Add auth handling to `tools/tts/engine.ts`
     - `Zonos3Engine.health()` returns `ok`, `down` or `auth` (HTTP 401 or 403).
     - `synthesize` throws an auth error when no Session_Token is found or the server answers 401 or 403, with no retry. Error text never includes request headers.
     - _Requirements: R8.2, R8.4, R8.5_
-  - [ ] 4.2 Extend `tools/build-audio.ts`
+  - [x] 4.2 Extend `tools/build-audio.ts`
     - Validate the whole Line_Catalog before any render. On failure, name each Line_Id and criterion, change no file, exit 2.
     - `--line <id>`: only `--engine zonos3` (or `fake` in tests), no Piper fallback, Host_Voice `host-en` or `host-es`, exactly one JSON line on stdout as in the design.
     - `renderOne`: stage in `mkdtemp(os.tmpdir())`, master, measure, `checkClip`; delete the temp folder on failure.
@@ -79,11 +79,11 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - _Requirements: R4.15, R4.16, R8.5, R9.1, R9.6, R9.7, R9.8, R9.14, R9.15, R9.16_
 
 - [ ] 5. MCP server core: JSON-RPC, `list_lines` and `measure`
-  - [ ] 5.1 Implement `tools/voice-mcp/proc.ts`
+  - [x] 5.1 Implement `tools/voice-mcp/proc.ts`
     - `run(file, args, opts)`: `shell: false`, `stdio: ['ignore', 'pipe', 'pipe']`, `cwd` = Repository_Root, env allow-list from the design table (`ZONOS3_DIR` only for the Serve_Script, never `ZONOS3_ACCESS_TOKEN`), timeout and abort that kill the child.
     - `secretValues()` and `redact()`: replace every non-empty Secret_Value with `***` on the joined output (longest first, user name as a whole word), then keep the last 2,000 characters.
     - _Requirements: R1.5, R1.6, R1.10, R1.11, R3.4, R8.1, R11.1, R11.2, R11.3, R11.6_
-  - [ ] 5.2 Implement `tools/voice-mcp/jsonrpc.ts` and `tools/voice-mcp/server.ts` with `list_lines` and `measure`
+  - [x] 5.2 Implement `tools/voice-mcp/jsonrpc.ts` and `tools/voice-mcp/server.ts` with `list_lines` and `measure`
     - JSON-RPC loop as in the design: line framing, 1 MiB limit, batches rejected, `initialize` with version echo, no reply to notifications, `tools/list`, `tools/call`, `ping`, codes `-32700`, `-32600`, `-32601`, `-32602`. Only `node:` imports. Stdout carries protocol messages only; logs go to stderr, redacted.
     - `tools/list`: `inputSchema` with `additionalProperties: false`, `readOnlyHint: true` for both tools. An unknown argument gets `-32602` before any id check.
     - `list_lines`: `lang` `en` (default), `es` or `all`; fields `id, kind, lang, text, reason`; system and stinger Lines first, catalog order inside each group; no process, no write, never `config_missing`.
@@ -102,7 +102,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - _Requirements: R1.4, R1.6, R1.7, R1.11, R2.9, R3.6, R5.4, R5.7, R5.9, R5.11, R5.12, R5.13, R6.6, R8.1, R10.2, R10.3, R10.8, R10.9, R11.2, R11.3, R11.6, R14.6_
 
 - [ ] 6. `render_line` and the ZONOS3 lifecycle
-  - [ ] 6.1 Implement `tools/voice-mcp/lifecycle.ts`
+  - [x] 6.1 Implement `tools/voice-mcp/lifecycle.ts`
     - `createRenderer({ serve, build, timers })` with injected `serve` and `build`: FIFO queue of 20, ownership flag, `status` 10 s, `stop` 30 s, render 300 s (server start included; waiting and `stop` excluded), SIGTERM then SIGKILL after 10 s.
     - `try/finally` runs `stop` exactly once when owned, following R7.4 and R7.5. A failed `stop` adds the warning and keeps ownership. Shutdown on stdin close, SIGINT or SIGTERM.
     - _Requirements: R7.1, R7.2, R7.3, R7.4, R7.5, R7.6, R7.7, R7.8, R7.9, R7.10, R7.11, R7.12, R7.13_
@@ -119,7 +119,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
   - Checkpoint: `npm test`, `npm run lint` and `npm run typecheck` pass. Ask the user if questions arise.
 
 - [ ] 7. Player: segments, captions and Retry
-  - [ ] 7.1 Tag system announces in the engine
+  - [x] 7.1 Tag system announces in the engine
     - `src/engine/types.ts`: `SysSay` and optional `announce.sys`. `src/engine/step.ts`: set it at the five system announce sites. `text` stays; the engine stays pure.
     - _Requirements: R13.1, R13.9_
   - [ ] 7.2 Implement `src/player/segments.ts`
@@ -137,11 +137,11 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - _Requirements: R13.1, R13.2, R13.5, R13.7, R13.9_
 
 - [ ] 8. Release gate and repository hygiene
-  - [ ] 8.1 Add `tools/check-coverage.ts` and the scripts
+  - [x] 8.1 Add `tools/check-coverage.ts` and the scripts
     - `tools/check-coverage.ts` uses `tools/line-catalog.ts` and fails, naming each Line_Id and Pending_Reason, when any Line of the catalog is pending.
     - `package.json`: `check:coverage`; `check:deps` = `npm audit --audit-level=high` (needs the network, run before push); `build:replay` = `validate:world && check:content && check:audio && check:coverage && test && build`. No dependency added.
     - _Requirements: R14.5, R14.6, R14.12_
-  - [ ] 8.2 Update `THIRD_PARTY.md`
+  - [x] 8.2 Update `THIRD_PARTY.md`
     - Add an "Accepted advisories" note for GHSA-g3hv-75wg-m249 (moderate, `minimatch` in the eslint development chain).
     - Check that the `host-en`, `host-es` and ZONOS3-Mini weights rows hold source, version, an allowed license, id and date checked.
     - _Requirements: R12.4, R12.5, R14.6_

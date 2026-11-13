@@ -17,7 +17,9 @@
     "setup:tts": "bash tools/setup-tts.sh",
     "build:audio": "node tools/build-audio.ts",
     "check:audio": "node tools/check-audio.ts",
-    "build:replay": "npm run validate:world && npm run check:content && npm test && npm run build",
+    "check:coverage": "node tools/check-coverage.ts",
+    "check:deps": "npm audit --audit-level=high",
+    "build:replay": "npm run validate:world && npm run check:content && npm run check:audio && npm run check:coverage && npm test && npm run build",
     "e2e": "node tools/e2e/play-all.mjs dist"
   },
   "devDependencies": {

@@ -120,6 +120,14 @@ export type Intent =
 
 export type Cue = 'bump' | 'turn' | 'gesture_ok' | 'gesture_fail' | 'mic_on' | 'mic_off' | 'echo_open' | 'echo_wall' | 'unlock' | 'locked';
 
+/** Structured tag on a system announce, so the Player can map it to Line_Ids without parsing text. */
+export type SysSay =
+  | { kind: 'no_way' }
+  | { kind: 'no_exits' }
+  | { kind: 'options'; exitIds: string[] }
+  | { kind: 'exit'; exitId: string }
+  | { kind: 'intensity'; level: Level };
+
 export type EngineEvent =
   | { kind: 'play_narration'; ref: string }
   | { kind: 'set_scene'; nodeId: string }
@@ -129,7 +137,7 @@ export type EngineEvent =
   | { kind: 'offer_options'; exitIds: string[] }
   | { kind: 'clarify'; candidates: string[] }
   | { kind: 'play_hint'; ref: string }
-  | { kind: 'announce'; text: string }
+  | { kind: 'announce'; text: string; sys?: SysSay }
   | { kind: 'show_menu' }
   | { kind: 'ending'; endingId: string; escaped: boolean }
   | { kind: 'bulletin' }
@@ -159,6 +167,28 @@ export interface ManifestEntry {
   integratedLufs: number;
   voiceId: string;
   sha256: string;
+  /** sha256 of the render inputs (engine, voice, text, mastering version). Absent on entries not yet backfilled. */
+  renderKey?: string;
+}
+
+export type LineKind = 'world_clip' | 'system_phrase' | 'bulletin_stinger';
+/** One text the game speaks in one language. `id` is the audio ref and ends in the language. */
+export interface Line {
+  id: string;
+  lang: Lang;
+  kind: LineKind;
+  text: string; // 1..700 characters
+  /** '<world>/<node>': narration and hints only. */
+  scene?: string;
+  /** World clips only: where `durationSec` is recorded. */
+  asset?: Asset;
+}
+
+/** `story/system-lines.json`. Exit labels are not stored here; they come from the worlds. */
+export interface SystemLinesFile {
+  schemaVersion: 1;
+  lines: { key: string; kind: 'system_phrase' | 'bulletin_stinger'; text: Record<Lang, string> }[];
+  durationSec: Record<string, number>;
 }
 
 export interface CastEntry {

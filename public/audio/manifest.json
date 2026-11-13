@@ -5,7 +5,8 @@
     "durationSec": 8.13,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "c10e5068c06d8fd9a17b73f663fd4070b912ce24077b6f4f3bfcdc755679bfa2"
+    "sha256": "c10e5068c06d8fd9a17b73f663fd4070b912ce24077b6f4f3bfcdc755679bfa2",
+    "renderKey": "9c00ace598ba1c3327e07bdedc861c7443e9a6e7ced92b872216efbb726752a4"
   },
   {
     "ref": "station/bulletin_intro/es",
@@ -13,7 +14,8 @@
     "durationSec": 8.8,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "6109940c1e4e2394c109f329d7da401c0d446e04e99ca96622742c100f465b08"
+    "sha256": "6109940c1e4e2394c109f329d7da401c0d446e04e99ca96622742c100f465b08",
+    "renderKey": "ea2352742c70dd471efb63433d943e92675643a02f2a28fb0594ebcf51ef95e5"
   },
   {
     "ref": "station/bulletin_outro/en",
@@ -21,7 +23,8 @@
     "durationSec": 3.73,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "55d84e8259dbb1047686bb55070b77495d66e6ae6adb2ce2386c69aa85d56c0e"
+    "sha256": "55d84e8259dbb1047686bb55070b77495d66e6ae6adb2ce2386c69aa85d56c0e",
+    "renderKey": "4be2d2240f2d058d8e0c165f21edd425982ed5336466dcaf1a4a87f49897ed11"
   },
   {
     "ref": "station/bulletin_outro/es",
@@ -29,7 +32,8 @@
     "durationSec": 4.2,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "495bcb0101ea54769c3890a422108fec8a07ba4ff1686bef38b359cf127fee33"
+    "sha256": "495bcb0101ea54769c3890a422108fec8a07ba4ff1686bef38b359cf127fee33",
+    "renderKey": "3910bf6806572350e33d098c3bd6303ca426396cfc08b1e3691f2d56ff65da7b"
   },
   {
     "ref": "station/bulletin_noname/en",
@@ -37,7 +41,8 @@
     "durationSec": 11,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "f7d1063af9e7214edb544efaf023705dc22dd06be0be96bda3b0baac1cd99c5e"
+    "sha256": "f7d1063af9e7214edb544efaf023705dc22dd06be0be96bda3b0baac1cd99c5e",
+    "renderKey": "aaff47d46859c1f8499b569e8e3759102a9ea9979a768e35de2fc455f252054a"
   },
   {
     "ref": "station/bulletin_noname/es",
@@ -45,7 +50,8 @@
     "durationSec": 14.67,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "b40494819e543beee022957fcc60a23b9b283d106d25f3f339426f1b6528e44f"
+    "sha256": "b40494819e543beee022957fcc60a23b9b283d106d25f3f339426f1b6528e44f",
+    "renderKey": "96d3fb53b503512641f17ed58cb9aaf08fe915165a4d3fec49e168efb50503c6"
   },
   {
     "ref": "tower/f6_landing/en",
@@ -53,7 +59,8 @@
     "durationSec": 18.4,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "d6587ad381d48f5456f35e456bb75df6bb947f181e85070c888fff7d00ff8808"
+    "sha256": "d6587ad381d48f5456f35e456bb75df6bb947f181e85070c888fff7d00ff8808",
+    "renderKey": "5e13ab35e8c6f18bb9ad0e63471c56087bdf69e17a5fbc9b0db42c2145616004"
   },
   {
     "ref": "tower/f6_landing/es",
@@ -61,7 +68,8 @@
     "durationSec": 20.73,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "4d0933264648af8e4c8a4729888f542181f8864b9f6cc3cc42891eedd67c7818"
+    "sha256": "4d0933264648af8e4c8a4729888f542181f8864b9f6cc3cc42891eedd67c7818",
+    "renderKey": "d77b112d833e89f8de0374ef77b9673a5fc240186e8eecc976e34a25d7672df1"
   },
   {
     "ref": "tower/f6_landing/hint1/en",
@@ -69,7 +77,8 @@
     "durationSec": 4.47,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1"
+    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1",
+    "renderKey": "066e681d2561711597cf858d8a2c4346c1ada3ec665db7892a834846c3b1ddea"
   },
   {
     "ref": "tower/f6_landing/hint2/en",
@@ -77,7 +86,8 @@
     "durationSec": 3.67,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185"
+    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185",
+    "renderKey": "81e742147682271e8ac87f27a27d321b7e2e13c44d7996a0524d9e59f7e16135"
   },
   {
     "ref": "tower/f6_landing/hint1/es",
@@ -85,7 +95,8 @@
     "durationSec": 4.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3"
+    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3",
+    "renderKey": "4e8c12fb9230d104055e0945ab06aecec2a4b963c8c0fe45b111caa815e03e3f"
   },
   {
     "ref": "tower/f6_landing/hint2/es",
@@ -93,7 +104,8 @@
     "durationSec": 4.4,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18"
+    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18",
+    "renderKey": "6c9eac3fe165b8fe3ee74a8ee1caf7270299ed6864badb7f327ce03c8211cdca"
   },
   {
     "ref": "tower/f6_door/en",
@@ -101,7 +113,8 @@
     "durationSec": 21.07,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "b731b3882e51359de68dd24bbc9e74a448d2826f19bc5df217e3986e021e9328"
+    "sha256": "b731b3882e51359de68dd24bbc9e74a448d2826f19bc5df217e3986e021e9328",
+    "renderKey": "cc9a0774257ed136e3faff51b2701b92c5c8817de52c674eba124af7adc57b2c"
   },
   {
     "ref": "tower/f6_door/es",
@@ -109,7 +122,8 @@
     "durationSec": 18.8,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "ab2af406d6cc1a479fdeb1722b3ca05726ea7809996e8a3d16c808c6f3584ffe"
+    "sha256": "ab2af406d6cc1a479fdeb1722b3ca05726ea7809996e8a3d16c808c6f3584ffe",
+    "renderKey": "20eb9450a0053b128936652885be0936fa7522474231a189f0a1b52d82ad1bd4"
   },
   {
     "ref": "tower/f6_door/hint1/en",
@@ -117,7 +131,8 @@
     "durationSec": 3.67,
     "integratedLufs": -16.3,
     "voiceId": "host-en",
-    "sha256": "d502d30eb83a4eea81cdd2530eee7d6d5773d84c57363444457298e74298f826"
+    "sha256": "d502d30eb83a4eea81cdd2530eee7d6d5773d84c57363444457298e74298f826",
+    "renderKey": "e378fb197930679c9e91e00d37bea7902575b0efbffa7a1b0911080d9872a535"
   },
   {
     "ref": "tower/f6_door/hint2/en",
@@ -125,7 +140,8 @@
     "durationSec": 2.27,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "9e70d58d2f981cbecdce53b4ac56c1a41ec290df9405e3833b70ef89480d0aa4"
+    "sha256": "9e70d58d2f981cbecdce53b4ac56c1a41ec290df9405e3833b70ef89480d0aa4",
+    "renderKey": "7f46a21ed4103968e2d04e81a312a4e7e76d7e85d8f2b4aec93072f1c1eda9f8"
   },
   {
     "ref": "tower/f6_door/hint1/es",
@@ -133,7 +149,8 @@
     "durationSec": 3.47,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "c905b06b12e504b7c97f77b9602cb49a9b31633c6fa753ff18933af584157223"
+    "sha256": "c905b06b12e504b7c97f77b9602cb49a9b31633c6fa753ff18933af584157223",
+    "renderKey": "3702a4a858e681f2960ba4b5495b5f68bb937239b2e2e6328e78fcf78c43399f"
   },
   {
     "ref": "tower/f6_door/hint2/es",
@@ -141,7 +158,8 @@
     "durationSec": 1.4,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "731855526cff15e95ea395381e0006cd5f3084a1b377a2cf1c3f976a95c85a27"
+    "sha256": "731855526cff15e95ea395381e0006cd5f3084a1b377a2cf1c3f976a95c85a27",
+    "renderKey": "f4abad6f0de3b9150980854855efd3e359d675de10ff9175e82a362aebb45aff"
   },
   {
     "ref": "tower/f5_landing/en",
@@ -149,7 +167,8 @@
     "durationSec": 14.8,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "c2e943f4f28baddb99cfb0a8e3680e0c607e26c40ba1da2bcd3764f18830c57e"
+    "sha256": "c2e943f4f28baddb99cfb0a8e3680e0c607e26c40ba1da2bcd3764f18830c57e",
+    "renderKey": "b97c549dfc55dbb6b61d3741d29e816d969a8178f42cb1fe1181c18fb4540bfd"
   },
   {
     "ref": "tower/f5_landing/es",
@@ -157,7 +176,8 @@
     "durationSec": 16.33,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "12eb22958114f52d109fa62166d8e5dd42ec2b15f55340c926713ce7991df1c6"
+    "sha256": "12eb22958114f52d109fa62166d8e5dd42ec2b15f55340c926713ce7991df1c6",
+    "renderKey": "9824d02d7c6789f60ae64ae53fdfd2a474e6ceb379a81e81982e6936df92f7c5"
   },
   {
     "ref": "tower/f5_landing/hint1/en",
@@ -165,7 +185,8 @@
     "durationSec": 4.47,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1"
+    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1",
+    "renderKey": "066e681d2561711597cf858d8a2c4346c1ada3ec665db7892a834846c3b1ddea"
   },
   {
     "ref": "tower/f5_landing/hint2/en",
@@ -173,7 +194,8 @@
     "durationSec": 3.67,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185"
+    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185",
+    "renderKey": "81e742147682271e8ac87f27a27d321b7e2e13c44d7996a0524d9e59f7e16135"
   },
   {
     "ref": "tower/f5_landing/hint1/es",
@@ -181,7 +203,8 @@
     "durationSec": 4.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3"
+    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3",
+    "renderKey": "4e8c12fb9230d104055e0945ab06aecec2a4b963c8c0fe45b111caa815e03e3f"
   },
   {
     "ref": "tower/f5_landing/hint2/es",
@@ -189,7 +212,8 @@
     "durationSec": 4.4,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18"
+    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18",
+    "renderKey": "6c9eac3fe165b8fe3ee74a8ee1caf7270299ed6864badb7f327ce03c8211cdca"
   },
   {
     "ref": "tower/f5_elevator/en",
@@ -197,7 +221,8 @@
     "durationSec": 14.67,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "03d003481b89249e3c03855732bfe7a0b65f7ae3747b29349571ad61d9c09631"
+    "sha256": "03d003481b89249e3c03855732bfe7a0b65f7ae3747b29349571ad61d9c09631",
+    "renderKey": "ede9e8a58792e2fb4079ea5dbf9eb40a4e56241be88fae33c474f86d1731f1f0"
   },
   {
     "ref": "tower/f5_elevator/es",
@@ -205,7 +230,8 @@
     "durationSec": 14.53,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "1cc81508eae873f2a5d25ca1dc33639b1818daeb285fd62c2761d1fe4dee2898"
+    "sha256": "1cc81508eae873f2a5d25ca1dc33639b1818daeb285fd62c2761d1fe4dee2898",
+    "renderKey": "9cbb920e6206462d44c8b6072fe8d8517d379a5c95b9b90714a33b9395ca718f"
   },
   {
     "ref": "tower/f5_elevator/hint1/en",
@@ -213,7 +239,8 @@
     "durationSec": 5.13,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "32c6fb7d4d585aac7b457d1193c188ca31ac60d14cd0b4022ade87d2f5abf11c"
+    "sha256": "32c6fb7d4d585aac7b457d1193c188ca31ac60d14cd0b4022ade87d2f5abf11c",
+    "renderKey": "aaf923b4a7b30696c84fe0ffa33c4d5582eb8bb033c7e8837e3c40b4286391fc"
   },
   {
     "ref": "tower/f5_elevator/hint2/en",
@@ -221,7 +248,8 @@
     "durationSec": 2.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "efb3e3771cbdf90ba62cd56ef7df558c8ac55cd7e838ba6a6f1c56f29e268b83"
+    "sha256": "efb3e3771cbdf90ba62cd56ef7df558c8ac55cd7e838ba6a6f1c56f29e268b83",
+    "renderKey": "b723313c2025b9d504e41cf15d95dd388b78a540785a4712eadac6c9a4af3406"
   },
   {
     "ref": "tower/f5_elevator/hint1/es",
@@ -229,7 +257,8 @@
     "durationSec": 4.13,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "a285bfb43ab5f01b1423846fb03dd6dbae8f6490088628c5803464f57e29561f"
+    "sha256": "a285bfb43ab5f01b1423846fb03dd6dbae8f6490088628c5803464f57e29561f",
+    "renderKey": "fdfc76b70a60d7712f98532ceb2561bf02c50cd0cb19df537d6df662b94f8506"
   },
   {
     "ref": "tower/f5_elevator/hint2/es",
@@ -237,7 +266,8 @@
     "durationSec": 2.07,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "63b1ee20287b4eb2d3b760445a8a31f96d37bf6cd7544561a431931f366cbfe3"
+    "sha256": "63b1ee20287b4eb2d3b760445a8a31f96d37bf6cd7544561a431931f366cbfe3",
+    "renderKey": "a33bf2186de95834e5bb750fcf9f02dc2c4627956be9bae013387117719e2a3b"
   },
   {
     "ref": "tower/f4_landing/en",
@@ -245,7 +275,8 @@
     "durationSec": 14.53,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "1cc4c8941fa084c684751ee617a14c647847281b01eea467004c5362171fb9be"
+    "sha256": "1cc4c8941fa084c684751ee617a14c647847281b01eea467004c5362171fb9be",
+    "renderKey": "27c6baecffaafbac65069bb33fae92af50ff673f8637977f722b6689985804f0"
   },
   {
     "ref": "tower/f4_landing/es",
@@ -253,7 +284,8 @@
     "durationSec": 14.8,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "97330523899d64ecf449d0dde92535e1d8794839f4dece0058539c1a75a74066"
+    "sha256": "97330523899d64ecf449d0dde92535e1d8794839f4dece0058539c1a75a74066",
+    "renderKey": "c52f056c5fe3d363642939ebecb4452d1e1e48a9b31dbbb68ffaed67af8efb0e"
   },
   {
     "ref": "tower/f4_landing/hint1/en",
@@ -261,7 +293,8 @@
     "durationSec": 4.47,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1"
+    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1",
+    "renderKey": "066e681d2561711597cf858d8a2c4346c1ada3ec665db7892a834846c3b1ddea"
   },
   {
     "ref": "tower/f4_landing/hint2/en",
@@ -269,7 +302,8 @@
     "durationSec": 3.67,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185"
+    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185",
+    "renderKey": "81e742147682271e8ac87f27a27d321b7e2e13c44d7996a0524d9e59f7e16135"
   },
   {
     "ref": "tower/f4_landing/hint1/es",
@@ -277,7 +311,8 @@
     "durationSec": 4.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3"
+    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3",
+    "renderKey": "4e8c12fb9230d104055e0945ab06aecec2a4b963c8c0fe45b111caa815e03e3f"
   },
   {
     "ref": "tower/f4_landing/hint2/es",
@@ -285,7 +320,8 @@
     "durationSec": 4.4,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18"
+    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18",
+    "renderKey": "6c9eac3fe165b8fe3ee74a8ee1caf7270299ed6864badb7f327ce03c8211cdca"
   },
   {
     "ref": "tower/f4_door_calm/en",
@@ -293,7 +329,8 @@
     "durationSec": 10.53,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "a83ec6825d152c5cd65e9873920e4ad8126a1e70f25ca4e313e2de42c90462a3"
+    "sha256": "a83ec6825d152c5cd65e9873920e4ad8126a1e70f25ca4e313e2de42c90462a3",
+    "renderKey": "b7f8187961dc36df25e704cb70a5768596439ebff4ffa2741c7537dfdeab448d"
   },
   {
     "ref": "tower/f4_door_calm/es",
@@ -301,7 +338,8 @@
     "durationSec": 10.73,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "37b240f4bef5b30d591f5febbbd3926240f5e4262223a9b34a49dfc699581dcd"
+    "sha256": "37b240f4bef5b30d591f5febbbd3926240f5e4262223a9b34a49dfc699581dcd",
+    "renderKey": "f55d5a3ae31f6e678f1893f3617c9f13c75414472ecc009032e48aa5305eb27f"
   },
   {
     "ref": "tower/f4_door_calm/hint1/en",
@@ -309,7 +347,8 @@
     "durationSec": 3.6,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "449b735889266d12829e2b1aa770b87c9bf8b91e0c4b092e58363e6e398a4189"
+    "sha256": "449b735889266d12829e2b1aa770b87c9bf8b91e0c4b092e58363e6e398a4189",
+    "renderKey": "8e1a1f34e9e3134a84b5eaeb6543c713ec99b78713d6c757c56d2e3e84a221df"
   },
   {
     "ref": "tower/f4_door_calm/hint2/en",
@@ -317,7 +356,8 @@
     "durationSec": 2.27,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "9e70d58d2f981cbecdce53b4ac56c1a41ec290df9405e3833b70ef89480d0aa4"
+    "sha256": "9e70d58d2f981cbecdce53b4ac56c1a41ec290df9405e3833b70ef89480d0aa4",
+    "renderKey": "7f46a21ed4103968e2d04e81a312a4e7e76d7e85d8f2b4aec93072f1c1eda9f8"
   },
   {
     "ref": "tower/f4_door_calm/hint1/es",
@@ -325,7 +365,8 @@
     "durationSec": 3.47,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "716306f5d9a8a3afa05c1dd743b70c242274dffeeef8da08d9a8e791ce7fade1"
+    "sha256": "716306f5d9a8a3afa05c1dd743b70c242274dffeeef8da08d9a8e791ce7fade1",
+    "renderKey": "2cfe817356381807088528cd0cf5fef73c925969872c0a43cc39d26629234c77"
   },
   {
     "ref": "tower/f4_door_calm/hint2/es",
@@ -333,7 +374,8 @@
     "durationSec": 1.4,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "731855526cff15e95ea395381e0006cd5f3084a1b377a2cf1c3f976a95c85a27"
+    "sha256": "731855526cff15e95ea395381e0006cd5f3084a1b377a2cf1c3f976a95c85a27",
+    "renderKey": "f4abad6f0de3b9150980854855efd3e359d675de10ff9175e82a362aebb45aff"
   },
   {
     "ref": "tower/f4_door/en",
@@ -341,7 +383,8 @@
     "durationSec": 16.33,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "3e4ec8d40ede5df5ac104e58e0f4a80a6a0b2508d263a52027a6d4425f71ccc8"
+    "sha256": "3e4ec8d40ede5df5ac104e58e0f4a80a6a0b2508d263a52027a6d4425f71ccc8",
+    "renderKey": "879fbe3ed915807c3a18a361766a723c3e83fc0c4b130943415ee62bc2520856"
   },
   {
     "ref": "tower/f4_door/es",
@@ -349,7 +392,8 @@
     "durationSec": 16.13,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "055ef72930a4ed978bc4d7c9b89d96663fcd714e8ccf573fb5f55842e085265c"
+    "sha256": "055ef72930a4ed978bc4d7c9b89d96663fcd714e8ccf573fb5f55842e085265c",
+    "renderKey": "2ca8ba738470f62ff4da792a8b77c8b3fb4ebaa066db0c7e55859036d44694dc"
   },
   {
     "ref": "tower/f4_door/hint1/en",
@@ -357,7 +401,8 @@
     "durationSec": 3.73,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "740a7b1011969bf277ed2b76a31a5af7e9055a00ded5248087c0dec760527708"
+    "sha256": "740a7b1011969bf277ed2b76a31a5af7e9055a00ded5248087c0dec760527708",
+    "renderKey": "1aee26517f73e9c0a69042b109323bb025bb92a70c442f5c489eefd4f0b2a48f"
   },
   {
     "ref": "tower/f4_door/hint2/en",
@@ -365,7 +410,8 @@
     "durationSec": 3.13,
     "integratedLufs": -16.6,
     "voiceId": "host-en",
-    "sha256": "2235c428baf0dfcd2e021237a14cee4c92240f773a910588f6d1f721c1f0d933"
+    "sha256": "2235c428baf0dfcd2e021237a14cee4c92240f773a910588f6d1f721c1f0d933",
+    "renderKey": "dec4c98fe3e2a3de9748515ad877f8dead4edb8b0c281e050c5328aa5913992a"
   },
   {
     "ref": "tower/f4_door/hint1/es",
@@ -373,7 +419,8 @@
     "durationSec": 4,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "291d4d55b77a83b71ecd6cb90d9b531758ab85a723ee3f082a2a5097e7020c21"
+    "sha256": "291d4d55b77a83b71ecd6cb90d9b531758ab85a723ee3f082a2a5097e7020c21",
+    "renderKey": "a15080689a44a91623f9148da33d592c30eb4bea06baaec413203311a44272cb"
   },
   {
     "ref": "tower/f4_door/hint2/es",
@@ -381,7 +428,8 @@
     "durationSec": 2.47,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "8174eced6a483544948fbca47bac02b2c749fed2e245ea2a35b0929ddcbff3b4"
+    "sha256": "8174eced6a483544948fbca47bac02b2c749fed2e245ea2a35b0929ddcbff3b4",
+    "renderKey": "cfe3baaa581424e073e83415906be7ed96a21b65926e90fa0262c3a1ecd5c86d"
   },
   {
     "ref": "tower/f3_landing/en",
@@ -389,7 +437,8 @@
     "durationSec": 12.4,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "6ba8c2d7f36f5daea8523b07d5787c2f5d9a0dd2961ea3512abfb33e260da91b"
+    "sha256": "6ba8c2d7f36f5daea8523b07d5787c2f5d9a0dd2961ea3512abfb33e260da91b",
+    "renderKey": "69bd997759d0b1c028a5f4a16cdb745b6014cdec3bb8345379cc672f942d6f49"
   },
   {
     "ref": "tower/f3_landing/es",
@@ -397,7 +446,8 @@
     "durationSec": 12.47,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "32018a9bcaf1aa1927843b43e25a1485ed95c15f01b42ed3e74043b36dfa267a"
+    "sha256": "32018a9bcaf1aa1927843b43e25a1485ed95c15f01b42ed3e74043b36dfa267a",
+    "renderKey": "9b6332fad79994cfdfc28cd5b5c2b3287151a68fd83f5b430b8c9b6116d73cb7"
   },
   {
     "ref": "tower/f3_landing/hint1/en",
@@ -405,7 +455,8 @@
     "durationSec": 4.47,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1"
+    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1",
+    "renderKey": "066e681d2561711597cf858d8a2c4346c1ada3ec665db7892a834846c3b1ddea"
   },
   {
     "ref": "tower/f3_landing/hint2/en",
@@ -413,7 +464,8 @@
     "durationSec": 3.67,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185"
+    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185",
+    "renderKey": "81e742147682271e8ac87f27a27d321b7e2e13c44d7996a0524d9e59f7e16135"
   },
   {
     "ref": "tower/f3_landing/hint1/es",
@@ -421,7 +473,8 @@
     "durationSec": 4.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3"
+    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3",
+    "renderKey": "4e8c12fb9230d104055e0945ab06aecec2a4b963c8c0fe45b111caa815e03e3f"
   },
   {
     "ref": "tower/f3_landing/hint2/es",
@@ -429,7 +482,8 @@
     "durationSec": 4.4,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18"
+    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18",
+    "renderKey": "6c9eac3fe165b8fe3ee74a8ee1caf7270299ed6864badb7f327ce03c8211cdca"
   },
   {
     "ref": "tower/f2_landing/en",
@@ -437,7 +491,8 @@
     "durationSec": 14.13,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "cc1ff2222ad5b9f6b83467613bce288a83008dda70c4381dafa8aa089c24894b"
+    "sha256": "cc1ff2222ad5b9f6b83467613bce288a83008dda70c4381dafa8aa089c24894b",
+    "renderKey": "c47925f87cdcc03dd8a024456673b8be123564cea7d852a8872fa820620d2938"
   },
   {
     "ref": "tower/f2_landing/es",
@@ -445,7 +500,8 @@
     "durationSec": 14.2,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "369cc06d7f7818c11e4e4f963dc6439a44b503e6123f98fbef3926ad259ceadb"
+    "sha256": "369cc06d7f7818c11e4e4f963dc6439a44b503e6123f98fbef3926ad259ceadb",
+    "renderKey": "a6126fdd22f2da398833199ad16448425fe3b611c6a2f166bb4a2d5d10a73d6b"
   },
   {
     "ref": "tower/f2_landing/hint1/en",
@@ -453,7 +509,8 @@
     "durationSec": 4.47,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1"
+    "sha256": "d6a8265a4a49f0f74a64c881ed3ba48170ec33ac9cb11dabf821bb65317544e1",
+    "renderKey": "066e681d2561711597cf858d8a2c4346c1ada3ec665db7892a834846c3b1ddea"
   },
   {
     "ref": "tower/f2_landing/hint2/en",
@@ -461,7 +518,8 @@
     "durationSec": 3.67,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185"
+    "sha256": "8f74d30cd7fd055905ed19e9cf8952fb3d157a40276d48da6e9649c6a7726185",
+    "renderKey": "81e742147682271e8ac87f27a27d321b7e2e13c44d7996a0524d9e59f7e16135"
   },
   {
     "ref": "tower/f2_landing/hint1/es",
@@ -469,7 +527,8 @@
     "durationSec": 4.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3"
+    "sha256": "5d1e5c84b8092889c0276a5d124632aa364d72b6fd89c7a7cb36205d0c4303e3",
+    "renderKey": "4e8c12fb9230d104055e0945ab06aecec2a4b963c8c0fe45b111caa815e03e3f"
   },
   {
     "ref": "tower/f2_landing/hint2/es",
@@ -477,7 +536,8 @@
     "durationSec": 4.4,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18"
+    "sha256": "040ecf160a0119e7710f973fafa86c8fcc2a01a5b3b381b4b01d14ca650e7c18",
+    "renderKey": "6c9eac3fe165b8fe3ee74a8ee1caf7270299ed6864badb7f327ce03c8211cdca"
   },
   {
     "ref": "tower/f1_lobby/en",
@@ -485,7 +545,8 @@
     "durationSec": 21.8,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "b69a79249297bcbedc3467e9298c4ce0436e42cc93716200bd39f5bfe5e7c1d0"
+    "sha256": "b69a79249297bcbedc3467e9298c4ce0436e42cc93716200bd39f5bfe5e7c1d0",
+    "renderKey": "0a9439a6a4de6584bcbf64db3133e58763ec7d1f7e9ca032efbe397966eacb1f"
   },
   {
     "ref": "tower/f1_lobby/es",
@@ -493,7 +554,8 @@
     "durationSec": 22.2,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "4ffd15d387f6473a6fdd374807fbadce2e43a7e510e277f8f699cc4a061521bb"
+    "sha256": "4ffd15d387f6473a6fdd374807fbadce2e43a7e510e277f8f699cc4a061521bb",
+    "renderKey": "f2fe548073a08bf40317dd1f1a5ca5698c1dd97eae5692b763990fa3cc5784b9"
   },
   {
     "ref": "tower/f1_lobby/hint1/en",
@@ -501,7 +563,8 @@
     "durationSec": 4.27,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "78c2d6d8716d6a108a03a3210b3ab44485d3574dd61268daedcc9ed055776795"
+    "sha256": "78c2d6d8716d6a108a03a3210b3ab44485d3574dd61268daedcc9ed055776795",
+    "renderKey": "390bbc6cb2716e3b2908f33a388ed485a44370cdc036b01e4d04971888dfc71f"
   },
   {
     "ref": "tower/f1_lobby/hint2/en",
@@ -509,7 +572,8 @@
     "durationSec": 5.47,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "d36809e6ce631f0de51fc93665c9f5efb5139d1b20913ceeb5de3ec604346e7b"
+    "sha256": "d36809e6ce631f0de51fc93665c9f5efb5139d1b20913ceeb5de3ec604346e7b",
+    "renderKey": "9db4ea0c3f77c972f666fee12e0a7af902f58e6733cb9bebb543500e0557512f"
   },
   {
     "ref": "tower/f1_lobby/hint3/en",
@@ -517,7 +581,8 @@
     "durationSec": 3.4,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "fbbb7596ad6bb7c6a84d96199afd7d5b165d6c7e00a976e1a7eb9ba35d9f5337"
+    "sha256": "fbbb7596ad6bb7c6a84d96199afd7d5b165d6c7e00a976e1a7eb9ba35d9f5337",
+    "renderKey": "9f433b655356876686f9f0cb80138d481dddea51b8a37b07a1aaf1a75d55901f"
   },
   {
     "ref": "tower/f1_lobby/hint1/es",
@@ -525,7 +590,8 @@
     "durationSec": 3.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "a0a2838b89b0c9cc4cf89e4c9ea715c51afc2d42a7c6b8264fd0868c8b2b0eea"
+    "sha256": "a0a2838b89b0c9cc4cf89e4c9ea715c51afc2d42a7c6b8264fd0868c8b2b0eea",
+    "renderKey": "ee8c0bbae2a160c5365e260dcaf8b336cf6140d96db6d034f99a012ea128e35d"
   },
   {
     "ref": "tower/f1_lobby/hint2/es",
@@ -533,7 +599,8 @@
     "durationSec": 5.07,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "d345934f7348a577026afcf4111b1e7f0ee18c9e6b911b8f9ad6fc85dd5f041b"
+    "sha256": "d345934f7348a577026afcf4111b1e7f0ee18c9e6b911b8f9ad6fc85dd5f041b",
+    "renderKey": "8c71b2fb608741d2888268297bd2def3d7fa5479c966b40a7b3e01e5acc9df9d"
   },
   {
     "ref": "tower/f1_lobby/hint3/es",
@@ -541,7 +608,8 @@
     "durationSec": 2.8,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "7632a463fcae5276ad1119f2f46fe66f22c974ae36cbdb596ca41932edc8d82e"
+    "sha256": "7632a463fcae5276ad1119f2f46fe66f22c974ae36cbdb596ca41932edc8d82e",
+    "renderKey": "9acea414f71bba4648c6759d61a7b467697e5f9ec7671c5db6e63086b0a05ff7"
   },
   {
     "ref": "tower/keypad_prompt/en",
@@ -549,7 +617,8 @@
     "durationSec": 4.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "21d90ee6c44a3733c7f860a7dab48e14fbb26bc69bfbebe1da41c4f86e8a693e"
+    "sha256": "21d90ee6c44a3733c7f860a7dab48e14fbb26bc69bfbebe1da41c4f86e8a693e",
+    "renderKey": "a57dc75227cde2c5863e37729dbbe318b0a430be1be8d2dc5a776265e35185c2"
   },
   {
     "ref": "tower/keypad_prompt/es",
@@ -557,7 +626,8 @@
     "durationSec": 4,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "4945dcba783dccaacd841ff3508962e978305956e8f6a18d5312750aa5afe42b"
+    "sha256": "4945dcba783dccaacd841ff3508962e978305956e8f6a18d5312750aa5afe42b",
+    "renderKey": "9eaf0992d47241c67cdd60a7f9ab245f3278bb43eada90715047c3bdf6eeb3f2"
   },
   {
     "ref": "tower/keypad_solved/en",
@@ -565,7 +635,8 @@
     "durationSec": 2.53,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "ec0452851bd3bb7e82fb5737432f7184cb49dfa8996d363f19437957be44586c"
+    "sha256": "ec0452851bd3bb7e82fb5737432f7184cb49dfa8996d363f19437957be44586c",
+    "renderKey": "5f832bfb26f81b80718f97e922a2ab986a8e059718bea619e8019540902316b2"
   },
   {
     "ref": "tower/keypad_solved/es",
@@ -573,7 +644,8 @@
     "durationSec": 2.73,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "f87b6b6c7a7023ba55b028566059e1c539e5d0b1b92da6a808083681df372e7d"
+    "sha256": "f87b6b6c7a7023ba55b028566059e1c539e5d0b1b92da6a808083681df372e7d",
+    "renderKey": "1db1b1c9b73ea8d6482a4e07ff276531b6d72d8fdf420bb429917ce823c9a7d2"
   },
   {
     "ref": "tower/keypad_wrong/en",
@@ -581,7 +653,8 @@
     "durationSec": 5.33,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "a23c5e332cf39d10d12aafd4621cab25cdca6690be0fa8368639eff8cb1d49cd"
+    "sha256": "a23c5e332cf39d10d12aafd4621cab25cdca6690be0fa8368639eff8cb1d49cd",
+    "renderKey": "d77bbad32cffc98b192471f4c3b6cb0140ce4ec21be58bfcb63a18dc76082a97"
   },
   {
     "ref": "tower/keypad_wrong/es",
@@ -589,7 +662,8 @@
     "durationSec": 4.47,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "415026a5a15f802edf6a704ba81e811cc088c9c915d7d53c53356b6736925402"
+    "sha256": "415026a5a15f802edf6a704ba81e811cc088c9c915d7d53c53356b6736925402",
+    "renderKey": "23b1b65cc58f633f01eae5c8ea6f1e2bb363614501e75f0d661a07072ce8d6bb"
   },
   {
     "ref": "tower/end_escape/en",
@@ -597,7 +671,8 @@
     "durationSec": 13.67,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "7b03c5af959705e4aa52d8a3843110ec3235669d34a6fcd29b26a84ef7618e69"
+    "sha256": "7b03c5af959705e4aa52d8a3843110ec3235669d34a6fcd29b26a84ef7618e69",
+    "renderKey": "d61c72157f513b5901d2b60335cb7166ece40ff2697f14d96b351c0a6d50ada1"
   },
   {
     "ref": "tower/end_escape/es",
@@ -605,7 +680,8 @@
     "durationSec": 16.07,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "43e7ba655e32adb130c4f764d673544a558a42cedf872b8c395e43b9bd2ef549"
+    "sha256": "43e7ba655e32adb130c4f764d673544a558a42cedf872b8c395e43b9bd2ef549",
+    "renderKey": "5186f2dd44d3d6c20dcc6649c54a0c0c47f63ff8c96cae1d010e912c4d10c5b1"
   },
   {
     "ref": "tower/end_elevator/en",
@@ -613,7 +689,8 @@
     "durationSec": 15.47,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "3faeb225b2a5244e4ca9ef11e77252a777e3041fa517b2799827da16aa03463c"
+    "sha256": "3faeb225b2a5244e4ca9ef11e77252a777e3041fa517b2799827da16aa03463c",
+    "renderKey": "65330a47221531a365cbe255467157b31afab264b0ffeb00d9b8e03f2ea03029"
   },
   {
     "ref": "tower/end_elevator/es",
@@ -621,7 +698,8 @@
     "durationSec": 20.33,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "fe23837ca17308c69e516a4d05d21e695bd264d8c67e125b3c8173e8feabe0e2"
+    "sha256": "fe23837ca17308c69e516a4d05d21e695bd264d8c67e125b3c8173e8feabe0e2",
+    "renderKey": "f0d228e3d6ae476152ad6a8fc6f54cda3574f60074592a30c5af7821f02954c8"
   },
   {
     "ref": "tower/end_door/en",
@@ -629,7 +707,8 @@
     "durationSec": 13.6,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "20c4b67236c090ce31a5195aa982028dd4e3354fdaef71823e1213da4f497302"
+    "sha256": "20c4b67236c090ce31a5195aa982028dd4e3354fdaef71823e1213da4f497302",
+    "renderKey": "488b653b4cd08e16ca857c0ec415afc9ba641eb0da0042d22f2212edb4a5986a"
   },
   {
     "ref": "tower/end_door/es",
@@ -637,7 +716,8 @@
     "durationSec": 14.67,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "23366d01578ae304033bef2b8028e70177f9852970bc4f6324cc30afb88a5e3c"
+    "sha256": "23366d01578ae304033bef2b8028e70177f9852970bc4f6324cc30afb88a5e3c",
+    "renderKey": "2125ee6e2103c0fa195e70c013cce19840c9cbfcf2a971230441f244d7ce2cc0"
   },
   {
     "ref": "maze/m_entrance/en",
@@ -645,7 +725,8 @@
     "durationSec": 21.73,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "b465998fbb805e96d043e8f30f9823b788b1f51e282be2c7c35c53ae82fcb09d"
+    "sha256": "b465998fbb805e96d043e8f30f9823b788b1f51e282be2c7c35c53ae82fcb09d",
+    "renderKey": "3cd569975edb5d252292872f1c079f10edd0955aca9f9a29ad480da0196536fb"
   },
   {
     "ref": "maze/m_entrance/es",
@@ -653,7 +734,8 @@
     "durationSec": 23.73,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "d5ac83e8938b57d60dd81b956d74b8c6741b43f55140491592d98d835aca0a95"
+    "sha256": "d5ac83e8938b57d60dd81b956d74b8c6741b43f55140491592d98d835aca0a95",
+    "renderKey": "037d44de0574fb6992c59e64dd1ce4f8f6914c915bf55e20bd48cd889e0e7f53"
   },
   {
     "ref": "maze/m_entrance/hint1/en",
@@ -661,7 +743,8 @@
     "durationSec": 5.13,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "9d98846d4aa305c888f45130d736b71873861b6a624361760dc35dce0f95d0cb"
+    "sha256": "9d98846d4aa305c888f45130d736b71873861b6a624361760dc35dce0f95d0cb",
+    "renderKey": "40c85a7fe7d2b5323fe46a7ccb253569d0dcf8e3e3ff8f99ecf32ceaa5c1173b"
   },
   {
     "ref": "maze/m_entrance/hint2/en",
@@ -669,7 +752,8 @@
     "durationSec": 3.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "0e205bfe2763cf556f3988f25b5bdd6331689bd86e5f3b8f741e84027c9ac88b"
+    "sha256": "0e205bfe2763cf556f3988f25b5bdd6331689bd86e5f3b8f741e84027c9ac88b",
+    "renderKey": "6a1a99b4991f18a5771c55b9456a3e0a4c6c01a16304d0c59df452d078a33d28"
   },
   {
     "ref": "maze/m_entrance/hint1/es",
@@ -677,7 +761,8 @@
     "durationSec": 4.6,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "b5cd4bfe7a4d07325df5716a83c25de5aae56b1b040cf6fe170d9cca5ef5b106"
+    "sha256": "b5cd4bfe7a4d07325df5716a83c25de5aae56b1b040cf6fe170d9cca5ef5b106",
+    "renderKey": "a10c7273fb82dd13bdd8405bdb4483530b701a84c521af2e602db910ebfe0538"
   },
   {
     "ref": "maze/m_entrance/hint2/es",
@@ -685,7 +770,8 @@
     "durationSec": 3.6,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "6a3e203a3881816915b92d2bba0a3122a89564d91ce87b35f17cf318104a5c89"
+    "sha256": "6a3e203a3881816915b92d2bba0a3122a89564d91ce87b35f17cf318104a5c89",
+    "renderKey": "e61b29217ed378f376c917846127047aac462f334257e0e6a7b27f5aeebe3376"
   },
   {
     "ref": "maze/m_hall/en",
@@ -693,7 +779,8 @@
     "durationSec": 11.27,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "7b63e7640608b10cb87bf38035d13383ba61fcf2d5c49147e3786415dcbce6d8"
+    "sha256": "7b63e7640608b10cb87bf38035d13383ba61fcf2d5c49147e3786415dcbce6d8",
+    "renderKey": "57c7e1af45a28dddc1f65328148ab6e1767c3b946a729ee16a851a4ec0c0562e"
   },
   {
     "ref": "maze/m_hall/es",
@@ -701,7 +788,8 @@
     "durationSec": 12.2,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "2cf1a25135094c15e3e54d3a88403b239dcd453731564053c9486e69100ed8ed"
+    "sha256": "2cf1a25135094c15e3e54d3a88403b239dcd453731564053c9486e69100ed8ed",
+    "renderKey": "badd8ae266b8686c08a73c8c28f92f164ec175e540306b71ae2fac47a9d32c06"
   },
   {
     "ref": "maze/m_hall/hint1/en",
@@ -709,7 +797,8 @@
     "durationSec": 5.13,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "9d98846d4aa305c888f45130d736b71873861b6a624361760dc35dce0f95d0cb"
+    "sha256": "9d98846d4aa305c888f45130d736b71873861b6a624361760dc35dce0f95d0cb",
+    "renderKey": "40c85a7fe7d2b5323fe46a7ccb253569d0dcf8e3e3ff8f99ecf32ceaa5c1173b"
   },
   {
     "ref": "maze/m_hall/hint2/en",
@@ -717,7 +806,8 @@
     "durationSec": 3.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "0e205bfe2763cf556f3988f25b5bdd6331689bd86e5f3b8f741e84027c9ac88b"
+    "sha256": "0e205bfe2763cf556f3988f25b5bdd6331689bd86e5f3b8f741e84027c9ac88b",
+    "renderKey": "6a1a99b4991f18a5771c55b9456a3e0a4c6c01a16304d0c59df452d078a33d28"
   },
   {
     "ref": "maze/m_hall/hint1/es",
@@ -725,7 +815,8 @@
     "durationSec": 4.6,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "b5cd4bfe7a4d07325df5716a83c25de5aae56b1b040cf6fe170d9cca5ef5b106"
+    "sha256": "b5cd4bfe7a4d07325df5716a83c25de5aae56b1b040cf6fe170d9cca5ef5b106",
+    "renderKey": "a10c7273fb82dd13bdd8405bdb4483530b701a84c521af2e602db910ebfe0538"
   },
   {
     "ref": "maze/m_hall/hint2/es",
@@ -733,7 +824,8 @@
     "durationSec": 3.6,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "6a3e203a3881816915b92d2bba0a3122a89564d91ce87b35f17cf318104a5c89"
+    "sha256": "6a3e203a3881816915b92d2bba0a3122a89564d91ce87b35f17cf318104a5c89",
+    "renderKey": "e61b29217ed378f376c917846127047aac462f334257e0e6a7b27f5aeebe3376"
   },
   {
     "ref": "maze/m_left/en",
@@ -741,7 +833,8 @@
     "durationSec": 11.2,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "f4601540ade61f8bdb20292b07bdc98b43e98369826f72dfe662967cd725a838"
+    "sha256": "f4601540ade61f8bdb20292b07bdc98b43e98369826f72dfe662967cd725a838",
+    "renderKey": "6374a14f090098a5c01e3634779a9c624f8a06ecb486215914f143d6dd24e890"
   },
   {
     "ref": "maze/m_left/es",
@@ -749,7 +842,8 @@
     "durationSec": 11.87,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "e78658a305d3e0c1a3e32c62ac1334b41ce81b85eed4348d1fcbd7267cad88c0"
+    "sha256": "e78658a305d3e0c1a3e32c62ac1334b41ce81b85eed4348d1fcbd7267cad88c0",
+    "renderKey": "a53b35d5dbc1b34a451446e273627457c6ba137deeaeb27d8bcce1896e1f5880"
   },
   {
     "ref": "maze/m_left/hint1/en",
@@ -757,7 +851,8 @@
     "durationSec": 3.73,
     "integratedLufs": -16.6,
     "voiceId": "host-en",
-    "sha256": "ced6a5337acffa8402c1fd37c85294f2912cd62d5e18acf365b3f8feb34ce394"
+    "sha256": "ced6a5337acffa8402c1fd37c85294f2912cd62d5e18acf365b3f8feb34ce394",
+    "renderKey": "020ade62be199e47512122a7a4eafc9a6a486809aa89175d24a95b15174e4fd3"
   },
   {
     "ref": "maze/m_left/hint2/en",
@@ -765,7 +860,8 @@
     "durationSec": 2.27,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "9e70d58d2f981cbecdce53b4ac56c1a41ec290df9405e3833b70ef89480d0aa4"
+    "sha256": "9e70d58d2f981cbecdce53b4ac56c1a41ec290df9405e3833b70ef89480d0aa4",
+    "renderKey": "7f46a21ed4103968e2d04e81a312a4e7e76d7e85d8f2b4aec93072f1c1eda9f8"
   },
   {
     "ref": "maze/m_left/hint1/es",
@@ -773,7 +869,8 @@
     "durationSec": 3.47,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "d9ee00eeb30aa957c634f0b25005c855133a2947beccdde49f08c0d813fb3d3d"
+    "sha256": "d9ee00eeb30aa957c634f0b25005c855133a2947beccdde49f08c0d813fb3d3d",
+    "renderKey": "be05bb95d7e6831463d5a82e585b6ded8399d73d124994d5ee92bf924680184d"
   },
   {
     "ref": "maze/m_left/hint2/es",
@@ -781,7 +878,8 @@
     "durationSec": 1.4,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "731855526cff15e95ea395381e0006cd5f3084a1b377a2cf1c3f976a95c85a27"
+    "sha256": "731855526cff15e95ea395381e0006cd5f3084a1b377a2cf1c3f976a95c85a27",
+    "renderKey": "f4abad6f0de3b9150980854855efd3e359d675de10ff9175e82a362aebb45aff"
   },
   {
     "ref": "maze/m_right/en",
@@ -789,7 +887,8 @@
     "durationSec": 9.07,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "06c545cca63a578b691462da2b17ab135a01058447e68e664eec9fb4fe8b6c22"
+    "sha256": "06c545cca63a578b691462da2b17ab135a01058447e68e664eec9fb4fe8b6c22",
+    "renderKey": "42821be8b6f9fe6994345fb043ba860550361fd3bcf08bca4ccae35e44556b99"
   },
   {
     "ref": "maze/m_right/es",
@@ -797,7 +896,8 @@
     "durationSec": 8.33,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "de0a40a2e836998c2c47b4d782413ea8a1deb8138d44925ffaf4111e38f5dba8"
+    "sha256": "de0a40a2e836998c2c47b4d782413ea8a1deb8138d44925ffaf4111e38f5dba8",
+    "renderKey": "362cd1433654e11e7cd3fc76dc756d71cecba6bdb6881b1c3f768d22d148e287"
   },
   {
     "ref": "maze/m_right/hint1/en",
@@ -805,7 +905,8 @@
     "durationSec": 5.13,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "9d98846d4aa305c888f45130d736b71873861b6a624361760dc35dce0f95d0cb"
+    "sha256": "9d98846d4aa305c888f45130d736b71873861b6a624361760dc35dce0f95d0cb",
+    "renderKey": "40c85a7fe7d2b5323fe46a7ccb253569d0dcf8e3e3ff8f99ecf32ceaa5c1173b"
   },
   {
     "ref": "maze/m_right/hint2/en",
@@ -813,7 +914,8 @@
     "durationSec": 3.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "0e205bfe2763cf556f3988f25b5bdd6331689bd86e5f3b8f741e84027c9ac88b"
+    "sha256": "0e205bfe2763cf556f3988f25b5bdd6331689bd86e5f3b8f741e84027c9ac88b",
+    "renderKey": "6a1a99b4991f18a5771c55b9456a3e0a4c6c01a16304d0c59df452d078a33d28"
   },
   {
     "ref": "maze/m_right/hint1/es",
@@ -821,7 +923,8 @@
     "durationSec": 4.6,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "b5cd4bfe7a4d07325df5716a83c25de5aae56b1b040cf6fe170d9cca5ef5b106"
+    "sha256": "b5cd4bfe7a4d07325df5716a83c25de5aae56b1b040cf6fe170d9cca5ef5b106",
+    "renderKey": "a10c7273fb82dd13bdd8405bdb4483530b701a84c521af2e602db910ebfe0538"
   },
   {
     "ref": "maze/m_right/hint2/es",
@@ -829,7 +932,8 @@
     "durationSec": 3.6,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "6a3e203a3881816915b92d2bba0a3122a89564d91ce87b35f17cf318104a5c89"
+    "sha256": "6a3e203a3881816915b92d2bba0a3122a89564d91ce87b35f17cf318104a5c89",
+    "renderKey": "e61b29217ed378f376c917846127047aac462f334257e0e6a7b27f5aeebe3376"
   },
   {
     "ref": "maze/m_carousel/en",
@@ -837,7 +941,8 @@
     "durationSec": 14.73,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "16eeff5d2f2fe160e0d6a006d1e92b5b692dcc350cef37a472c43840e140d319"
+    "sha256": "16eeff5d2f2fe160e0d6a006d1e92b5b692dcc350cef37a472c43840e140d319",
+    "renderKey": "33ed51d00a94075030751a75aadabd1767e9963e880a93e6fb3a4141ab512346"
   },
   {
     "ref": "maze/m_carousel/es",
@@ -845,7 +950,8 @@
     "durationSec": 16.33,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "578dd228bd5ebcd15e9fa99d5ec251db509c207c9d3f9a13f4ba33e5c3e08991"
+    "sha256": "578dd228bd5ebcd15e9fa99d5ec251db509c207c9d3f9a13f4ba33e5c3e08991",
+    "renderKey": "14ac1e3c8085972c660d0f9f5b8eafe4d3825291d86535d68b64db9f6b1e474d"
   },
   {
     "ref": "maze/m_carousel/hint1/en",
@@ -853,7 +959,8 @@
     "durationSec": 4.33,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "2f3a85861593e82b35d0cb5b1677859ac7f2e6ab98f615ff7f27894efd3fa1dc"
+    "sha256": "2f3a85861593e82b35d0cb5b1677859ac7f2e6ab98f615ff7f27894efd3fa1dc",
+    "renderKey": "7e85d22bfe5989d64f7c15318d96aee1f07326d0111980c89c618e0003a647cd"
   },
   {
     "ref": "maze/m_carousel/hint2/en",
@@ -861,7 +968,8 @@
     "durationSec": 3.47,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "cd3add229111a5e047d258739a94c3f96b582d39dc056ff1b53995a10160d86d"
+    "sha256": "cd3add229111a5e047d258739a94c3f96b582d39dc056ff1b53995a10160d86d",
+    "renderKey": "580c2672a6ef273a7c0b59af4b2f516f9d9ee78810928c4845c7a40dfd5dccbf"
   },
   {
     "ref": "maze/m_carousel/hint1/es",
@@ -869,7 +977,8 @@
     "durationSec": 4.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "0a487c22bad3990b272d3b9743a547921e14428d856e8fd633a7ba8a7ad17845"
+    "sha256": "0a487c22bad3990b272d3b9743a547921e14428d856e8fd633a7ba8a7ad17845",
+    "renderKey": "90a6c82a97e48ef5c07b5bde3b40023ea678f8381227edc2210b31fd4e5d3c55"
   },
   {
     "ref": "maze/m_carousel/hint2/es",
@@ -877,7 +986,8 @@
     "durationSec": 2.87,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "878a573f823633fe31f36c7eeac84b07486557792f30b20a2b7eec10abec71df"
+    "sha256": "878a573f823633fe31f36c7eeac84b07486557792f30b20a2b7eec10abec71df",
+    "renderKey": "7b4d9476fad410281c3c06f45071fe7363b80f1cfba3949832dcffe9fe55020d"
   },
   {
     "ref": "maze/m_gate/en",
@@ -885,7 +995,8 @@
     "durationSec": 12.67,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "752266c54f8a8c8d10fce387dee54742ee1256ac583e7c13ecfaf7153f78b8b5"
+    "sha256": "752266c54f8a8c8d10fce387dee54742ee1256ac583e7c13ecfaf7153f78b8b5",
+    "renderKey": "e892935d52be626343d9603968d021e1f226aa22e43677451f8044565394d01c"
   },
   {
     "ref": "maze/m_gate/es",
@@ -893,7 +1004,8 @@
     "durationSec": 13,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "74e86c497c1933697e9bcc207eeee53cf90e1b405911cac714672aaef96b1d11"
+    "sha256": "74e86c497c1933697e9bcc207eeee53cf90e1b405911cac714672aaef96b1d11",
+    "renderKey": "c76f8eb4ff588cfe213121125401813ca72f91d8411e23789cb7b97df77f33a2"
   },
   {
     "ref": "maze/m_gate/hint1/en",
@@ -901,7 +1013,8 @@
     "durationSec": 3.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "da2340eabe0aaee00733bafbeaaa9a42d7f29aa264c813668521c6e64bc76113"
+    "sha256": "da2340eabe0aaee00733bafbeaaa9a42d7f29aa264c813668521c6e64bc76113",
+    "renderKey": "b8f230a5b9aacbf6601c1f53c989e8afc69b7ce5b6c64fc87c34611d554b2281"
   },
   {
     "ref": "maze/m_gate/hint2/en",
@@ -909,7 +1022,8 @@
     "durationSec": 4,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "737bf01a2b5649b5ab9b9715c4d89534c83fc43a3c6f357604bdfa55277f9d00"
+    "sha256": "737bf01a2b5649b5ab9b9715c4d89534c83fc43a3c6f357604bdfa55277f9d00",
+    "renderKey": "b8f0da93c8907ab4fd324ccd4ed15f93d07f7d972e0cd5b2ff49643b732b11fe"
   },
   {
     "ref": "maze/m_gate/hint3/en",
@@ -917,7 +1031,8 @@
     "durationSec": 2.53,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "03a4da575ef8395f1c4da293a852dce851894765541050b0eb48bea494ad1857"
+    "sha256": "03a4da575ef8395f1c4da293a852dce851894765541050b0eb48bea494ad1857",
+    "renderKey": "129da6b002161d588bc22f70cffaaa05ac8eb9cd70a6b48b8072ef297c4c2be9"
   },
   {
     "ref": "maze/m_gate/hint1/es",
@@ -925,7 +1040,8 @@
     "durationSec": 4.07,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "95a2d1b4ef05bdbf4b02f343cdf04321ebe918fa68617212ba6b7f748cc6a9ec"
+    "sha256": "95a2d1b4ef05bdbf4b02f343cdf04321ebe918fa68617212ba6b7f748cc6a9ec",
+    "renderKey": "d4ab857dc741d15aa570d64f056a6882d0bcbc3ee1540aed25498a4049eb47c2"
   },
   {
     "ref": "maze/m_gate/hint2/es",
@@ -933,7 +1049,8 @@
     "durationSec": 3.13,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "13d4dc0e130af90804cc45f153df33cacb8941a23e4e032a6d69e55c4d9cc8d1"
+    "sha256": "13d4dc0e130af90804cc45f153df33cacb8941a23e4e032a6d69e55c4d9cc8d1",
+    "renderKey": "112768f5cbecec112e68b3ed54a060ab2a7d239f67ff240b8a64d79ebe48aa0c"
   },
   {
     "ref": "maze/m_gate/hint3/es",
@@ -941,7 +1058,8 @@
     "durationSec": 2.33,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "3ff67ec698d53d4ead55bc58c281b883634cefc7df618c5e247b4e5664a18ddd"
+    "sha256": "3ff67ec698d53d4ead55bc58c281b883634cefc7df618c5e247b4e5664a18ddd",
+    "renderKey": "30641049c41bd792aeec00526b29c96aa02b2b31d5cb6f70cd57c43bd2e60767"
   },
   {
     "ref": "maze/bells_prompt/en",
@@ -949,7 +1067,8 @@
     "durationSec": 3.6,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "f4dabf9e344684172e44167edc76bb18c14392bc11117b38942034f337f72726"
+    "sha256": "f4dabf9e344684172e44167edc76bb18c14392bc11117b38942034f337f72726",
+    "renderKey": "0f36729becf87877e2bac5ec69c713ad3e693bed1c07e38c8cdeeaad75828fce"
   },
   {
     "ref": "maze/bells_prompt/es",
@@ -957,7 +1076,8 @@
     "durationSec": 3.67,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "e1bb0856063f06789c38a92323ae16bdf579ec7d17b131af3272b9255b0e33da"
+    "sha256": "e1bb0856063f06789c38a92323ae16bdf579ec7d17b131af3272b9255b0e33da",
+    "renderKey": "5c8000ed332b9b09489856cf697e1bfb0d7a349d80ec3b38d543ff974066e366"
   },
   {
     "ref": "maze/bells_solved/en",
@@ -965,7 +1085,8 @@
     "durationSec": 4.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "77fa99dc70135c90cfa7f719c7de144fb7d746ddb4d4b8ab668b1b89fcc02664"
+    "sha256": "77fa99dc70135c90cfa7f719c7de144fb7d746ddb4d4b8ab668b1b89fcc02664",
+    "renderKey": "25f95e4ebeaad05525aecfc68865645ec627caa9478008d6309bb2a1344edf4b"
   },
   {
     "ref": "maze/bells_solved/es",
@@ -973,7 +1094,8 @@
     "durationSec": 4.2,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "d8eb2ff002ad192b6c6246e8b2a54d2c72fa7fe9309b43eaf7a3b9fbd9182d5f"
+    "sha256": "d8eb2ff002ad192b6c6246e8b2a54d2c72fa7fe9309b43eaf7a3b9fbd9182d5f",
+    "renderKey": "56778dea04ed35341248a59adcf9fb3e7aa3c4b10bd842671e7a4466a301da02"
   },
   {
     "ref": "maze/bells_wrong/en",
@@ -981,7 +1103,8 @@
     "durationSec": 4.07,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "a00a0becf6baee04d69ce493d887e1230cb5548847197e219819a7d064e04fc6"
+    "sha256": "a00a0becf6baee04d69ce493d887e1230cb5548847197e219819a7d064e04fc6",
+    "renderKey": "e246420da89affeff22d8a9da18104488e08ab226b1406d118d4e07159cbdd55"
   },
   {
     "ref": "maze/bells_wrong/es",
@@ -989,7 +1112,8 @@
     "durationSec": 4.2,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "fe5caf4a50f3418c889f71b7981629c44d3a5927a3966af1121d3e6e11d8bdee"
+    "sha256": "fe5caf4a50f3418c889f71b7981629c44d3a5927a3966af1121d3e6e11d8bdee",
+    "renderKey": "610cfc4d8fd67d0a4a2af573a612278faa4d384ff3625df7689fadb19d350923"
   },
   {
     "ref": "maze/end_maze_escape/en",
@@ -997,7 +1121,8 @@
     "durationSec": 11.33,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "8abe4cb7efcb5fadc90f7e1ca0bc18cca85669f21031784d465ff41dd35a34df"
+    "sha256": "8abe4cb7efcb5fadc90f7e1ca0bc18cca85669f21031784d465ff41dd35a34df",
+    "renderKey": "80d7695195a3d7c75bee71061ca4fca3ff66d03e70ad8f96ca5dfd8b8f26dbef"
   },
   {
     "ref": "maze/end_maze_escape/es",
@@ -1005,7 +1130,8 @@
     "durationSec": 11.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "73d6e0727fb4ef258ca4dfab517eb295f76d6f1c8a743be405ce9c9dafcad931"
+    "sha256": "73d6e0727fb4ef258ca4dfab517eb295f76d6f1c8a743be405ce9c9dafcad931",
+    "renderKey": "5b36d74bfd3f9287766c206c473e889a4cdcad2b524ea6bd942c9be0fa58904e"
   },
   {
     "ref": "maze/end_reflection/en",
@@ -1013,7 +1139,8 @@
     "durationSec": 12,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "c95cc65d1a05bf273d15c88df437e06ad9e61aab56b733b084336363651a7384"
+    "sha256": "c95cc65d1a05bf273d15c88df437e06ad9e61aab56b733b084336363651a7384",
+    "renderKey": "d278e0ef6cba9127a22e65aa734376b7635cf42e51f845bf8ce0835738159187"
   },
   {
     "ref": "maze/end_reflection/es",
@@ -1021,7 +1148,8 @@
     "durationSec": 12.53,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "67ff911ea50bac7383d872faf6bdd20e093ebf22a10828a42d356878c28c902e"
+    "sha256": "67ff911ea50bac7383d872faf6bdd20e093ebf22a10828a42d356878c28c902e",
+    "renderKey": "541d831544ebd77bc0aec5a734e8423dbdbbaa264526310b43d1b7ad85dbc2f9"
   },
   {
     "ref": "booth/b_lobby/en",
@@ -1029,7 +1157,8 @@
     "durationSec": 21.8,
     "integratedLufs": -16.3,
     "voiceId": "host-en",
-    "sha256": "57af7a46853ca5981d1dadf8523f7897001ab9ec1d2714796916242c8f93c283"
+    "sha256": "57af7a46853ca5981d1dadf8523f7897001ab9ec1d2714796916242c8f93c283",
+    "renderKey": "28f9a4adbfe17ff7fcdddb82664c063cdff22404632d65f03326a48ba89a6354"
   },
   {
     "ref": "booth/b_lobby/es",
@@ -1037,7 +1166,8 @@
     "durationSec": 20.13,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "6b4582630103af5319f06e9a0de494cf3c019aaaa5cacb8d3e0eef7b6ea73d42"
+    "sha256": "6b4582630103af5319f06e9a0de494cf3c019aaaa5cacb8d3e0eef7b6ea73d42",
+    "renderKey": "0ce68daa22afa54ed0b48216300af60aefb9af98b039419f17b061b084a41bc7"
   },
   {
     "ref": "booth/b_lobby/hint1/en",
@@ -1045,7 +1175,8 @@
     "durationSec": 5.8,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "01eec5213133bbcf13a8e8de9bba7eada17515c7249e31f8deec9754c7793f08"
+    "sha256": "01eec5213133bbcf13a8e8de9bba7eada17515c7249e31f8deec9754c7793f08",
+    "renderKey": "6d1282e61d3d7fd1e7b90fbd2489889cfc657504e4cfcc6807cbd866875f5796"
   },
   {
     "ref": "booth/b_lobby/hint2/en",
@@ -1053,7 +1184,8 @@
     "durationSec": 2.8,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "2273624ad82765b6f9c8bcb03f34dfbfefc8e94371dbc884b2fdace6e3b31c02"
+    "sha256": "2273624ad82765b6f9c8bcb03f34dfbfefc8e94371dbc884b2fdace6e3b31c02",
+    "renderKey": "1ee2224f8d062f9a9e59ae5d89816a5f7edc8d31e7605f488f5469a5776b7b12"
   },
   {
     "ref": "booth/b_lobby/hint1/es",
@@ -1061,7 +1193,8 @@
     "durationSec": 6.2,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "9eb36f09d0db412d347b420a2f96a6ecd7e69b92c9e2540a521df3410b786e25"
+    "sha256": "9eb36f09d0db412d347b420a2f96a6ecd7e69b92c9e2540a521df3410b786e25",
+    "renderKey": "009a7e490042c494d9cd98bd7ea7eff3600234b38456a1947196a676cda1fbc4"
   },
   {
     "ref": "booth/b_lobby/hint2/es",
@@ -1069,7 +1202,8 @@
     "durationSec": 2.33,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "cc526d83990d3fb4f7c1665185cc2289a8a6a18461e3bb6341bd4af863c49f7e"
+    "sha256": "cc526d83990d3fb4f7c1665185cc2289a8a6a18461e3bb6341bd4af863c49f7e",
+    "renderKey": "84ba0f744877e3fb4976c5b84bcc37aa91eb511a9e8b4821a5a55395d076dc56"
   },
   {
     "ref": "booth/b_phone/en",
@@ -1077,7 +1211,8 @@
     "durationSec": 8.8,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "5832205ce810df4da4bcb32126d9d4457fcd1aa32a36b140926e2c30e7f1d96e"
+    "sha256": "5832205ce810df4da4bcb32126d9d4457fcd1aa32a36b140926e2c30e7f1d96e",
+    "renderKey": "9030b7fe1e0e2762cff1be6c8d707794a7caddfc19b923dcf74a0ba00098d9d7"
   },
   {
     "ref": "booth/b_phone/es",
@@ -1085,7 +1220,8 @@
     "durationSec": 8.33,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "3621591f23c7dfd9ef4c9013cc05433c2b85ec256b4e35f1f710933c1582f6ee"
+    "sha256": "3621591f23c7dfd9ef4c9013cc05433c2b85ec256b4e35f1f710933c1582f6ee",
+    "renderKey": "b98c2259776e3821a38f74b71c8d97b96997fdb130b3ce2b6426c1f1ae5748b4"
   },
   {
     "ref": "booth/b_phone/hint1/en",
@@ -1093,7 +1229,8 @@
     "durationSec": 3.13,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "fcf88c1c7c0e3e521d2b1060bcc3ee2280eb5fddb887062a2518e050229a1412"
+    "sha256": "fcf88c1c7c0e3e521d2b1060bcc3ee2280eb5fddb887062a2518e050229a1412",
+    "renderKey": "54fa330fba202a7143f95320f94333b17fc5921b3b5631db37ff74f0186bb91f"
   },
   {
     "ref": "booth/b_phone/hint2/en",
@@ -1101,7 +1238,8 @@
     "durationSec": 2.73,
     "integratedLufs": -16.8,
     "voiceId": "host-en",
-    "sha256": "273d63d90c2ec94f1dc917dc35ee39ae2bafe8d111756967d0c3578c55c37e92"
+    "sha256": "273d63d90c2ec94f1dc917dc35ee39ae2bafe8d111756967d0c3578c55c37e92",
+    "renderKey": "86c5af76a99d525f91c5fb5d12ba16e2bd603bca200ca62be1dd99d2b46ea45d"
   },
   {
     "ref": "booth/b_phone/hint1/es",
@@ -1109,7 +1247,8 @@
     "durationSec": 2.67,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "7b8d7840f1ef2067260bd1510655195fe27e10175afb2ad64cc4379387b83752"
+    "sha256": "7b8d7840f1ef2067260bd1510655195fe27e10175afb2ad64cc4379387b83752",
+    "renderKey": "52d4057bcb9630bdfa05abdbe6a2a56aa7729e8212115107858a81ffc4856b94"
   },
   {
     "ref": "booth/b_phone/hint2/es",
@@ -1117,7 +1256,8 @@
     "durationSec": 1.47,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "067c7b55a07486698d0be61f62c369904680c73abf7813613f9c0082c185a8f0"
+    "sha256": "067c7b55a07486698d0be61f62c369904680c73abf7813613f9c0082c185a8f0",
+    "renderKey": "1520caa7756af934df8233f53508d543ad2c6c563b47d61e842e958276ea05f4"
   },
   {
     "ref": "booth/b_hall/en",
@@ -1125,7 +1265,8 @@
     "durationSec": 17.27,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "5a99c44d0c581e35d43e2ea5df8293f1281c5dfff0f53c4610d3aa5d44d7e4e9"
+    "sha256": "5a99c44d0c581e35d43e2ea5df8293f1281c5dfff0f53c4610d3aa5d44d7e4e9",
+    "renderKey": "eb8345f37d0548acb222d0b57997fcb3a3a61e160b7b7ccaa9ba33bb6e9f4fb3"
   },
   {
     "ref": "booth/b_hall/es",
@@ -1133,7 +1274,8 @@
     "durationSec": 20.67,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "d4b6dc50b69bea5a59bd3f893a52952f459a2de4e6fa59c8ba0aa66b79ef4aca"
+    "sha256": "d4b6dc50b69bea5a59bd3f893a52952f459a2de4e6fa59c8ba0aa66b79ef4aca",
+    "renderKey": "de15cb12a3404ab92d76297dd6bcb1d0b985ccbeca4811acded0ec0ce69aa61f"
   },
   {
     "ref": "booth/b_hall/hint1/en",
@@ -1141,7 +1283,8 @@
     "durationSec": 5.8,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "01eec5213133bbcf13a8e8de9bba7eada17515c7249e31f8deec9754c7793f08"
+    "sha256": "01eec5213133bbcf13a8e8de9bba7eada17515c7249e31f8deec9754c7793f08",
+    "renderKey": "6d1282e61d3d7fd1e7b90fbd2489889cfc657504e4cfcc6807cbd866875f5796"
   },
   {
     "ref": "booth/b_hall/hint2/en",
@@ -1149,7 +1292,8 @@
     "durationSec": 2.8,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "2273624ad82765b6f9c8bcb03f34dfbfefc8e94371dbc884b2fdace6e3b31c02"
+    "sha256": "2273624ad82765b6f9c8bcb03f34dfbfefc8e94371dbc884b2fdace6e3b31c02",
+    "renderKey": "1ee2224f8d062f9a9e59ae5d89816a5f7edc8d31e7605f488f5469a5776b7b12"
   },
   {
     "ref": "booth/b_hall/hint1/es",
@@ -1157,7 +1301,8 @@
     "durationSec": 6.2,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "9eb36f09d0db412d347b420a2f96a6ecd7e69b92c9e2540a521df3410b786e25"
+    "sha256": "9eb36f09d0db412d347b420a2f96a6ecd7e69b92c9e2540a521df3410b786e25",
+    "renderKey": "009a7e490042c494d9cd98bd7ea7eff3600234b38456a1947196a676cda1fbc4"
   },
   {
     "ref": "booth/b_hall/hint2/es",
@@ -1165,7 +1310,8 @@
     "durationSec": 2.33,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "cc526d83990d3fb4f7c1665185cc2289a8a6a18461e3bb6341bd4af863c49f7e"
+    "sha256": "cc526d83990d3fb4f7c1665185cc2289a8a6a18461e3bb6341bd4af863c49f7e",
+    "renderKey": "84ba0f744877e3fb4976c5b84bcc37aa91eb511a9e8b4821a5a55395d076dc56"
   },
   {
     "ref": "booth/b_control/en",
@@ -1173,7 +1319,8 @@
     "durationSec": 11.33,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "2d547cbe6419a78424f160130b8b6f4a988fabd08498d254c2f57abb9f69ce88"
+    "sha256": "2d547cbe6419a78424f160130b8b6f4a988fabd08498d254c2f57abb9f69ce88",
+    "renderKey": "d8d8cea1e3b8c9c20916f251da133f3c856d6fe0baa4d7413b50fe196abf6609"
   },
   {
     "ref": "booth/b_control/es",
@@ -1181,7 +1328,8 @@
     "durationSec": 13.47,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "f397dfab69f3c3b2828adb44f76bb97f499678086c396a5333324d9cbb0fea98"
+    "sha256": "f397dfab69f3c3b2828adb44f76bb97f499678086c396a5333324d9cbb0fea98",
+    "renderKey": "b9881bfdaef93d17492e524afb1aec477e4e83c8dc9aa2f652db65818c79608c"
   },
   {
     "ref": "booth/b_control/hint1/en",
@@ -1189,7 +1337,8 @@
     "durationSec": 4,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "146f0c43423468ad7914d211ad9d10092530799f664cb25e8f4101b4dcf6b017"
+    "sha256": "146f0c43423468ad7914d211ad9d10092530799f664cb25e8f4101b4dcf6b017",
+    "renderKey": "05b6c71de04accbba9ea853e28b29808da088f45b3b668354a7a9e5c3a1a3f47"
   },
   {
     "ref": "booth/b_control/hint2/en",
@@ -1197,7 +1346,8 @@
     "durationSec": 2.27,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "9e70d58d2f981cbecdce53b4ac56c1a41ec290df9405e3833b70ef89480d0aa4"
+    "sha256": "9e70d58d2f981cbecdce53b4ac56c1a41ec290df9405e3833b70ef89480d0aa4",
+    "renderKey": "7f46a21ed4103968e2d04e81a312a4e7e76d7e85d8f2b4aec93072f1c1eda9f8"
   },
   {
     "ref": "booth/b_control/hint1/es",
@@ -1205,7 +1355,8 @@
     "durationSec": 3.53,
     "integratedLufs": -16.3,
     "voiceId": "host-es",
-    "sha256": "c0d7397fa4e051a248d062d7d7f0cbd37363e3e6aa248a3ba3f901fbfec6d847"
+    "sha256": "c0d7397fa4e051a248d062d7d7f0cbd37363e3e6aa248a3ba3f901fbfec6d847",
+    "renderKey": "6efa9380f873e569b51d103d570e81621ae434b5f76f9b903902e4f1c35bcbae"
   },
   {
     "ref": "booth/b_control/hint2/es",
@@ -1213,7 +1364,8 @@
     "durationSec": 1.4,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "731855526cff15e95ea395381e0006cd5f3084a1b377a2cf1c3f976a95c85a27"
+    "sha256": "731855526cff15e95ea395381e0006cd5f3084a1b377a2cf1c3f976a95c85a27",
+    "renderKey": "f4abad6f0de3b9150980854855efd3e359d675de10ff9175e82a362aebb45aff"
   },
   {
     "ref": "booth/b_booth/en",
@@ -1221,7 +1373,8 @@
     "durationSec": 24.33,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "bbe06a326106a23a4036e6a01cacf72e791abaf8743fc193e14e143c27c02221"
+    "sha256": "bbe06a326106a23a4036e6a01cacf72e791abaf8743fc193e14e143c27c02221",
+    "renderKey": "e968a575c3763fe61d935a34fc857771c941244aef023ccb1c9c5d811a5e0445"
   },
   {
     "ref": "booth/b_booth/es",
@@ -1229,7 +1382,8 @@
     "durationSec": 24.93,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "bfc94b30d51b362718f5df5c802ade0538c4566582b49f3dacb59d6c3438877b"
+    "sha256": "bfc94b30d51b362718f5df5c802ade0538c4566582b49f3dacb59d6c3438877b",
+    "renderKey": "510677c82055a2ed09c36c6873d0ea8cc295c481bda1e8f0ac3cc72a358a6718"
   },
   {
     "ref": "booth/b_booth/hint1/en",
@@ -1237,7 +1391,8 @@
     "durationSec": 2.8,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "1f34ad2e080376e1ed3d7dafdc21f3fec4c4dbe8abbae84363e1c29edf8780bb"
+    "sha256": "1f34ad2e080376e1ed3d7dafdc21f3fec4c4dbe8abbae84363e1c29edf8780bb",
+    "renderKey": "e9e911ff6dfbfe98ec6f3c0da4221e3d787b2df09fa430624c49b871f4b3711b"
   },
   {
     "ref": "booth/b_booth/hint2/en",
@@ -1245,7 +1400,8 @@
     "durationSec": 4.07,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "f840ee97567d708d2b1d46d7652b093b2a6b407a7b0d9b67c8971cab0ea7b619"
+    "sha256": "f840ee97567d708d2b1d46d7652b093b2a6b407a7b0d9b67c8971cab0ea7b619",
+    "renderKey": "5aef733fab3d2c55c1d1b0f44191b096ba0335831b08e8663d29ffd05d3ccb54"
   },
   {
     "ref": "booth/b_booth/hint3/en",
@@ -1253,7 +1409,8 @@
     "durationSec": 3.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "152f83eb1e40c5ca4a66668fde53d990fc39040d62969d3713451b04ddd31ac8"
+    "sha256": "152f83eb1e40c5ca4a66668fde53d990fc39040d62969d3713451b04ddd31ac8",
+    "renderKey": "719a2f9ccc5d229bfe38c6cecb2bfaaf1f5205c0d2a50c65d80b1ccc40755fc5"
   },
   {
     "ref": "booth/b_booth/hint1/es",
@@ -1261,7 +1418,8 @@
     "durationSec": 2.67,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "34f6cc1653e952c490d83a9d9d901d6047f2cce45b3bd4eae900ff4cf3e7f3ce"
+    "sha256": "34f6cc1653e952c490d83a9d9d901d6047f2cce45b3bd4eae900ff4cf3e7f3ce",
+    "renderKey": "127df421e9ed91bcd3e664627b238b4946c639d3d3ba288713f51df4448f197f"
   },
   {
     "ref": "booth/b_booth/hint2/es",
@@ -1269,7 +1427,8 @@
     "durationSec": 5,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "3ceb403e9330d044351676bb559bd9b5a311cbfae18545d5b9e0e06e92c8b47b"
+    "sha256": "3ceb403e9330d044351676bb559bd9b5a311cbfae18545d5b9e0e06e92c8b47b",
+    "renderKey": "471080ab86f6428c599221a7a9d449c9ceb6aa1315cea9c861383d9c61893e31"
   },
   {
     "ref": "booth/b_booth/hint3/es",
@@ -1277,7 +1436,8 @@
     "durationSec": 3.13,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "27624fcf82bf6a58ff5b1ea78aadba3b48b128ab0d9c134aa314f7fadc81fa53"
+    "sha256": "27624fcf82bf6a58ff5b1ea78aadba3b48b128ab0d9c134aa314f7fadc81fa53",
+    "renderKey": "bd3b35d8377b4819173b78e6aea25daedd26e258d0fe9dce4c61f49a53c8194d"
   },
   {
     "ref": "booth/name_prompt/en",
@@ -1285,7 +1445,8 @@
     "durationSec": 5.87,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "3479fe1ad86336ce08f2db1abc9a30bd2fb735b6e797d63302492a68a0439d6e"
+    "sha256": "3479fe1ad86336ce08f2db1abc9a30bd2fb735b6e797d63302492a68a0439d6e",
+    "renderKey": "d7f4454c52559e6781b7733b5e2988b2e712ff73c3db42753063f24990f98e38"
   },
   {
     "ref": "booth/name_prompt/es",
@@ -1293,7 +1454,8 @@
     "durationSec": 5.73,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "6acd5dfcf6757ebebf53ad76abf55b69da1715be41c9dcb5f65957fbcef779ca"
+    "sha256": "6acd5dfcf6757ebebf53ad76abf55b69da1715be41c9dcb5f65957fbcef779ca",
+    "renderKey": "70149ead0b05857e2eb0cbdacff815abd7451010ee53027bf4eb84c472a92a84"
   },
   {
     "ref": "booth/name_solved/en",
@@ -1301,7 +1463,8 @@
     "durationSec": 6.13,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "8054e92063a5082721757d8d8468da4d7dfdeed9861e4d230f81fa606441e1dc"
+    "sha256": "8054e92063a5082721757d8d8468da4d7dfdeed9861e4d230f81fa606441e1dc",
+    "renderKey": "29d03b1809b5bc92f05a8d1375c21ad36c1ea35d95de4ae1b57f3bb574a986f0"
   },
   {
     "ref": "booth/name_solved/es",
@@ -1309,7 +1472,8 @@
     "durationSec": 6.33,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "4528ac1ccd23abad1c6eca9543aab9cbd446e8cdcd9d92acb11b2c60187dc56a"
+    "sha256": "4528ac1ccd23abad1c6eca9543aab9cbd446e8cdcd9d92acb11b2c60187dc56a",
+    "renderKey": "36c99815e702dc0fa0ef87625f87e1a86e60c91c3f8ecb10769a269010c0ea67"
   },
   {
     "ref": "booth/name_wrong/en",
@@ -1317,7 +1481,8 @@
     "durationSec": 5.33,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "7e0a33413c4f761f55655d49b4b50ce8d910aa36d0a19a5211944b0876acd91e"
+    "sha256": "7e0a33413c4f761f55655d49b4b50ce8d910aa36d0a19a5211944b0876acd91e",
+    "renderKey": "d9fada51cfb40e01e2699c41a7025a60c85ad5091b15fdc76077042dd310400f"
   },
   {
     "ref": "booth/name_wrong/es",
@@ -1325,7 +1490,8 @@
     "durationSec": 6.53,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "484e28a6f152faf96e9e2964fc91d7d8957992c10115019eada352de77621ec4"
+    "sha256": "484e28a6f152faf96e9e2964fc91d7d8957992c10115019eada352de77621ec4",
+    "renderKey": "4bbee8f309bea75e29ccc459dd69143b81a7c7ba0c4eedad2209f96c4cbfc04b"
   },
   {
     "ref": "booth/end_dawn/en",
@@ -1333,7 +1499,8 @@
     "durationSec": 19,
     "integratedLufs": -16.4,
     "voiceId": "host-en",
-    "sha256": "2ba35fb33117f07ad52ee379d3b1ddb8a1a3e3ba13dac7d6f57256509e1c2a57"
+    "sha256": "2ba35fb33117f07ad52ee379d3b1ddb8a1a3e3ba13dac7d6f57256509e1c2a57",
+    "renderKey": "6b2dece26764484ad31a7d10bc61b8633a4587aac45d241e88b31fc91273a961"
   },
   {
     "ref": "booth/end_dawn/es",
@@ -1341,7 +1508,8 @@
     "durationSec": 19.07,
     "integratedLufs": -16.4,
     "voiceId": "host-es",
-    "sha256": "7b190f0450f268ab024e22048c0fef886cf2c64f36c2a824824a2d4cb27154b9"
+    "sha256": "7b190f0450f268ab024e22048c0fef886cf2c64f36c2a824824a2d4cb27154b9",
+    "renderKey": "1d66b509573a4cf3a6ad539c8c754d96211c35c4f8164e40215beae42dbba89f"
   },
   {
     "ref": "booth/end_host/en",
@@ -1349,7 +1517,8 @@
     "durationSec": 17.27,
     "integratedLufs": -16.5,
     "voiceId": "host-en",
-    "sha256": "f52dfe111351f6a3a41098da7d8901fb04776e579d4e41dc379299b5f582dc99"
+    "sha256": "f52dfe111351f6a3a41098da7d8901fb04776e579d4e41dc379299b5f582dc99",
+    "renderKey": "af3e979ad31d35b2c18d12dfbb819e6496bef2ee6436581386796591d6e2bc37"
   },
   {
     "ref": "booth/end_host/es",
@@ -1357,6 +1526,7 @@
     "durationSec": 18.87,
     "integratedLufs": -16.5,
     "voiceId": "host-es",
-    "sha256": "4ab13e66c6c700f61580064ecc9a2d7bbd2ec4ce5b7cec483ffe7e932e02747b"
+    "sha256": "4ab13e66c6c700f61580064ecc9a2d7bbd2ec4ce5b7cec483ffe7e932e02747b",
+    "renderKey": "5fc17a2e6f3399b7d4537b91e743ef6763c15b7d576f251d72833e7341141826"
   }
 ]

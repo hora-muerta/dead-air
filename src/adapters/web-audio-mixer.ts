@@ -5,6 +5,7 @@ import type { Acoustics, Lang, SourceSpec, Vec3 } from '../engine/types.ts';
 import type { SpatialMixer } from './mixer.ts';
 import { impulseResponse, SOUNDS } from './procedural-sounds.ts';
 import { toListenerSpace } from './spatial-math.ts';
+import { pickLocalVoice } from './local-voice.ts';
 import { sourcePositionAt } from '../engine/radar.ts';
 
 interface Voice { spec: SourceSpec; src: AudioBufferSourceNode; gain: GainNode; pan: PannerNode | StereoPannerNode }
@@ -293,15 +294,17 @@ export class WebAudioSpatialMixer implements SpatialMixer {
 }
 
 /** Draft voice for development before the TTS pipeline runs: the browser's speechSynthesis. */
-function speakDraft(text: string, lang: Lang, onCancel: (c: () => void) => void): Promise<void> {
+export function speakDraft(text: string, lang: Lang, onCancel: (c: () => void) => void): Promise<void> {
   return new Promise((resolve) => {
     if (typeof speechSynthesis === 'undefined' || !text) { resolve(); return; }
+    // Local voices only (R13.13). With none, speak nothing: the text stays in #caption.
+    const voice = pickLocalVoice(speechSynthesis.getVoices(), lang);
+    if (!voice) { resolve(); return; }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang === 'es' ? 'es-MX' : 'en-US';
     u.rate = 0.92;
     u.pitch = 0.9;
-    const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
-    if (voice) u.voice = voice;
+    u.voice = voice;
     u.onend = () => resolve();
     u.onerror = () => resolve();
     onCancel(resolve);

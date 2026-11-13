@@ -2,7 +2,7 @@
 // Effects are returned as data in state.events (only those of the last step).
 import { availableExits, usableTarget } from './graph.ts';
 import { containsAnswer } from '../intent/answer.ts';
-import type { Asset, EngineEvent, Exit, GameState, Heading, Intent, Lang, Level, Lock, Node, World } from './types.ts';
+import type { Asset, EngineEvent, Exit, GameState, Heading, Intent, Lang, Level, Lock, Node, SysSay, World } from './types.ts';
 
 const MAX_CALMER_HOPS = 8;
 
@@ -96,7 +96,7 @@ function move(world: World, state: GameState, exit: Exit | undefined, events: En
   }
   if (!exit || target === undefined) {
     events.push({ kind: 'play_cue', cue: 'bump' });
-    events.push({ kind: 'announce', text: state.lang === 'es' ? 'No hay paso por aquí.' : 'There is no way through here.' });
+    events.push({ kind: 'announce', text: state.lang === 'es' ? 'No hay paso por aquí.' : 'There is no way through here.', sys: { kind: 'no_way' } });
     return state;
   }
   return enter(world, state, target, events);
@@ -106,11 +106,11 @@ function exitAhead(node: Node, facing: number): Exit | undefined {
   return node.exits.find((e) => angleDiff(e.headingDeg, facing) < 45);
 }
 
-function describeExits(world: World, state: GameState, node: Node): string {
+function describeExits(world: World, state: GameState, node: Node): { text: string; sys: SysSay } {
   const exits = availableExits(world, node, state.intensity);
-  if (exits.length === 0) return state.lang === 'es' ? 'No hay salidas.' : 'There are no exits.';
+  if (exits.length === 0) return { text: state.lang === 'es' ? 'No hay salidas.' : 'There are no exits.', sys: { kind: 'no_exits' } };
   const list = exits.map((e, i) => `${i + 1}: ${exitLabel(e, state.lang)}`).join('. ');
-  return (state.lang === 'es' ? 'Opciones. ' : 'Options. ') + list;
+  return { text: (state.lang === 'es' ? 'Opciones. ' : 'Options. ') + list, sys: { kind: 'options', exitIds: exits.map((e) => e.id) } };
 }
 
 export function step(world: World, state: GameState, intent: Intent): GameState {
@@ -142,7 +142,7 @@ export function step(world: World, state: GameState, intent: Intent): GameState 
       const ahead = exitAhead(node, facingDeg);
       if (world.echo) events.push({ kind: 'play_cue', cue: ahead && usableTarget(world, ahead, s.intensity) !== undefined ? 'echo_open' : 'echo_wall' });
       if (ahead && usableTarget(world, ahead, s.intensity) !== undefined) {
-        events.push({ kind: 'announce', text: exitLabel(ahead, s.lang) });
+        events.push({ kind: 'announce', text: exitLabel(ahead, s.lang), sys: { kind: 'exit', exitId: ahead.id } });
       }
       s = { ...s, facingDeg };
       break;
@@ -159,13 +159,13 @@ export function step(world: World, state: GameState, intent: Intent): GameState 
         s = move(world, s, ahead, events);
       } else {
         events.push({ kind: 'set_scene', nodeId: s.nodeId });
-        events.push({ kind: 'announce', text: describeExits(world, s, node) });
+        events.push({ kind: 'announce', ...describeExits(world, s, node) });
       }
       break;
     }
     case 'listen':
       events.push({ kind: 'set_scene', nodeId: s.nodeId });
-      events.push({ kind: 'announce', text: describeExits(world, s, node) });
+      events.push({ kind: 'announce', ...describeExits(world, s, node) });
       break;
     case 'repeat':
       events.push({ kind: 'play_narration', ref: node.narration[s.lang].audio });
@@ -183,7 +183,7 @@ export function step(world: World, state: GameState, intent: Intent): GameState 
         events.push({ kind: 'announce', text: h.text[s.lang] });
         s = { ...s, hintsGiven: Math.min(node.hints.length, s.hintsGiven + 1) };
       }
-      events.push({ kind: 'announce', text: describeExits(world, s, node) });
+      events.push({ kind: 'announce', ...describeExits(world, s, node) });
       break;
     }
     case 'set_lang':
@@ -204,7 +204,7 @@ export function step(world: World, state: GameState, intent: Intent): GameState 
         cur = nodeOf(world, world.startNodeId);
       }
       if (cur.id !== s.nodeId) s = enter(world, s, cur.id, events);
-      events.push({ kind: 'announce', text: (s.lang === 'es' ? 'Intensidad ' : 'Intensity ') + String(intent.level) });
+      events.push({ kind: 'announce', text: (s.lang === 'es' ? 'Intensidad ' : 'Intensity ') + String(intent.level), sys: { kind: 'intensity', level: intent.level } });
       break;
     }
     case 'ambiguous':
@@ -237,7 +237,7 @@ export function step(world: World, state: GameState, intent: Intent): GameState 
       } else {
         const exitIds = availableExits(world, node, s.intensity).map((e) => e.id);
         events.push({ kind: 'offer_options', exitIds });
-        events.push({ kind: 'announce', text: describeExits(world, s, node) });
+        events.push({ kind: 'announce', ...describeExits(world, s, node) });
       }
       break;
     }

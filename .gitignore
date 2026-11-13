@@ -11,6 +11,8 @@ dist/
 # NOTE: do NOT ignore .kiro (hackathon rule).
 # Generated audio cache (large); Replay Mode pack is published separately under public/audio
 audio-cache/
+# Local machine settings for the voice MCP (ZONOS3_DIR); the example file stays tracked
+.env.local
 # Local TTS voices and model cache (downloaded by tools/setup-tts.sh)
 tools/voices/
 tools/.venv-*/

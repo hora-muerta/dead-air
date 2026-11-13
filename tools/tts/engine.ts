@@ -10,6 +10,12 @@ export interface TtsEngine {
   synthesize(text: string, voice: CastEntry, lang: Lang, outWav: string): Promise<void>;
 }
 
+/** Thrown when the ZONOS3 server refuses the Session_Token or none exists. Never retried. */
+export class TtsAuthError extends Error {
+  readonly code = 'auth';
+  constructor(message: string) { super(message); this.name = 'TtsAuthError'; }
+}
+
 /** Piper via the local venv (tools/setup-tts.sh). CPU fallback and emergency engine. */
 export class PiperEngine implements TtsEngine {
   readonly id = 'piper';
@@ -49,10 +55,16 @@ export class Zonos3Engine implements TtsEngine {
     const token = process.env.ZONOS3_ACCESS_TOKEN ?? (existsSync(file) ? readFileSync(file, 'utf8').trim() : '');
     this.auth = token ? { authorization: `Bearer ${token}` } : {};
   }
-  async health(): Promise<boolean> {
-    try { return (await fetch(`${this.url}/v2/capabilities`, { headers: this.auth, signal: AbortSignal.timeout(3000) })).ok; } catch { return false; }
+  /** 'ok' when the server answers, 'auth' on HTTP 401/403, 'down' when unreachable or any other failure. */
+  async health(): Promise<'ok' | 'down' | 'auth'> {
+    try {
+      const res = await fetch(`${this.url}/v2/capabilities`, { headers: this.auth, signal: AbortSignal.timeout(3000) });
+      if (res.status === 401 || res.status === 403) return 'auth';
+      return res.ok ? 'ok' : 'down';
+    } catch { return 'down'; }
   }
   async synthesize(text: string, voice: CastEntry, _lang: Lang, outWav: string): Promise<void> {
+    if (!this.auth.authorization) throw new TtsAuthError('zonos3 authentication failed: no session token found');
     if (!voice.reference) throw new Error(`voice ${voice.voiceId}: zonos3 needs a synthetic reference clip`);
     let ref = this.refCache.get(voice.reference);
     if (!ref) { ref = readFileSync(voice.reference).toString('base64'); this.refCache.set(voice.reference, ref); }
@@ -72,6 +84,8 @@ export class Zonos3Engine implements TtsEngine {
         await new Promise((r) => setTimeout(r, 500 * attempt));
       }
     }
+    // No retry on auth failures; the message carries the status only, never headers or the token.
+    if (res.status === 401 || res.status === 403) throw new TtsAuthError(`zonos3 authentication failed (HTTP ${res.status})`);
     if (!res.ok) throw new Error(`zonos3 ${res.status}: ${(await res.text()).slice(0, 200)}`);
     writeFileSync(outWav, Buffer.from(await res.arrayBuffer()));
   }

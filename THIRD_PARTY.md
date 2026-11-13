@@ -16,3 +16,9 @@ voices are stock models trained on datasets donated for speech synthesis, and no
 | FFmpeg (build-time tool only, loudness and encoding) | system package | system | LGPL/GPL (system build) | ffmpeg | 2026-11-12 | agent |
 | All sound effects, ambiences, cues and the stairwell reverb | synthesized in `src/adapters/procedural-sounds.ts` | this repo | this repo's license | procedural | 2026-11-12 | original work |
 | Vite, Vitest, fast-check, TypeScript, ESLint, typescript-eslint (dev only) | npm | see package.json | MIT / Apache-2.0 | npm packages | 2026-11-12 | npm metadata |
+
+## Accepted advisories
+
+| Advisory | Severity | Package and chain | Scope | Decision | Date checked |
+|---|---|---|---|---|---|
+| GHSA-g3hv-75wg-m249 | moderate | `minimatch`, pulled in by `eslint` (development dependency chain) | development only: not in the production dependency tree, not in `dist/`, not served | Accepted exception (voice-mcp R14.6). `npm audit --audit-level=high` still fails the release gate on any high or critical finding. Revisit when eslint ships a fixed `minimatch`. | 2026-11-13 |

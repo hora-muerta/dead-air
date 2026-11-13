@@ -116,12 +116,14 @@
           ],
           "phrases": {
             "en": [
+              "knock on six b",
               "knock on 6b",
               "go to 6b",
               "the door",
               "the television"
             ],
             "es": [
+              "toca en el seis b",
               "toca en el 6b",
               "ve al 6b",
               "la puerta",
@@ -940,11 +942,13 @@
           ],
           "phrases": {
             "en": [
+              "go to four c",
               "go to 4c",
               "the open door",
               "door 4c"
             ],
             "es": [
+              "ve al cuatro c",
               "ve al 4c",
               "la puerta abierta",
               "puerta 4c"
@@ -1289,11 +1293,13 @@
           ],
           "phrases": {
             "en": [
+              "open four c",
               "open 4c",
               "let it in",
               "push the door"
             ],
             "es": [
+              "abre el cuatro c",
               "abre el 4c",
               "déjalo entrar",
               "empuja la puerta"

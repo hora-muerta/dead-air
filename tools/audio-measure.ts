@@ -1,5 +1,15 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { rmSync } from 'node:fs';
+import type { CastEntry } from '../src/engine/types.ts';
+
+/** Bump when the mastering chain changes: every clip rendered with an older chain becomes stale. */
+export const MASTER_VERSION = 'master-v3';
+
+/** Key of one render: engine, voice settings, text and mastering version. Stored as `renderKey` in the Manifest. */
+export function renderKey(engineId: string, voice: CastEntry, text: string): string {
+  return createHash('sha256').update(JSON.stringify([engineId, voice.model, voice.reference ?? '', voice.controls ?? {}, voice.seed ?? 0, text, MASTER_VERSION])).digest('hex');
+}
 
 /** Integrated loudness (LUFS) via ffmpeg ebur128. */
 export function measureLufs(file: string): number {

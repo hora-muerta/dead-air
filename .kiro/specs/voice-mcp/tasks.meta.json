@@ -1,0 +1,454 @@
+{
+  "pbtResults": {
+    "3.2 Write the Property 1 test in `test/voice-mcp.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794601671453
+    },
+    "2.3 Write the Property 2 test in `test/voice-mcp.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794601815515
+    }
+  },
+  "executionHistory": {
+    "1.1 Add `pickLocalVoice` and use it for every browser-voice call": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291259
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601298611
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601535405
+      }
+    ],
+    "1.2 Write `test/local-voice.test.ts` (example tests)": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291344
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601615311
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601768790
+      }
+    ],
+    "2.1 Add `story/system-lines.json` and the spoken exit phrases": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291462
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601298924
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601536239
+      }
+    ],
+    "2.2 Implement the Line_Catalog and `checkId`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291511
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601619059
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601769287
+      }
+    ],
+    "2.3 Write the Property 2 test in `test/voice-mcp.properties.test.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291559
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601781898
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602049410
+      }
+    ],
+    "2.4 Write exhaustive catalog checks in `test/voice-lines.test.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291605
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601781933
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602050162
+      }
+    ],
+    "3.1 Implement `tools/voice-mcp/env.ts` and the ignore rule": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291644
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601299678
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601537164
+      }
+    ],
+    "3.2 Write the Property 1 test in `test/voice-mcp.properties.test.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291689
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601619127
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601770157
+      }
+    ],
+    "3.3 Write env example tests in `test/voice-mcp.test.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291738
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601619196
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601770892
+      }
+    ],
+    "4.1 Add auth handling to `tools/tts/engine.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291791
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601300525
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601537825
+      }
+    ],
+    "4.2 Extend `tools/build-audio.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291838
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601782382
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602051006
+      }
+    ],
+    "4.3 Backfill the existing Manifest": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291888
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602104039
+      }
+    ],
+    "4.4 Write build-audio example tests in `test/voice-mcp.test.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601291940
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602104074
+      }
+    ],
+    "5.1 Implement `tools/voice-mcp/proc.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292020
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601301251
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601538527
+      }
+    ],
+    "5.2 Implement `tools/voice-mcp/jsonrpc.ts` and `tools/voice-mcp/server.ts` with `list_lines` and `measure`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292061
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601783421
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602052047
+      }
+    ],
+    "5.3 Add `.kiro/settings/mcp.json`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292111
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602104481
+      }
+    ],
+    "5.4 Write server example tests in `test/voice-mcp.test.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292161
+      }
+    ],
+    "6.1 Implement `tools/voice-mcp/lifecycle.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292210
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601619294
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601771599
+      }
+    ],
+    "6.2 Wire `render_line` into `tools/voice-mcp/server.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292270
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602105233
+      }
+    ],
+    "6.3 Write lifecycle example tests in `test/voice-mcp.test.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292326
+      }
+    ],
+    "7.1 Tag system announces in the engine": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292377
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601783978
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602052456
+      }
+    ],
+    "7.2 Implement `src/player/segments.ts`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292442
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602105888
+      }
+    ],
+    "7.3 Play Segments in order with captions and the failure path": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292506
+      }
+    ],
+    "7.4 Write Player tests": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292573
+      }
+    ],
+    "8.1 Add `tools/check-coverage.ts` and the scripts": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292625
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602059292
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602099561
+      }
+    ],
+    "8.2 Update `THIRD_PARTY.md`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292678
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601557305
+      },
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601611923
+      }
+    ],
+    "8.3 Write hygiene and bundle tests": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292729
+      }
+    ],
+    "9.1 Write `tools/voice-mcp/README.md`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292784
+      }
+    ],
+    "9.2 Write `docs/voice-mcp-acceptance.md`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292825
+      }
+    ],
+    "9.3 HUMAN-RUN: run the acceptance test and record date and outcome": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292878
+      }
+    ],
+    "10.1 GPU-RUN: render every pending system line with `render_line`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292941
+      }
+    ],
+    "10.2 Run the release checks": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601292995
+      }
+    ],
+    "1. Privacy fix: browser voice limited to local voices": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601768821
+      }
+    ],
+    "3. Local env file for `ZONOS3_DIR`": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794601770921
+      }
+    ],
+    "2. Line_Catalog, system lines and id check": [
+      {
+        "executionId": "90d51a11-eb7a-4d28-a1ab-540bf1732a79",
+        "chatSessionId": "sess_ab167a9f-2bce-403e-ab0b-c3a940ba1acc",
+        "timestamp": 1794602050188
+      }
+    ]
+  }
+}
