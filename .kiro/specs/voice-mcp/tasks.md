@@ -151,7 +151,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - _Requirements: R1.9, R2.7, R2.8, R13.3, R13.6, R13.10, R13.11, R13.12, R14.4, R14.5, R14.12, R14.13_
   - Checkpoint: `npm test`, `npm run lint` and `npm run typecheck` pass. `check:coverage` and `build:replay` fail only on the unrendered system and stinger Lines until task 10. Ask the user if questions arise.
 
-- [ ] 9. Docs and manual acceptance test
+- [x] 9. Docs and manual acceptance test
   - [x] 9.1 Write `tools/voice-mcp/README.md`
     - `.env.local` setup from `.env.local.example`, registration in `.kiro/settings/mcp.json`, each tool's arguments with one example call, and one statement per security property of R1, R7, R8 and R11.
     - _Requirements: R14.7_
@@ -159,7 +159,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - Steps: (a) a synthesis request with no token and one with a stale token are both refused and write no audio; (b) `ss -ltn` shows `127.0.0.1:1919` and no other address; (c) Kiro launches the server from the Repository_Root, lists exactly the three tools and gets a `list_lines` result.
     - The token stays in a shell variable and is never printed. Empty fields for date and outcome.
     - _Requirements: R8.3, R8.6, R8.7, R14.14_
-  - [ ] 9.3 HUMAN-RUN: run the acceptance test and record date and outcome
+  - [x] 9.3 HUMAN-RUN: run the acceptance test and record date and outcome
     - Needs a person, the GPU and ZONOS3. Record the date (YYYY-MM-DD) and the outcome of each step in `docs/voice-mcp-acceptance.md`.
     - If Kiro cannot connect, apply the R14.6 fallback: `@modelcontextprotocol/sdk` 1.32.2, exact pin, with a `THIRD_PARTY.md` row. If Kiro speaks only the 2026-07-28 MCP revision, the owner decides (design, Risks and Open Points 1).
     - _Requirements: R2.9, R14.6, R14.14_

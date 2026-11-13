@@ -55,7 +55,7 @@ tools/zonos3/serve.sh start
    head -c 4 "$OUT/none.wav" | grep -q RIFF && echo "AUDIO MADE" || echo "no audio"
    ```
 
-   Expected: `401` or `403`, then `no audio`.
+   Expected: `403`, then `no audio`.
 
 4. Synthesis request with the stale token:
 
@@ -66,10 +66,13 @@ tools/zonos3/serve.sh start
    head -c 4 "$OUT/stale.wav" | grep -q RIFF && echo "AUDIO MADE" || echo "no audio"
    ```
 
-   Expected: `401` or `403`, then `no audio` (requirement 8.7).
+   Expected: `403`, then `no audio` (requirement 8.7).
 
-   Any other status in step 3 or 4 (for example `400` or `200`) is a `fail`: write the code in the notes.
-   A `400` would mean the server checked the request body before the token, so the token check was not shown.
+   Anything other than exactly `403` in step 3 or 4 (for example `401`, `400` or `200`) is a `fail`: write
+   the code in the notes. The ZONOS3 token gate is a pre-routing handler in
+   `src/servers/ggml/src/server/http.cpp` of the ZONOS3 checkout. It runs before routing and before the body
+   is read, compares the token in constant time, and answers `403` "Access denied" when the token is missing
+   or wrong. It never answers `401`.
 
 ## (b) ZONOS3 listens on 127.0.0.1 only
 
@@ -101,16 +104,29 @@ If Kiro cannot connect, keep the outcome as `fail` and follow task 9.3 in `.kiro
 
 ## Record
 
-Date (YYYY-MM-DD):
+Date (YYYY-MM-DD): 2026-11-13
+
+Who ran it: the Kiro agent ran every command in a bash terminal and made the `list_lines` call, with the
+owner watching. The owner checked the MCP panel. The token was kept in a shell variable and never printed.
 
 | Step | Expected | Outcome (`pass` or `fail`) | Notes (status codes, no secrets) |
 |---|---|---|---|
-| (a) 1. stop deletes the token | `token file deleted` | | |
-| (a) 2. new token differs, mode 600 | `new token differs`, `600` | | |
-| (a) 3. no token refused, no audio | `401` or `403`, `no audio` | | |
-| (a) 4. stale token refused, no audio | `401` or `403`, `no audio` | | |
-| (b) listens on 127.0.0.1:1919 only | one line, `127.0.0.1:1919` | | |
-| (c) Kiro connects, three tools | `list_lines`, `measure`, `render_line` | | |
-| (c) `list_lines` answers | a `lines` list | | |
+| (a) 1. stop deletes the token | `token file deleted` | pass | `token file deleted` |
+| (a) 2. new token differs, mode 600 | `new token differs`, `600` | pass | `new token differs`, `600` |
+| (a) 3. no token refused, no audio | exactly `403`, `no audio` | pass | `403`, `no audio` |
+| (a) 4. stale token refused, no audio | exactly `403`, `no audio` | pass | `403`, `no audio` |
+| (b) listens on 127.0.0.1:1919 only | one line, `127.0.0.1:1919` | pass | one line: `127.0.0.1:1919` |
+| (c) Kiro connects, three tools | `list_lines`, `measure`, `render_line` | pass | MCP panel: dead-air-voice Connected (3 tools); the agent saw exactly these three |
+| (c) `list_lines` answers | a `lines` list | pass | `lang: "all"`: 130 lines, all system phrases and the stinger, all `missing_file`; no world clip pending |
 
-Overall outcome:
+Overall outcome: pass
+
+Deviations from the written steps:
+
+- `serve.sh` was called by its absolute path, not as `tools/zonos3/serve.sh`. Called by a relative path,
+  `start` fails with "model hash mismatch". The script builds the path of `MODELS.sha256` from `$0` inside a
+  subshell that has already changed into the weights folder, so the relative path no longer resolves. The
+  MCP server is not affected because it calls `serve.sh` by its absolute path. The hash check itself was not
+  changed or skipped: `start` ran it and passed.
+- Step (c) 1 did not stop ZONOS3: the owner asked to leave it running for task 10.1. The token variable was
+  unset and the scratch folder deleted.
