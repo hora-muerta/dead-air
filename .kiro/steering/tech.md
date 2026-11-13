@@ -9,3 +9,4 @@
 - Live demo URL runs in Replay Mode by default: static files only, no secrets, no paid calls.
 - Property-based tests (graph): every scene reachable from start; no dead ends (every non-ending scene has >=1 choice with a valid target);
   every ending reachable; every scene has audio + transcript; no cycles without an exit; max path duration bounded.
+- After finishing any task, append one line to docs/kiro-journal.md (date, mode, model, what changed).

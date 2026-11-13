@@ -2,6 +2,8 @@
 
 A log of the sessions where Kiro did the work: mode, model, and what changed. Newest entries first.
 
+- 13 Nov 2026, 10:45 PST. Mode: Default agent. Model: Claude Haiku 5.5. Added conditional steering `story-authoring.md` (fileMatch `story/**/*.json`) and always-on `accessibility.md` (summary of the 10 rules in `docs/front-contract.md`), and added the journal rule to `tech.md`.
+
 ## 13 Nov 2026: repository baseline and license
 
 - **Date:** Friday, 13 November 2026
