@@ -1960,5 +1960,743 @@
     "voiceId": "host-es",
     "sha256": "70fcf601bca38bbf95b0053d91a8a5d2b99200d63091ed7cc406aee317030481",
     "renderKey": "6f3ac4c3a1f6588ca6d84b52c15f4915192be9c6fe784d2d6babf3156c6208d0"
+  },
+  {
+    "ref": "sys/tower/f6_landing/stairs_down/en",
+    "file": "audio/sys/tower.f6_landing.stairs_down.en.mp3",
+    "durationSec": 2.47,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "dd11f1557c11d93e8ad5029ff83bf981d7da5dc40c5d05023eb4d70a21f647ba",
+    "renderKey": "311693fc0bdc47546132b0d7ff4bf28a156e9d0066879fb1aaca10a5cf308a7d"
+  },
+  {
+    "ref": "sys/tower/f6_landing/stairs_down/es",
+    "file": "audio/sys/tower.f6_landing.stairs_down.es.mp3",
+    "durationSec": 0.67,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "c689f50a68b819277d392295c51897487bbea23005e24471fde348dc37cdc420",
+    "renderKey": "d6a94744830cc8d3967f0568d5893d64d7c5fbd69138b88ce4d7118301b99fb5"
+  },
+  {
+    "ref": "sys/tower/f6_landing/door_6b/en",
+    "file": "audio/sys/tower.f6_landing.door_6b.en.mp3",
+    "durationSec": 1.87,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "5b7c65a3a0c6491b9046ab6e66e0e8bd0b0d2f4630665c449ec71c283ad27a71",
+    "renderKey": "896df7df38520f9c3d93e3e77f5d6b352216174c831f82f30404c159ffeb4429"
+  },
+  {
+    "ref": "sys/tower/f6_landing/door_6b/es",
+    "file": "audio/sys/tower.f6_landing.door_6b.es.mp3",
+    "durationSec": 1.53,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "37a0a44951866e03bf4789636f3a8e445389d66ea3160f71132171613bd8ee48",
+    "renderKey": "8fc7b4198756b9301801ccd63797ac3bb16cd97592696a3631062de8fb89056e"
+  },
+  {
+    "ref": "sys/tower/f6_door/back/en",
+    "file": "audio/sys/tower.f6_door.back.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "6c80a0bd1b5306f3ef05dc79a4bda08b7d5cc15c6a654ee0d464dd0c548dcef8",
+    "renderKey": "6746b8a4cc75ebe6a71d38f770d08337681ee28578ab577fa6bcfdbdaaa60ff5"
+  },
+  {
+    "ref": "sys/tower/f6_door/back/es",
+    "file": "audio/sys/tower.f6_door.back.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "f6fa9b77e329d1f423018a943f042d24e32c81871eef3660eba9b7aac64d0eb9",
+    "renderKey": "a6f8a36da75eeb6007d862e44844ded5071e3b10b7a7610ede64536af35b6926"
+  },
+  {
+    "ref": "sys/tower/f5_landing/stairs_down/en",
+    "file": "audio/sys/tower.f5_landing.stairs_down.en.mp3",
+    "durationSec": 2.47,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "dd11f1557c11d93e8ad5029ff83bf981d7da5dc40c5d05023eb4d70a21f647ba",
+    "renderKey": "311693fc0bdc47546132b0d7ff4bf28a156e9d0066879fb1aaca10a5cf308a7d"
+  },
+  {
+    "ref": "sys/tower/f5_landing/stairs_down/es",
+    "file": "audio/sys/tower.f5_landing.stairs_down.es.mp3",
+    "durationSec": 0.67,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "c689f50a68b819277d392295c51897487bbea23005e24471fde348dc37cdc420",
+    "renderKey": "d6a94744830cc8d3967f0568d5893d64d7c5fbd69138b88ce4d7118301b99fb5"
+  },
+  {
+    "ref": "sys/tower/f5_landing/stairs_up/en",
+    "file": "audio/sys/tower.f5_landing.stairs_up.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.6,
+    "voiceId": "host-en",
+    "sha256": "a7143f7eece6bac3ce9f568726ba3be11caa6b08c193e2c411879a19b6011a66",
+    "renderKey": "80794b7a15464a852b244c05bfd4b2535b0b75937c825364d6c785ac7490f3cc"
+  },
+  {
+    "ref": "sys/tower/f5_landing/stairs_up/es",
+    "file": "audio/sys/tower.f5_landing.stairs_up.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "8bd69bd67bc1f8891c6a8239d8da876cbcf3f2c8f435917d751d998afe82009e",
+    "renderKey": "139fabe990f38752b644fe8eead6d0328a423474481ab98c073cb52dbe237791"
+  },
+  {
+    "ref": "sys/tower/f5_landing/elevator/en",
+    "file": "audio/sys/tower.f5_landing.elevator.en.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.5,
+    "voiceId": "host-en",
+    "sha256": "ddaa1515ab76d6c4a21548eb9ba2daad1211da72fdc3b75dea64e7b06a84cae8",
+    "renderKey": "a65bb0f23be070ce1b02d0389584cf32b83d684aa11fff803e70deb223c2b601"
+  },
+  {
+    "ref": "sys/tower/f5_landing/elevator/es",
+    "file": "audio/sys/tower.f5_landing.elevator.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "75adfe9d3f198ef34af301b7154309520253565454761cac0b0b984f36df0e5b",
+    "renderKey": "4f1e7867a1a65b9c2c29e7ced1ca6b382be8f999ecc4846e41208c4dbfa34b4d"
+  },
+  {
+    "ref": "sys/tower/f5_elevator/button_1/en",
+    "file": "audio/sys/tower.f5_elevator.button_1.en.mp3",
+    "durationSec": 2.33,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "e77c782e42cb6204419504081d3477152eb72d53358d21f0ac84fac9a9606c63",
+    "renderKey": "e70bded68e3d1bf6fdbb957f887a6c6b2be7cc52fd6b49072b43ffc5d5707234"
+  },
+  {
+    "ref": "sys/tower/f5_elevator/button_1/es",
+    "file": "audio/sys/tower.f5_elevator.button_1.es.mp3",
+    "durationSec": 1.67,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "67a379ed8f584f487009d0e9e274a59f368183ecab1eb9f4e16592a05e8e0ec2",
+    "renderKey": "6d9e9312a22021f4229569a2a00f67ef3bf6d95279116106adb8e74eceb06a50"
+  },
+  {
+    "ref": "sys/tower/f5_elevator/back/en",
+    "file": "audio/sys/tower.f5_elevator.back.en.mp3",
+    "durationSec": 1.87,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "d437f051977fe3d1f3a45c1ea8500fffeb1a2d9d52fac21370921a3909a83bba",
+    "renderKey": "808a6db6bdedd86736196cdfdb0c100e665cba9106908ec52b66efeab89ce7c1"
+  },
+  {
+    "ref": "sys/tower/f5_elevator/back/es",
+    "file": "audio/sys/tower.f5_elevator.back.es.mp3",
+    "durationSec": 0.67,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "db979069384339d188128397511dae5c41754a6be2593eb02d204e7d13baba0d",
+    "renderKey": "52e1ca6106b865c7729064c47d64317275422419c3af9b5c775e242c85737f17"
+  },
+  {
+    "ref": "sys/tower/f4_landing/stairs_down/en",
+    "file": "audio/sys/tower.f4_landing.stairs_down.en.mp3",
+    "durationSec": 2.47,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "dd11f1557c11d93e8ad5029ff83bf981d7da5dc40c5d05023eb4d70a21f647ba",
+    "renderKey": "311693fc0bdc47546132b0d7ff4bf28a156e9d0066879fb1aaca10a5cf308a7d"
+  },
+  {
+    "ref": "sys/tower/f4_landing/stairs_down/es",
+    "file": "audio/sys/tower.f4_landing.stairs_down.es.mp3",
+    "durationSec": 0.67,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "c689f50a68b819277d392295c51897487bbea23005e24471fde348dc37cdc420",
+    "renderKey": "d6a94744830cc8d3967f0568d5893d64d7c5fbd69138b88ce4d7118301b99fb5"
+  },
+  {
+    "ref": "sys/tower/f4_landing/stairs_up/en",
+    "file": "audio/sys/tower.f4_landing.stairs_up.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.6,
+    "voiceId": "host-en",
+    "sha256": "a7143f7eece6bac3ce9f568726ba3be11caa6b08c193e2c411879a19b6011a66",
+    "renderKey": "80794b7a15464a852b244c05bfd4b2535b0b75937c825364d6c785ac7490f3cc"
+  },
+  {
+    "ref": "sys/tower/f4_landing/stairs_up/es",
+    "file": "audio/sys/tower.f4_landing.stairs_up.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "8bd69bd67bc1f8891c6a8239d8da876cbcf3f2c8f435917d751d998afe82009e",
+    "renderKey": "139fabe990f38752b644fe8eead6d0328a423474481ab98c073cb52dbe237791"
+  },
+  {
+    "ref": "sys/tower/f4_landing/door_4c/en",
+    "file": "audio/sys/tower.f4_landing.door_4c.en.mp3",
+    "durationSec": 2.53,
+    "integratedLufs": -16.6,
+    "voiceId": "host-en",
+    "sha256": "6edf1b8310402243eb2be8a0e9a2bbff7bec18ef92fd322e395545893f5ae8b0",
+    "renderKey": "27c1970c9dee6cfbf187adffe3788e43386dcf940b2f53cd05306de34f079d1d"
+  },
+  {
+    "ref": "sys/tower/f4_landing/door_4c/es",
+    "file": "audio/sys/tower.f4_landing.door_4c.es.mp3",
+    "durationSec": 1.4,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "d479d379d6813e4d696ee3b9a080bf21cfe18d5470d5183e5a73e8a77b3a4418",
+    "renderKey": "f876598e926ecd17c1b30a9277a0898eaeb74538e8615d4fcb11a21c7b825714"
+  },
+  {
+    "ref": "sys/tower/f4_door_calm/back/en",
+    "file": "audio/sys/tower.f4_door_calm.back.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "6c80a0bd1b5306f3ef05dc79a4bda08b7d5cc15c6a654ee0d464dd0c548dcef8",
+    "renderKey": "6746b8a4cc75ebe6a71d38f770d08337681ee28578ab577fa6bcfdbdaaa60ff5"
+  },
+  {
+    "ref": "sys/tower/f4_door_calm/back/es",
+    "file": "audio/sys/tower.f4_door_calm.back.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "f6fa9b77e329d1f423018a943f042d24e32c81871eef3660eba9b7aac64d0eb9",
+    "renderKey": "a6f8a36da75eeb6007d862e44844ded5071e3b10b7a7610ede64536af35b6926"
+  },
+  {
+    "ref": "sys/tower/f4_door/back/en",
+    "file": "audio/sys/tower.f4_door.back.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "6c80a0bd1b5306f3ef05dc79a4bda08b7d5cc15c6a654ee0d464dd0c548dcef8",
+    "renderKey": "6746b8a4cc75ebe6a71d38f770d08337681ee28578ab577fa6bcfdbdaaa60ff5"
+  },
+  {
+    "ref": "sys/tower/f4_door/back/es",
+    "file": "audio/sys/tower.f4_door.back.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "f6fa9b77e329d1f423018a943f042d24e32c81871eef3660eba9b7aac64d0eb9",
+    "renderKey": "a6f8a36da75eeb6007d862e44844ded5071e3b10b7a7610ede64536af35b6926"
+  },
+  {
+    "ref": "sys/tower/f4_door/open_4c/en",
+    "file": "audio/sys/tower.f4_door.open_4c.en.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "8221b79bd655d1f232d15657bd1bf8cac2d1a2e723bfb57f5d8761034dd9eeda",
+    "renderKey": "6eabc91bac651d3ba5eb7b9a6fb4cb16a58713bbc46cd6859048add69b2a51df"
+  },
+  {
+    "ref": "sys/tower/f4_door/open_4c/es",
+    "file": "audio/sys/tower.f4_door.open_4c.es.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "662d6c0b37a6ea88978b6c49f58435f5230c933f8155ae86d3aefcc6349c1904",
+    "renderKey": "5c047766f7738f1bc610ba0b9f03413fbca005fbe14a96415d6dc0acc0d5dc7c"
+  },
+  {
+    "ref": "sys/tower/f3_landing/stairs_down/en",
+    "file": "audio/sys/tower.f3_landing.stairs_down.en.mp3",
+    "durationSec": 2.47,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "dd11f1557c11d93e8ad5029ff83bf981d7da5dc40c5d05023eb4d70a21f647ba",
+    "renderKey": "311693fc0bdc47546132b0d7ff4bf28a156e9d0066879fb1aaca10a5cf308a7d"
+  },
+  {
+    "ref": "sys/tower/f3_landing/stairs_down/es",
+    "file": "audio/sys/tower.f3_landing.stairs_down.es.mp3",
+    "durationSec": 0.67,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "c689f50a68b819277d392295c51897487bbea23005e24471fde348dc37cdc420",
+    "renderKey": "d6a94744830cc8d3967f0568d5893d64d7c5fbd69138b88ce4d7118301b99fb5"
+  },
+  {
+    "ref": "sys/tower/f3_landing/stairs_up/en",
+    "file": "audio/sys/tower.f3_landing.stairs_up.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.6,
+    "voiceId": "host-en",
+    "sha256": "a7143f7eece6bac3ce9f568726ba3be11caa6b08c193e2c411879a19b6011a66",
+    "renderKey": "80794b7a15464a852b244c05bfd4b2535b0b75937c825364d6c785ac7490f3cc"
+  },
+  {
+    "ref": "sys/tower/f3_landing/stairs_up/es",
+    "file": "audio/sys/tower.f3_landing.stairs_up.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "8bd69bd67bc1f8891c6a8239d8da876cbcf3f2c8f435917d751d998afe82009e",
+    "renderKey": "139fabe990f38752b644fe8eead6d0328a423474481ab98c073cb52dbe237791"
+  },
+  {
+    "ref": "sys/tower/f2_landing/stairs_down/en",
+    "file": "audio/sys/tower.f2_landing.stairs_down.en.mp3",
+    "durationSec": 2.47,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "dd11f1557c11d93e8ad5029ff83bf981d7da5dc40c5d05023eb4d70a21f647ba",
+    "renderKey": "311693fc0bdc47546132b0d7ff4bf28a156e9d0066879fb1aaca10a5cf308a7d"
+  },
+  {
+    "ref": "sys/tower/f2_landing/stairs_down/es",
+    "file": "audio/sys/tower.f2_landing.stairs_down.es.mp3",
+    "durationSec": 0.67,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "c689f50a68b819277d392295c51897487bbea23005e24471fde348dc37cdc420",
+    "renderKey": "d6a94744830cc8d3967f0568d5893d64d7c5fbd69138b88ce4d7118301b99fb5"
+  },
+  {
+    "ref": "sys/tower/f1_lobby/front_door/en",
+    "file": "audio/sys/tower.f1_lobby.front_door.en.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "8c7c4ad5e85f8ce016e61c0e1b80fdc5238f3522860893fb1cfdf5abe5ecb39f",
+    "renderKey": "25292e315bc9da077c55609d7ba32890e711ed8550ac4f48e1e6fe4f010e6629"
+  },
+  {
+    "ref": "sys/tower/f1_lobby/front_door/es",
+    "file": "audio/sys/tower.f1_lobby.front_door.es.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "8d991d68833bec9e0cd993bab78520f45588dd02939e46d2aa1d77846a2b7b3e",
+    "renderKey": "c1cd5913b27da69940bbc7102bd94443bce1aacd37c223d061bda71b163bfebc"
+  },
+  {
+    "ref": "sys/tower/f1_lobby/elevator/en",
+    "file": "audio/sys/tower.f1_lobby.elevator.en.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.5,
+    "voiceId": "host-en",
+    "sha256": "ddaa1515ab76d6c4a21548eb9ba2daad1211da72fdc3b75dea64e7b06a84cae8",
+    "renderKey": "a65bb0f23be070ce1b02d0389584cf32b83d684aa11fff803e70deb223c2b601"
+  },
+  {
+    "ref": "sys/tower/f1_lobby/elevator/es",
+    "file": "audio/sys/tower.f1_lobby.elevator.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "75adfe9d3f198ef34af301b7154309520253565454761cac0b0b984f36df0e5b",
+    "renderKey": "4f1e7867a1a65b9c2c29e7ced1ca6b382be8f999ecc4846e41208c4dbfa34b4d"
+  },
+  {
+    "ref": "sys/maze/m_entrance/in/en",
+    "file": "audio/sys/maze.m_entrance.in.en.mp3",
+    "durationSec": 2.4,
+    "integratedLufs": -16,
+    "voiceId": "host-en",
+    "sha256": "8bede817e448fac4892d8eef5b807ff0d7db928b2d92de3018849c4548cc9ea8",
+    "renderKey": "1d636c290382df583d13711c740542df03ef02a55308cb3e0e3dd8a082286efe"
+  },
+  {
+    "ref": "sys/maze/m_entrance/in/es",
+    "file": "audio/sys/maze.m_entrance.in.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "2db5120c8ca2ce1c48176357cbcbb081b6f8e2a139cdbaf328b0ffe681bb11d7",
+    "renderKey": "c63071b997bd1d3fae4e3624d301badacb16322107dd8ed1e1d07417492f28bf"
+  },
+  {
+    "ref": "sys/maze/m_hall/out/en",
+    "file": "audio/sys/maze.m_hall.out.en.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "e424776dfb47383ea9f2131b2e2512b82aa6a8faa4ced1d9b4cc92db37bfff53",
+    "renderKey": "daee74edb2a65cff54e461980ff9c914c85b10d80602ca3ae225215486c2115e"
+  },
+  {
+    "ref": "sys/maze/m_hall/out/es",
+    "file": "audio/sys/maze.m_hall.out.es.mp3",
+    "durationSec": 0.67,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "db979069384339d188128397511dae5c41754a6be2593eb02d204e7d13baba0d",
+    "renderKey": "52e1ca6106b865c7729064c47d64317275422419c3af9b5c775e242c85737f17"
+  },
+  {
+    "ref": "sys/maze/m_hall/left_path/en",
+    "file": "audio/sys/maze.m_hall.left_path.en.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -17.3,
+    "voiceId": "host-en",
+    "sha256": "7929d215b429791107365676933ae24155d967ab5f823a103c45392175b51c5e",
+    "renderKey": "53936ee9e4fa3c88eb7f4931d72c912a7d1c22ef6a6abc070e15ab6abe2d2d05"
+  },
+  {
+    "ref": "sys/maze/m_hall/left_path/es",
+    "file": "audio/sys/maze.m_hall.left_path.es.mp3",
+    "durationSec": 1.67,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "068e81fe95b72d0a4959581d1b55ec12eed5c80fd2a144f887886c04e28b74f7",
+    "renderKey": "24fbe78f9aef629eac7bfa1df4ffd0e18bf5c664610985c22d2a86379d62413c"
+  },
+  {
+    "ref": "sys/maze/m_hall/right_path/en",
+    "file": "audio/sys/maze.m_hall.right_path.en.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -17.1,
+    "voiceId": "host-en",
+    "sha256": "a18c4789039fa1eb9be6b82b7c0039b0754d738a8d7528b6c2ea54d2c31ea0be",
+    "renderKey": "c20905b3896fc19681a09306237c8ac02979228f0f41541aebc1a43f9fe99772"
+  },
+  {
+    "ref": "sys/maze/m_hall/right_path/es",
+    "file": "audio/sys/maze.m_hall.right_path.es.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "24ed3942bca7ed4888fe8747bf69157b0eae8569bd9998bf3b6457d807f2bfc2",
+    "renderKey": "63e0a72c5751e9d64e3c47fdfba667241a600eab76ee3891dfaacd4a57c42031"
+  },
+  {
+    "ref": "sys/maze/m_left/back/en",
+    "file": "audio/sys/maze.m_left.back.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "6c80a0bd1b5306f3ef05dc79a4bda08b7d5cc15c6a654ee0d464dd0c548dcef8",
+    "renderKey": "6746b8a4cc75ebe6a71d38f770d08337681ee28578ab577fa6bcfdbdaaa60ff5"
+  },
+  {
+    "ref": "sys/maze/m_left/back/es",
+    "file": "audio/sys/maze.m_left.back.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "f6fa9b77e329d1f423018a943f042d24e32c81871eef3660eba9b7aac64d0eb9",
+    "renderKey": "a6f8a36da75eeb6007d862e44844ded5071e3b10b7a7610ede64536af35b6926"
+  },
+  {
+    "ref": "sys/maze/m_right/back/en",
+    "file": "audio/sys/maze.m_right.back.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "6c80a0bd1b5306f3ef05dc79a4bda08b7d5cc15c6a654ee0d464dd0c548dcef8",
+    "renderKey": "6746b8a4cc75ebe6a71d38f770d08337681ee28578ab577fa6bcfdbdaaa60ff5"
+  },
+  {
+    "ref": "sys/maze/m_right/back/es",
+    "file": "audio/sys/maze.m_right.back.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "f6fa9b77e329d1f423018a943f042d24e32c81871eef3660eba9b7aac64d0eb9",
+    "renderKey": "a6f8a36da75eeb6007d862e44844ded5071e3b10b7a7610ede64536af35b6926"
+  },
+  {
+    "ref": "sys/maze/m_right/to_carousel/en",
+    "file": "audio/sys/maze.m_right.to_carousel.en.mp3",
+    "durationSec": 1.87,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "723d1610502dae8f0e4d857b6b6c8cb7cc4c1040bad3175fcf03a76dac915d79",
+    "renderKey": "f6c96f0464d377bcc402eba6d64dc623d28ee279593ed59590ecfd47b6e3e4e2"
+  },
+  {
+    "ref": "sys/maze/m_right/to_carousel/es",
+    "file": "audio/sys/maze.m_right.to_carousel.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "8395330a38378f74e3d5414e7d3c2e94fbe4471c8e0494a20d9174a096ca2613",
+    "renderKey": "46825c80e7477db255e188fa007950c6ec40291d3f5ba2e9b5dbab8f17ebc992"
+  },
+  {
+    "ref": "sys/maze/m_carousel/back_out/en",
+    "file": "audio/sys/maze.m_carousel.back_out.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "6c80a0bd1b5306f3ef05dc79a4bda08b7d5cc15c6a654ee0d464dd0c548dcef8",
+    "renderKey": "6746b8a4cc75ebe6a71d38f770d08337681ee28578ab577fa6bcfdbdaaa60ff5"
+  },
+  {
+    "ref": "sys/maze/m_carousel/back_out/es",
+    "file": "audio/sys/maze.m_carousel.back_out.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "f6fa9b77e329d1f423018a943f042d24e32c81871eef3660eba9b7aac64d0eb9",
+    "renderKey": "a6f8a36da75eeb6007d862e44844ded5071e3b10b7a7610ede64536af35b6926"
+  },
+  {
+    "ref": "sys/maze/m_carousel/to_gate/en",
+    "file": "audio/sys/maze.m_carousel.to_gate.en.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.8,
+    "voiceId": "host-en",
+    "sha256": "1c2f905a52aea61ec0be8affcb319cefee5496a104e8e5492678ba177c2e04d1",
+    "renderKey": "acf79c0fd3daf58be3eeb3cce0a53d923f2869c9e272c0ffd34171a6ddbb20fa"
+  },
+  {
+    "ref": "sys/maze/m_carousel/to_gate/es",
+    "file": "audio/sys/maze.m_carousel.to_gate.es.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "cb24f01af9ff7358069e05be001cc22bd9d188cf3e72f82e53b05eeca70b839b",
+    "renderKey": "e75eb4c590074842ecc7ffc982723e6f601c188d5e5d237e41229f9e9627d6fc"
+  },
+  {
+    "ref": "sys/maze/m_gate/gate/en",
+    "file": "audio/sys/maze.m_gate.gate.en.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -16.5,
+    "voiceId": "host-en",
+    "sha256": "03990552321060bd3de9ea870aa2dbc91ed20b7629ab68b13665268fefa1581c",
+    "renderKey": "50c8333288b84ecab75a5d284cb65de7b12e10449144e4104f839765c75d2492"
+  },
+  {
+    "ref": "sys/maze/m_gate/gate/es",
+    "file": "audio/sys/maze.m_gate.gate.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "804358086d02028c17bb77040a0769da5332000595f2ef41f67abf97d8ec00c2",
+    "renderKey": "ce594206c465f8062df85296edac1abe9e595a45b17027babc923b4f9ffba5f3"
+  },
+  {
+    "ref": "sys/maze/m_gate/mirror/en",
+    "file": "audio/sys/maze.m_gate.mirror.en.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "e30774bf1d754ccebcab9745c3c298e2835cd15114f2f6ee474841feba9e9f68",
+    "renderKey": "cb004798c937ccc92100b39761d7f153d3319695b2aaa63d70b63fffe4f9a54f"
+  },
+  {
+    "ref": "sys/maze/m_gate/mirror/es",
+    "file": "audio/sys/maze.m_gate.mirror.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "27c4771616a697e12933e4f6b4bd7e777fc155228396985236b090ba8d544dec",
+    "renderKey": "c26e99ced173c14afe6a93e7d1b104d103a69e849374c9a44461c09d665ab834"
+  },
+  {
+    "ref": "sys/maze/m_gate/to_carousel/en",
+    "file": "audio/sys/maze.m_gate.to_carousel.en.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.7,
+    "voiceId": "host-en",
+    "sha256": "6612d94b9f2b881290616aba6662d8b3950032741aa27e2993f256823d69a44f",
+    "renderKey": "97d80c417ae81f29c870e4880040ffc986b000d561e2ef0017ead4b0a4c3d074"
+  },
+  {
+    "ref": "sys/maze/m_gate/to_carousel/es",
+    "file": "audio/sys/maze.m_gate.to_carousel.es.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "4e1550ba4539cbdd65d4d2711dd0162160d49fd15d4dd15de8d4c7f41f48ce30",
+    "renderKey": "741de70b81ace2460a88c561412874ca1fab48a18a451f69460d26563837ba72"
+  },
+  {
+    "ref": "sys/booth/b_lobby/hallway/en",
+    "file": "audio/sys/booth.b_lobby.hallway.en.mp3",
+    "durationSec": 3.87,
+    "integratedLufs": -16.4,
+    "voiceId": "host-en",
+    "sha256": "f03220369e04c755f977fba7de6e6904e6dc059ec5a4f8d05152b78d0cc4e665",
+    "renderKey": "8bd950d7cc8b675d888ee5da7a6c52dc815c1e80a37e1562a5ff7ab8be4847ec"
+  },
+  {
+    "ref": "sys/booth/b_lobby/hallway/es",
+    "file": "audio/sys/booth.b_lobby.hallway.es.mp3",
+    "durationSec": 1.13,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "9d0467aca311ec7980daab022bb65ea2f8b9b713ffa5cbc0634a4d3be41a47e3",
+    "renderKey": "dfd095344526b66d5c4896a07481f90ddcf58109a515a04313d0f9ec9a64aab2"
+  },
+  {
+    "ref": "sys/booth/b_lobby/phone/en",
+    "file": "audio/sys/booth.b_lobby.phone.en.mp3",
+    "durationSec": 2,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "88704592277669e91d4b20eb16c23073925f4f1dbe6330ac770f959c15e67658",
+    "renderKey": "9c9c42f55380afffc0a5a126343c177036590acec38a1134ba819687da6d278f"
+  },
+  {
+    "ref": "sys/booth/b_lobby/phone/es",
+    "file": "audio/sys/booth.b_lobby.phone.es.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "397b5260c12d3dbccbe860f97a2dd88aec43b57d43ba98666875eb610afb201b",
+    "renderKey": "007d120fa8d5dc6defca9aaeb2591dd71944faeb79b2c35efc421b5ca225ccaa"
+  },
+  {
+    "ref": "sys/booth/b_phone/back/en",
+    "file": "audio/sys/booth.b_phone.back.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -17.8,
+    "voiceId": "host-en",
+    "sha256": "bbda4235d49252ab6170caac46de5474585a3c4c1d4959ca857732cc33ee25b2",
+    "renderKey": "aadefca5e00798286d6b77b0941a26ee39f36dddc188a786874f59aa69e296aa"
+  },
+  {
+    "ref": "sys/booth/b_phone/back/es",
+    "file": "audio/sys/booth.b_phone.back.es.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.7,
+    "voiceId": "host-es",
+    "sha256": "b2eec0b2e091329bd08d1abfae2bd961f8fd794f6b0b7da28c483b194c647dce",
+    "renderKey": "731d86721fdc483b6b460274314e5be1dc508b5257371ab7a9949b3113d43200"
+  },
+  {
+    "ref": "sys/booth/b_hall/lobby/en",
+    "file": "audio/sys/booth.b_hall.lobby.en.mp3",
+    "durationSec": 3,
+    "integratedLufs": -16.7,
+    "voiceId": "host-en",
+    "sha256": "c7af74f19d0cdfa0700cd8218248a04bb80ebd0e4e434b56570c4c23d1577dd4",
+    "renderKey": "44819fae5653dcb44be31374c3112dc05e62fbd796dfc3d30d4f89ebb23cc44e"
+  },
+  {
+    "ref": "sys/booth/b_hall/lobby/es",
+    "file": "audio/sys/booth.b_hall.lobby.es.mp3",
+    "durationSec": 1.53,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "fbbbd900a88d0315ad5adaee7439b2d2ca5f2a97264e93ca056576bdc1cfeea9",
+    "renderKey": "430249f35d0e9c9e3cf88c564efc782a0c82ba327d69f5c3f7802c8c205e9a87"
+  },
+  {
+    "ref": "sys/booth/b_hall/control/en",
+    "file": "audio/sys/booth.b_hall.control.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.6,
+    "voiceId": "host-en",
+    "sha256": "832bc0fbd3787566af719bdc6a967f9941cc38405986e5f173591a3e5ec2206f",
+    "renderKey": "b5464757c8227743f3213a9f9280158dcdade5b9ae603e7b57b993e2a3510863"
+  },
+  {
+    "ref": "sys/booth/b_hall/control/es",
+    "file": "audio/sys/booth.b_hall.control.es.mp3",
+    "durationSec": 1.47,
+    "integratedLufs": -16.5,
+    "voiceId": "host-es",
+    "sha256": "3af8e32982b1385d77e85c944ae3bab5c04b78afca698f6518195d7920cb434e",
+    "renderKey": "e129e31bc422874b51e65b704d2c6e5e3033cec1ff0503820ab5578bca74f3a4"
+  },
+  {
+    "ref": "sys/booth/b_hall/booth/en",
+    "file": "audio/sys/booth.b_hall.booth.en.mp3",
+    "durationSec": 2.13,
+    "integratedLufs": -17.3,
+    "voiceId": "host-en",
+    "sha256": "6befc4d8a3f8ccedffd01b21a7d6fc56b0f5f03711064a6d3676a8d9ccad8642",
+    "renderKey": "40d85d0b4ffe9710641c0c8a0dfdbbebc148756e8503647244e3a9638b16976b"
+  },
+  {
+    "ref": "sys/booth/b_hall/booth/es",
+    "file": "audio/sys/booth.b_hall.booth.es.mp3",
+    "durationSec": 1.4,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "31cf823a7e64297711cdbde4575378d96b73d7add79ce4cce37ce3a8c59ca2de",
+    "renderKey": "5eceda513a94d340cc79e622649613faa8def9d5f41ae28edd1e9b053765582a"
+  },
+  {
+    "ref": "sys/booth/b_control/back/en",
+    "file": "audio/sys/booth.b_control.back.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "6c80a0bd1b5306f3ef05dc79a4bda08b7d5cc15c6a654ee0d464dd0c548dcef8",
+    "renderKey": "6746b8a4cc75ebe6a71d38f770d08337681ee28578ab577fa6bcfdbdaaa60ff5"
+  },
+  {
+    "ref": "sys/booth/b_control/back/es",
+    "file": "audio/sys/booth.b_control.back.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "f6fa9b77e329d1f423018a943f042d24e32c81871eef3660eba9b7aac64d0eb9",
+    "renderKey": "a6f8a36da75eeb6007d862e44844ded5071e3b10b7a7610ede64536af35b6926"
+  },
+  {
+    "ref": "sys/booth/b_booth/mic/en",
+    "file": "audio/sys/booth.b_booth.mic.en.mp3",
+    "durationSec": 1.27,
+    "integratedLufs": -17.3,
+    "voiceId": "host-en",
+    "sha256": "485aeedc3b4208b2bafb47d1d84c115d77bff54d359eb7aaffdd9b34c884981a",
+    "renderKey": "d3c4032f10f65147ee0b1169d587efa6c3a8b99f9414b28f24e876367d1d20b2"
+  },
+  {
+    "ref": "sys/booth/b_booth/mic/es",
+    "file": "audio/sys/booth.b_booth.mic.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "324b6c3ee37ef28bdafe457000e0f8c69205098df718a24b61e32745fd8115ce",
+    "renderKey": "3bb8384d4bc07d544fe62afd95c06a95e24bf88bae8274898ba9d5814e1f1980"
+  },
+  {
+    "ref": "sys/booth/b_booth/chair/en",
+    "file": "audio/sys/booth.b_booth.chair.en.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.5,
+    "voiceId": "host-en",
+    "sha256": "9ed7c6c16d9a6a350a707dd28956901c1a535209c9f60cd0195d50819d0b3e4b",
+    "renderKey": "1c577d36983303cc879db5adb3e7fdf8fd96702e906a0158a49e8cf6f0ed285a"
+  },
+  {
+    "ref": "sys/booth/b_booth/chair/es",
+    "file": "audio/sys/booth.b_booth.chair.es.mp3",
+    "durationSec": 1.6,
+    "integratedLufs": -16.3,
+    "voiceId": "host-es",
+    "sha256": "19381f758dfeea79db03ad888f7a485787b9bbb5dfe9a2329c36c0769bffa332",
+    "renderKey": "cd9832adf064a05ea4b0762ead911a5ec6d30c54e55aeff4597c0a4914ae6a88"
+  },
+  {
+    "ref": "sys/booth/b_booth/back/en",
+    "file": "audio/sys/booth.b_booth.back.en.mp3",
+    "durationSec": 1.73,
+    "integratedLufs": -16.9,
+    "voiceId": "host-en",
+    "sha256": "6c80a0bd1b5306f3ef05dc79a4bda08b7d5cc15c6a654ee0d464dd0c548dcef8",
+    "renderKey": "6746b8a4cc75ebe6a71d38f770d08337681ee28578ab577fa6bcfdbdaaa60ff5"
+  },
+  {
+    "ref": "sys/booth/b_booth/back/es",
+    "file": "audio/sys/booth.b_booth.back.es.mp3",
+    "durationSec": 1.2,
+    "integratedLufs": -16.4,
+    "voiceId": "host-es",
+    "sha256": "f6fa9b77e329d1f423018a943f042d24e32c81871eef3660eba9b7aac64d0eb9",
+    "renderKey": "a6f8a36da75eeb6007d862e44844ded5071e3b10b7a7610ede64536af35b6926"
   }
 ]
