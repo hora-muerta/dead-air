@@ -78,7 +78,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - Invalid catalog exits 2 with no change; full run continues after a failure and exits 1; `--backfill-keys` sets keys without a render; an auth error gives `code: "auth"`.
     - _Requirements: R4.15, R4.16, R8.5, R9.1, R9.6, R9.7, R9.8, R9.14, R9.15, R9.16_
 
-- [ ] 5. MCP server core: JSON-RPC, `list_lines` and `measure`
+- [x] 5. MCP server core: JSON-RPC, `list_lines` and `measure`
   - [x] 5.1 Implement `tools/voice-mcp/proc.ts`
     - `run(file, args, opts)`: `shell: false`, `stdio: ['ignore', 'pipe', 'pipe']`, `cwd` = Repository_Root, env allow-list from the design table (`ZONOS3_DIR` only for the Serve_Script, never `ZONOS3_ACCESS_TOKEN`), timeout and abort that kill the child.
     - `secretValues()` and `redact()`: replace every non-empty Secret_Value with `***` on the joined output (longest first, user name as a whole word), then keep the last 2,000 characters.
@@ -90,7 +90,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - `measure`: `checkId`, then `ffprobe` and `ffmpeg ebur128` through `proc.ts`, 30 s for the whole call; `withinGate`, `reasons` only when false, `sceneSequenceSec`, `sceneWithinLimit` and `sceneMissing` for narration and hints; errors `no_audio`, `tool_missing`, `timeout`; no write.
     - Paths relative to `public` or the Repository_Root. Error messages of at most 200 characters, no stack trace.
     - _Requirements: R1.1, R1.2, R1.3, R1.4, R1.7, R1.8, R3.6, R5.1, R5.2, R5.3, R5.4, R5.5, R5.6, R5.7, R5.9, R5.12, R5.13, R6.1, R6.2, R6.3, R6.6, R10.1, R10.2, R10.3, R10.4, R10.5, R10.6, R10.7, R10.8, R10.9, R11.4, R11.5_
-  - [ ] 5.3 Add `.kiro/settings/mcp.json`
+  - [x] 5.3 Add `.kiro/settings/mcp.json`
     - Exactly the design's entry: `node tools/voice-mcp/server.ts`, `autoApprove` `list_lines` and `measure`. No `env`, no URL, no absolute path, no `disabled`.
     - _Requirements: R2.1, R2.2, R2.3, R2.4, R2.5, R2.6_
   - [x] 5.4 Write server example tests in `test/voice-mcp.test.ts`

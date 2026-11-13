@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "dead-air-voice": {
+      "command": "node",
+      "args": ["tools/voice-mcp/server.ts"],
+      "autoApprove": ["list_lines", "measure"]
+    }
+  }
+}
