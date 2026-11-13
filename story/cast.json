@@ -1,0 +1,44 @@
+[
+  {
+    "voiceId": "host-en",
+    "engine": "zonos3",
+    "model": "Zyphra/ZONOS3-Mini backbone-ptq.gguf",
+    "lang": "en",
+    "license": "Apache-2.0",
+    "clonesRealPerson": false,
+    "reference": "story/voices/host_en.wav",
+    "referenceOrigin": "Synthetic: VoxCPM2 voice design from the text description '(A calm middle-aged male late-night radio host, low warm voice, slow and intimate, slightly worn)', seed 1234",
+    "controls": { "texture.deep": 2.0, "mood.tempo": -1.0 },
+    "language": "en_us",
+    "seed": 1234
+  },
+  {
+    "voiceId": "host-es",
+    "engine": "zonos3",
+    "model": "Zyphra/ZONOS3-Mini backbone-ptq.gguf",
+    "lang": "es",
+    "license": "Apache-2.0",
+    "clonesRealPerson": false,
+    "reference": "story/voices/host_es.wav",
+    "referenceOrigin": "Synthetic: VoxCPM2 voice design from the text description '(Locutor mexicano de radio nocturna, hombre de mediana edad, voz grave y cálida, lento e íntimo)', seed 1234",
+    "controls": { "texture.deep": 2.0, "mood.tempo": -1.0 },
+    "language": "es",
+    "seed": 1234
+  },
+  {
+    "voiceId": "narrator-en",
+    "engine": "piper",
+    "model": "en_US-joe-medium",
+    "lang": "en",
+    "license": "CC0-1.0",
+    "clonesRealPerson": false
+  },
+  {
+    "voiceId": "narrator-es",
+    "engine": "piper",
+    "model": "es_MX-ald-medium",
+    "lang": "es",
+    "license": "Unlicense",
+    "clonesRealPerson": false
+  }
+]

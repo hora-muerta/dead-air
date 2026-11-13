@@ -1,0 +1,1347 @@
+{
+  "schemaVersion": 1,
+  "id": "maze",
+  "title": {
+    "en": "The Mirror Maze",
+    "es": "El Laberinto de Espejos"
+  },
+  "startNodeId": "m_entrance",
+  "acoustics": {
+    "reverbRef": "ir/maze",
+    "wetGain": 0.5
+  },
+  "dial": 94.7,
+  "narrationStyle": "radio",
+  "echo": true,
+  "contentNotice": {
+    "en": "Dead Air is a horror audio game for ages 13 and up. It frightens by suggestion: no gore, no real people, no real events. Headphones recommended. You can lower the intensity at any time.",
+    "es": "La Hora Muerta es un juego de terror en audio para mayores de 13 años. Asusta por sugerencia: sin sangre explícita, sin personas reales, sin hechos reales. Se recomiendan audífonos. Puedes bajar la intensidad cuando quieras."
+  },
+  "nodes": {
+    "m_entrance": {
+      "id": "m_entrance",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "maze/m_entrance/en",
+          "transcript": "This is 94.7, and the fair is closed. The rides are dark, but the carousel is turning on its own somewhere ahead, and its music box plays a waltz for nobody. You stand at the mouth of the mirror maze. In here, your steps tell you the way: a long echo means open space, a dead knock means glass. Go in.",
+          "durationSec": 21.73
+        },
+        "es": {
+          "audio": "maze/m_entrance/es",
+          "transcript": "Esto es el 94.7, y la feria está cerrada. Los juegos están apagados, pero en algún lugar al frente el carrusel gira solo, y su caja de música toca un vals para nadie. Estás en la entrada del laberinto de espejos. Aquí adentro tus pasos te dicen el camino: un eco largo es espacio abierto, un golpe seco es vidrio. Entra.",
+          "durationSec": 23.73
+        }
+      },
+      "sources": [
+        {
+          "id": "waltz",
+          "soundRef": "sfx/music_box",
+          "position": {
+            "x": 0,
+            "y": 1,
+            "z": -12
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 4,
+          "rolloff": 0.6
+        },
+        {
+          "id": "wind",
+          "soundRef": "amb/fair_wind",
+          "position": {
+            "x": -6,
+            "y": 3,
+            "z": 4
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 6,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "in",
+          "headingDeg": 0,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_hall"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go in",
+              "enter the maze",
+              "go inside"
+            ],
+            "es": [
+              "entra",
+              "entra al laberinto",
+              "métete"
+            ]
+          },
+          "returnExitId": "out"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Turn slowly and listen to your steps. A long echo means the way is open.",
+            "es": "Gira despacio y escucha tus pasos. Un eco largo quiere decir que hay paso."
+          },
+          "audio": {
+            "en": "maze/m_entrance/hint1/en",
+            "es": "maze/m_entrance/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go forward\" when the echo is long, or swipe up.",
+            "es": "Di «avanza» cuando el eco sea largo, o desliza hacia arriba."
+          },
+          "audio": {
+            "en": "maze/m_entrance/hint2/en",
+            "es": "maze/m_entrance/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ],
+      "ambienceRef": "amb/fair_wind"
+    },
+    "m_hall": {
+      "id": "m_hall",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -6
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "maze/m_hall/en",
+          "transcript": "Mirrors on every side. Your own steps come back to you a moment late, from places where you are not standing. The waltz is louder now, somewhere ahead and to the right. Which way?",
+          "durationSec": 11.27
+        },
+        "es": {
+          "audio": "maze/m_hall/es",
+          "transcript": "Espejos por todos lados. Tus propios pasos regresan un instante tarde, desde lugares donde no estás. El vals se oye más fuerte, en algún lugar al frente y a la derecha. ¿Por dónde?",
+          "durationSec": 12.2
+        }
+      },
+      "sources": [
+        {
+          "id": "waltz",
+          "soundRef": "sfx/music_box",
+          "position": {
+            "x": 6,
+            "y": 1,
+            "z": -12
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 4,
+          "rolloff": 0.6
+        },
+        {
+          "id": "reflections",
+          "soundRef": "sfx/mirror_whisper",
+          "position": {
+            "x": 0,
+            "y": 1.5,
+            "z": -8
+          },
+          "loop": true,
+          "gain": 0.25,
+          "refDistance": 1.5,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "out",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_entrance"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go out",
+              "leave the maze",
+              "the entrance"
+            ],
+            "es": [
+              "sal",
+              "sal del laberinto",
+              "la entrada"
+            ]
+          },
+          "returnExitId": "in"
+        },
+        {
+          "id": "left_path",
+          "headingDeg": 270,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_left"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the left path",
+              "go left"
+            ],
+            "es": [
+              "el camino de la izquierda",
+              "ve a la izquierda"
+            ]
+          },
+          "returnExitId": "back"
+        },
+        {
+          "id": "right_path",
+          "headingDeg": 90,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_right"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the right path",
+              "go right"
+            ],
+            "es": [
+              "el camino de la derecha",
+              "ve a la derecha"
+            ]
+          },
+          "returnExitId": "back"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Turn slowly and listen to your steps. A long echo means the way is open.",
+            "es": "Gira despacio y escucha tus pasos. Un eco largo quiere decir que hay paso."
+          },
+          "audio": {
+            "en": "maze/m_hall/hint1/en",
+            "es": "maze/m_hall/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go forward\" when the echo is long, or swipe up.",
+            "es": "Di «avanza» cuando el eco sea largo, o desliza hacia arriba."
+          },
+          "audio": {
+            "en": "maze/m_hall/hint2/en",
+            "es": "maze/m_hall/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "m_left": {
+      "id": "m_left",
+      "position": {
+        "x": -6,
+        "y": 0,
+        "z": -6
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "maze/m_left/en",
+          "transcript": "A narrow corner. Every mirror here holds someone who looks like you, and one of them is not keeping time with you. It whispers: not this way. Not yet. Go back.",
+          "durationSec": 11.2
+        },
+        "es": {
+          "audio": "maze/m_left/es",
+          "transcript": "Una esquina estrecha. Cada espejo guarda a alguien que se parece a ti, y uno de ellos no se mueve al mismo tiempo que tú. Susurra: por aquí no. Todavía no. Regresa.",
+          "durationSec": 11.87
+        }
+      },
+      "sources": [
+        {
+          "id": "whisper",
+          "soundRef": "sfx/mirror_whisper",
+          "position": {
+            "x": -7,
+            "y": 1.6,
+            "z": -6.5
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 0.8,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "back",
+          "headingDeg": 90,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_hall"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go back",
+              "step back",
+              "walk away"
+            ],
+            "es": [
+              "regresa",
+              "vuelve",
+              "aléjate"
+            ]
+          },
+          "returnExitId": "left_path"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 15,
+          "text": {
+            "en": "This corner is closed. Turn around and walk back.",
+            "es": "Esta esquina está cerrada. Date la vuelta y regresa."
+          },
+          "audio": {
+            "en": "maze/m_left/hint1/en",
+            "es": "maze/m_left/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 35,
+          "text": {
+            "en": "Say \"go back\".",
+            "es": "Di «regresa»."
+          },
+          "audio": {
+            "en": "maze/m_left/hint2/en",
+            "es": "maze/m_left/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "m_right": {
+      "id": "m_right",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": -6
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "maze/m_right/en",
+          "transcript": "The glass bends here and the waltz is straight ahead now, close. You can hear the carousel creak as it turns. Keep going toward the music.",
+          "durationSec": 9.07
+        },
+        "es": {
+          "audio": "maze/m_right/es",
+          "transcript": "Aquí el vidrio se curva y el vals está justo al frente, cerca. Se oye crujir el carrusel mientras gira. Sigue hacia la música.",
+          "durationSec": 8.33
+        }
+      },
+      "sources": [
+        {
+          "id": "waltz",
+          "soundRef": "sfx/music_box",
+          "position": {
+            "x": 6,
+            "y": 1,
+            "z": -12
+          },
+          "loop": true,
+          "gain": 0.5,
+          "refDistance": 4,
+          "rolloff": 0.6
+        }
+      ],
+      "exits": [
+        {
+          "id": "back",
+          "headingDeg": 270,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_hall"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go back",
+              "step back",
+              "walk away"
+            ],
+            "es": [
+              "regresa",
+              "vuelve",
+              "aléjate"
+            ]
+          },
+          "returnExitId": "right_path"
+        },
+        {
+          "id": "to_carousel",
+          "headingDeg": 0,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_carousel"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "toward the music",
+              "the carousel",
+              "follow the music"
+            ],
+            "es": [
+              "hacia la música",
+              "el carrusel",
+              "sigue la música"
+            ]
+          },
+          "returnExitId": "back_out"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Turn slowly and listen to your steps. A long echo means the way is open.",
+            "es": "Gira despacio y escucha tus pasos. Un eco largo quiere decir que hay paso."
+          },
+          "audio": {
+            "en": "maze/m_right/hint1/en",
+            "es": "maze/m_right/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go forward\" when the echo is long, or swipe up.",
+            "es": "Di «avanza» cuando el eco sea largo, o desliza hacia arriba."
+          },
+          "audio": {
+            "en": "maze/m_right/hint2/en",
+            "es": "maze/m_right/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "m_carousel": {
+      "id": "m_carousel",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": -12
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "maze/m_carousel/en",
+          "transcript": "You are at the carousel. It turns slowly around you, and bells ride on it, ringing as they pass your left ear, then behind you, then your right. Count them. Past the carousel, straight ahead, a gate rattles in its chain.",
+          "durationSec": 14.73
+        },
+        "es": {
+          "audio": "maze/m_carousel/es",
+          "transcript": "Estás en el carrusel. Gira despacio a tu alrededor, y en él viajan campanas que suenan al pasar junto a tu oído izquierdo, luego detrás de ti, luego a tu derecha. Cuéntalas. Pasando el carrusel, justo enfrente, una reja tiembla en su cadena.",
+          "durationSec": 16.33
+        }
+      },
+      "sources": [
+        {
+          "id": "bells",
+          "soundRef": "sfx/carousel_bells",
+          "position": {
+            "x": 6,
+            "y": 1.2,
+            "z": -12
+          },
+          "loop": true,
+          "gain": 0.55,
+          "refDistance": 1.5,
+          "rolloff": 1,
+          "orbit": {
+            "radius": 2.5,
+            "periodSec": 8
+          }
+        },
+        {
+          "id": "waltz",
+          "soundRef": "sfx/music_box",
+          "position": {
+            "x": 6,
+            "y": 1,
+            "z": -12
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 4,
+          "rolloff": 0.6
+        }
+      ],
+      "exits": [
+        {
+          "id": "back_out",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_right"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go back",
+              "step back",
+              "walk away"
+            ],
+            "es": [
+              "regresa",
+              "vuelve",
+              "aléjate"
+            ]
+          },
+          "returnExitId": "to_carousel"
+        },
+        {
+          "id": "to_gate",
+          "headingDeg": 0,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_gate"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the gate",
+              "go to the gate",
+              "toward the gate"
+            ],
+            "es": [
+              "la reja",
+              "ve a la reja",
+              "hacia la reja"
+            ]
+          },
+          "returnExitId": "to_carousel"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Stay a moment. Listen to the bells go around you, and count them.",
+            "es": "Quédate un momento. Escucha cómo te rodean las campanas, y cuéntalas."
+          },
+          "audio": {
+            "en": "maze/m_carousel/hint1/en",
+            "es": "maze/m_carousel/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "The gate is straight ahead. Say \"the gate\".",
+            "es": "La reja está justo enfrente. Di «la reja»."
+          },
+          "audio": {
+            "en": "maze/m_carousel/hint2/en",
+            "es": "maze/m_carousel/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "m_gate": {
+      "id": "m_gate",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": -18
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "maze/m_gate/en",
+          "transcript": "The gate. Its chain has a lock shaped like a little bell, and a voice in the lock asks: how many ride the carousel? To your left, one mirror is warm, and your reflection in it is smiling.",
+          "durationSec": 12.67
+        },
+        "es": {
+          "audio": "maze/m_gate/es",
+          "transcript": "La reja. Su cadena tiene un candado con forma de campanita, y una voz dentro del candado pregunta: ¿cuántas viajan en el carrusel? A tu izquierda, un espejo está tibio, y tu reflejo en él sonríe.",
+          "durationSec": 13
+        }
+      },
+      "sources": [
+        {
+          "id": "chain",
+          "soundRef": "sfx/gate_chain",
+          "position": {
+            "x": 6,
+            "y": 1,
+            "z": -19.5
+          },
+          "loop": true,
+          "gain": 0.45,
+          "refDistance": 1,
+          "rolloff": 1.2
+        },
+        {
+          "id": "bells_far",
+          "soundRef": "sfx/carousel_bells",
+          "position": {
+            "x": 6,
+            "y": 1.2,
+            "z": -12
+          },
+          "loop": true,
+          "gain": 0.3,
+          "refDistance": 3,
+          "rolloff": 1,
+          "orbit": {
+            "radius": 2.5,
+            "periodSec": 8
+          }
+        }
+      ],
+      "exits": [
+        {
+          "id": "gate",
+          "headingDeg": 0,
+          "verb": "open",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "end_maze_escape"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "open the gate",
+              "through the gate",
+              "the lock"
+            ],
+            "es": [
+              "abre la reja",
+              "cruza la reja",
+              "el candado"
+            ]
+          },
+          "oneWay": true,
+          "requiresLock": "bells"
+        },
+        {
+          "id": "mirror",
+          "headingDeg": 270,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "end_reflection"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the warm mirror",
+              "step into the mirror",
+              "touch the mirror"
+            ],
+            "es": [
+              "el espejo tibio",
+              "entra al espejo",
+              "toca el espejo"
+            ]
+          },
+          "oneWay": true
+        },
+        {
+          "id": "to_carousel",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "m_carousel"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "back to the carousel",
+              "the bells"
+            ],
+            "es": [
+              "regresa al carrusel",
+              "las campanas"
+            ]
+          },
+          "returnExitId": "to_gate"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 15,
+          "text": {
+            "en": "The lock wants a number: how many bells ride the carousel.",
+            "es": "El candado quiere un número: cuántas campanas viajan en el carrusel."
+          },
+          "audio": {
+            "en": "maze/m_gate/hint1/en",
+            "es": "maze/m_gate/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 35,
+          "text": {
+            "en": "Go back to the carousel and count the bells as they pass.",
+            "es": "Regresa al carrusel y cuenta las campanas cuando pasen."
+          },
+          "audio": {
+            "en": "maze/m_gate/hint2/en",
+            "es": "maze/m_gate/hint2/es"
+          }
+        },
+        {
+          "afterIdleSec": 60,
+          "text": {
+            "en": "Four bells. Say: four.",
+            "es": "Cuatro campanas. Di: cuatro."
+          },
+          "audio": {
+            "en": "maze/m_gate/hint3/en",
+            "es": "maze/m_gate/hint3/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ],
+      "lock": {
+        "id": "bells",
+        "opensExitId": "gate",
+        "answers": {
+          "en": [
+            "4",
+            "four bells"
+          ],
+          "es": [
+            "4",
+            "cuatro campanas"
+          ]
+        },
+        "prompt": {
+          "en": {
+            "audio": "maze/bells_prompt/en",
+            "transcript": "The little lock rings once. How many ride the carousel?",
+            "durationSec": 3.6
+          },
+          "es": {
+            "audio": "maze/bells_prompt/es",
+            "transcript": "El candadito suena una vez. ¿Cuántas viajan en el carrusel?",
+            "durationSec": 3.67
+          }
+        },
+        "solved": {
+          "en": {
+            "audio": "maze/bells_solved/en",
+            "transcript": "Four. The lock rings four times, and the chain slides to the ground.",
+            "durationSec": 4.87
+          },
+          "es": {
+            "audio": "maze/bells_solved/es",
+            "transcript": "Cuatro. El candado suena cuatro veces, y la cadena cae al suelo.",
+            "durationSec": 4.2
+          }
+        },
+        "wrong": {
+          "en": {
+            "audio": "maze/bells_wrong/en",
+            "transcript": "The lock stays cold. Behind you, the carousel keeps counting.",
+            "durationSec": 4.07
+          },
+          "es": {
+            "audio": "maze/bells_wrong/es",
+            "transcript": "El candado sigue frío. Detrás de ti, el carrusel sigue contando.",
+            "durationSec": 4.2
+          }
+        }
+      }
+    },
+    "end_maze_escape": {
+      "id": "end_maze_escape",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "z": -24
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "maze/end_maze_escape/en",
+          "transcript": "The gate opens onto the dark parking lot. Behind you, the waltz slows down, and down, and stops. The carousel is still. You are out of the fair. Turn the dial.",
+          "durationSec": 11.33
+        },
+        "es": {
+          "audio": "maze/end_maze_escape/es",
+          "transcript": "La reja se abre al estacionamiento oscuro. Detrás de ti el vals se hace lento, más lento, y se detiene. El carrusel queda quieto. Saliste de la feria. Gira el dial.",
+          "durationSec": 11.53
+        }
+      },
+      "sources": [
+        {
+          "id": "lot",
+          "soundRef": "amb/fair_wind",
+          "position": {
+            "x": 0,
+            "y": 2,
+            "z": -30
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 6,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [],
+      "hints": [],
+      "intents": [],
+      "ending": {
+        "id": "gate",
+        "escaped": true
+      }
+    },
+    "end_reflection": {
+      "id": "end_reflection",
+      "position": {
+        "x": 3,
+        "y": 0,
+        "z": -18
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "maze/end_reflection/en",
+          "transcript": "You touch the warm mirror and it gives like water. Your reflection steps aside to let you in, and then it walks out of the maze instead of you, humming the waltz. This was 94.7.",
+          "durationSec": 12
+        },
+        "es": {
+          "audio": "maze/end_reflection/es",
+          "transcript": "Tocas el espejo tibio y cede como agua. Tu reflejo se hace a un lado para dejarte entrar, y luego sale del laberinto en tu lugar, tarareando el vals. Esto fue el 94.7.",
+          "durationSec": 12.53
+        }
+      },
+      "sources": [
+        {
+          "id": "hum",
+          "soundRef": "sfx/mirror_whisper",
+          "position": {
+            "x": 3,
+            "y": 1.6,
+            "z": -18
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 1,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [],
+      "hints": [],
+      "intents": [],
+      "ending": {
+        "id": "reflection",
+        "escaped": false
+      }
+    }
+  }
+}

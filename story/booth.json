@@ -1,0 +1,1182 @@
+{
+  "schemaVersion": 1,
+  "id": "booth",
+  "title": {
+    "en": "The Booth",
+    "es": "La Cabina"
+  },
+  "startNodeId": "b_lobby",
+  "acoustics": {
+    "reverbRef": "ir/booth",
+    "wetGain": 0.25
+  },
+  "dial": 101.1,
+  "narrationStyle": "behind",
+  "bulletin": {
+    "intro": {
+      "en": {
+        "audio": "station/bulletin_intro/en",
+        "transcript": "Three a.m. bulletin from XDAM, the dead hour. A listener has gone missing tonight. The name we were given is",
+        "durationSec": 8.13
+      },
+      "es": {
+        "audio": "station/bulletin_intro/es",
+        "transcript": "Boletín de las tres de la mañana, desde XDAM, la hora muerta. Esta noche desapareció alguien que nos escuchaba. El nombre que nos dieron es",
+        "durationSec": 8.8
+      }
+    },
+    "outro": {
+      "en": {
+        "audio": "station/bulletin_outro/en",
+        "transcript": "If you hear this, stay tuned. Do not turn off the radio.",
+        "durationSec": 3.73
+      },
+      "es": {
+        "audio": "station/bulletin_outro/es",
+        "transcript": "Si escuchas esto, no cambies de estación. No apagues el radio.",
+        "durationSec": 4.2
+      }
+    },
+    "noName": {
+      "en": {
+        "audio": "station/bulletin_noname/en",
+        "transcript": "Three a.m. bulletin from XDAM, the dead hour. A listener has gone missing tonight. No name was given. If you hear this, stay tuned. Do not turn off the radio.",
+        "durationSec": 11
+      },
+      "es": {
+        "audio": "station/bulletin_noname/es",
+        "transcript": "Boletín de las tres de la mañana, desde XDAM, la hora muerta. Esta noche desapareció alguien que nos escuchaba. No nos dieron ningún nombre. Si escuchas esto, no cambies de estación. No apagues el radio.",
+        "durationSec": 14.67
+      }
+    }
+  },
+  "contentNotice": {
+    "en": "Dead Air is a horror audio game for ages 13 and up. It frightens by suggestion: no gore, no real people, no real events. Headphones recommended. You can lower the intensity at any time.",
+    "es": "La Hora Muerta es un juego de terror en audio para mayores de 13 años. Asusta por sugerencia: sin sangre explícita, sin personas reales, sin hechos reales. Se recomiendan audífonos. Puedes bajar la intensidad cuando quieras."
+  },
+  "nodes": {
+    "b_lobby": {
+      "id": "b_lobby",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "booth/b_lobby/en",
+          "transcript": "101.1. You are inside the station now. The voice that has been talking to you all night is not in the radio anymore. It is here, in the building, and it is very close. At the front desk, to your right, a phone is ringing. Ahead, a hallway, and at its end, a red light that says on air.",
+          "durationSec": 21.8
+        },
+        "es": {
+          "audio": "booth/b_lobby/es",
+          "transcript": "101.1. Ahora estás dentro de la estación. La voz que te ha hablado toda la noche ya no está en el radio. Está aquí, en el edificio, y está muy cerca. En la recepción, a tu derecha, suena un teléfono. Al frente hay un pasillo, y al fondo, una luz roja que dice «al aire».",
+          "durationSec": 20.13
+        }
+      },
+      "sources": [
+        {
+          "id": "ring",
+          "soundRef": "sfx/phone_ring",
+          "position": {
+            "x": 3,
+            "y": 1,
+            "z": 0
+          },
+          "loop": true,
+          "gain": 0.5,
+          "refDistance": 1.2,
+          "rolloff": 1.2
+        },
+        {
+          "id": "onair",
+          "soundRef": "sfx/on_air_hum",
+          "position": {
+            "x": 0,
+            "y": 2.2,
+            "z": -12
+          },
+          "loop": true,
+          "gain": 0.3,
+          "refDistance": 3,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "hallway",
+          "headingDeg": 0,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "b_hall"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the hallway",
+              "go down the hall"
+            ],
+            "es": [
+              "el pasillo",
+              "ve por el pasillo"
+            ]
+          },
+          "returnExitId": "lobby"
+        },
+        {
+          "id": "phone",
+          "headingDeg": 90,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "b_phone"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "answer the phone",
+              "the phone",
+              "pick it up"
+            ],
+            "es": [
+              "contesta el teléfono",
+              "el teléfono",
+              "levántalo"
+            ]
+          },
+          "returnExitId": "back"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "The station is small. Turn and listen: the hum of the on-air light is always ahead.",
+            "es": "La estación es pequeña. Gira y escucha: el zumbido de la luz de «al aire» siempre está al frente."
+          },
+          "audio": {
+            "en": "booth/b_lobby/hint1/en",
+            "es": "booth/b_lobby/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go forward\", or swipe up.",
+            "es": "Di «avanza», o desliza hacia arriba."
+          },
+          "audio": {
+            "en": "booth/b_lobby/hint2/en",
+            "es": "booth/b_lobby/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ],
+      "ambienceRef": "amb/station_room"
+    },
+    "b_phone": {
+      "id": "b_phone",
+      "position": {
+        "x": 3,
+        "y": 0,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "booth/b_phone/en",
+          "transcript": "You lift the receiver. Nobody says hello. Instead, a recording plays, the same bulletin you heard at three o'clock. Listen to the name.",
+          "durationSec": 8.8
+        },
+        "es": {
+          "audio": "booth/b_phone/es",
+          "transcript": "Levantas el auricular. Nadie dice bueno. En su lugar suena una grabación, el mismo boletín que oíste a las tres. Escucha el nombre.",
+          "durationSec": 8.33
+        }
+      },
+      "sources": [
+        {
+          "id": "line",
+          "soundRef": "sfx/phone_line",
+          "position": {
+            "x": 3.2,
+            "y": 1.1,
+            "z": -0.2
+          },
+          "loop": true,
+          "gain": 0.3,
+          "refDistance": 0.6,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "back",
+          "headingDeg": 270,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "b_lobby"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "hang up",
+              "put it down",
+              "go back"
+            ],
+            "es": [
+              "cuelga",
+              "déjalo",
+              "regresa"
+            ]
+          },
+          "returnExitId": "phone"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 15,
+          "text": {
+            "en": "When you are ready, hang up and go down the hallway.",
+            "es": "Cuando quieras, cuelga y ve por el pasillo."
+          },
+          "audio": {
+            "en": "booth/b_phone/hint1/en",
+            "es": "booth/b_phone/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 35,
+          "text": {
+            "en": "Say \"hang up\".",
+            "es": "Di «cuelga»."
+          },
+          "audio": {
+            "en": "booth/b_phone/hint2/en",
+            "es": "booth/b_phone/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ],
+      "bulletin": true
+    },
+    "b_hall": {
+      "id": "b_hall",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -6
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "booth/b_hall/en",
+          "transcript": "The hallway is lined with framed photographs of the station's hosts, one for every year. You cannot see them, but you can hear the glass of each frame tick as you pass, like a clock. To the right, the control room door is open and tape reels are turning. Ahead, the red light.",
+          "durationSec": 17.27
+        },
+        "es": {
+          "audio": "booth/b_hall/es",
+          "transcript": "El pasillo está lleno de fotos enmarcadas de los locutores de la estación, una por cada año. No puedes verlas, pero oyes el vidrio de cada marco hacer tic al pasar, como un reloj. A la derecha, la puerta del cuarto de control está abierta y giran unas cintas. Al frente, la luz roja.",
+          "durationSec": 20.67
+        }
+      },
+      "sources": [
+        {
+          "id": "reels",
+          "soundRef": "sfx/tape_reels",
+          "position": {
+            "x": 5,
+            "y": 1,
+            "z": -6
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 1.5,
+          "rolloff": 1.2
+        },
+        {
+          "id": "onair",
+          "soundRef": "sfx/on_air_hum",
+          "position": {
+            "x": 0,
+            "y": 2.2,
+            "z": -12
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 3,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "lobby",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "b_lobby"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "back to the lobby",
+              "the lobby"
+            ],
+            "es": [
+              "regresa a la recepción",
+              "la recepción"
+            ]
+          },
+          "returnExitId": "hallway"
+        },
+        {
+          "id": "control",
+          "headingDeg": 90,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "b_control"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the control room",
+              "the tape reels"
+            ],
+            "es": [
+              "el cuarto de control",
+              "las cintas"
+            ]
+          },
+          "returnExitId": "back"
+        },
+        {
+          "id": "booth",
+          "headingDeg": 0,
+          "verb": "open",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "b_booth"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the booth",
+              "the red light",
+              "go on air"
+            ],
+            "es": [
+              "la cabina",
+              "la luz roja",
+              "sal al aire"
+            ]
+          },
+          "returnExitId": "back"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "The station is small. Turn and listen: the hum of the on-air light is always ahead.",
+            "es": "La estación es pequeña. Gira y escucha: el zumbido de la luz de «al aire» siempre está al frente."
+          },
+          "audio": {
+            "en": "booth/b_hall/hint1/en",
+            "es": "booth/b_hall/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go forward\", or swipe up.",
+            "es": "Di «avanza», o desliza hacia arriba."
+          },
+          "audio": {
+            "en": "booth/b_hall/hint2/en",
+            "es": "booth/b_hall/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "b_control": {
+      "id": "b_control",
+      "position": {
+        "x": 5,
+        "y": 0,
+        "z": -6
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "booth/b_control/en",
+          "transcript": "The control room. A tape is threaded on the machine, and its label has tonight's date and a name on it, written in a hand you know. The machine plays it by itself: the bulletin, again.",
+          "durationSec": 11.33
+        },
+        "es": {
+          "audio": "booth/b_control/es",
+          "transcript": "El cuarto de control. Hay una cinta montada en la máquina, y su etiqueta tiene la fecha de hoy y un nombre, escrito con una letra que conoces. La máquina la reproduce sola: el boletín, otra vez.",
+          "durationSec": 13.47
+        }
+      },
+      "sources": [
+        {
+          "id": "reels",
+          "soundRef": "sfx/tape_reels",
+          "position": {
+            "x": 5.5,
+            "y": 1,
+            "z": -6.5
+          },
+          "loop": true,
+          "gain": 0.45,
+          "refDistance": 1,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "back",
+          "headingDeg": 270,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "b_hall"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go back",
+              "step back",
+              "walk away"
+            ],
+            "es": [
+              "regresa",
+              "vuelve",
+              "aléjate"
+            ]
+          },
+          "returnExitId": "control"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 15,
+          "text": {
+            "en": "You have heard the name. Go back to the hallway and into the booth.",
+            "es": "Ya oíste el nombre. Regresa al pasillo y entra a la cabina."
+          },
+          "audio": {
+            "en": "booth/b_control/hint1/en",
+            "es": "booth/b_control/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 35,
+          "text": {
+            "en": "Say \"go back\".",
+            "es": "Di «regresa»."
+          },
+          "audio": {
+            "en": "booth/b_control/hint2/en",
+            "es": "booth/b_control/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ],
+      "bulletin": true
+    },
+    "b_booth": {
+      "id": "b_booth",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -12
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "booth/b_booth/en",
+          "transcript": "You are in the booth, on the air. The microphone is in front of you. The host is not in the radio anymore: the voice is behind you now, right at the back of your head, and it is gentle. It says: every night someone tunes in, and every night I ask them who is missing. Tell them. Say it into the microphone. Or sit in my chair, and I will let you keep the station.",
+          "durationSec": 24.33
+        },
+        "es": {
+          "audio": "booth/b_booth/es",
+          "transcript": "Estás en la cabina, al aire. El micrófono está frente a ti. El locutor ya no está en el radio: su voz está detrás de ti, justo en tu nuca, y es amable. Dice: cada noche alguien sintoniza, y cada noche le pregunto quién falta. Díselo. Dilo al micrófono. O siéntate en mi silla, y te dejo quedarte con la estación.",
+          "durationSec": 24.93
+        }
+      },
+      "sources": [
+        {
+          "id": "mic_hum",
+          "soundRef": "sfx/on_air_hum",
+          "position": {
+            "x": 0,
+            "y": 1.3,
+            "z": -12.6
+          },
+          "loop": true,
+          "gain": 0.3,
+          "refDistance": 0.8,
+          "rolloff": 1.2
+        },
+        {
+          "id": "heart",
+          "soundRef": "sfx/heartbeat",
+          "position": {
+            "x": 0,
+            "y": 1.4,
+            "z": -11.7
+          },
+          "loop": true,
+          "gain": 0.3,
+          "refDistance": 0.5,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "mic",
+          "headingDeg": 0,
+          "verb": "press",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "end_dawn"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the microphone",
+              "speak into the microphone",
+              "sign off"
+            ],
+            "es": [
+              "el micrófono",
+              "habla al micrófono",
+              "despídete"
+            ]
+          },
+          "oneWay": true,
+          "requiresLock": "name"
+        },
+        {
+          "id": "chair",
+          "headingDeg": 90,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "end_host"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "sit in the chair",
+              "take the chair",
+              "keep the station"
+            ],
+            "es": [
+              "siéntate en la silla",
+              "toma la silla",
+              "quédate con la estación"
+            ]
+          },
+          "oneWay": true
+        },
+        {
+          "id": "back",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "b_hall"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go back",
+              "step back",
+              "walk away"
+            ],
+            "es": [
+              "regresa",
+              "vuelve",
+              "aléjate"
+            ]
+          },
+          "returnExitId": "booth"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 15,
+          "text": {
+            "en": "The bulletin had a name. Whose was it?",
+            "es": "El boletín tenía un nombre. ¿De quién era?"
+          },
+          "audio": {
+            "en": "booth/b_booth/hint1/en",
+            "es": "booth/b_booth/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 35,
+          "text": {
+            "en": "If you need to hear it again, the tape in the control room plays it.",
+            "es": "Si necesitas oírlo otra vez, la cinta del cuarto de control lo reproduce."
+          },
+          "audio": {
+            "en": "booth/b_booth/hint2/en",
+            "es": "booth/b_booth/hint2/es"
+          }
+        },
+        {
+          "afterIdleSec": 60,
+          "text": {
+            "en": "Say your own name. Or say: I am the missing one.",
+            "es": "Di tu propio nombre. O di: soy quien falta."
+          },
+          "audio": {
+            "en": "booth/b_booth/hint3/en",
+            "es": "booth/b_booth/hint3/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ],
+      "lock": {
+        "id": "name",
+        "opensExitId": "mic",
+        "acceptPlayerName": true,
+        "answers": {
+          "en": [
+            "i am the missing one",
+            "it is me",
+            "it's me",
+            "i am missing"
+          ],
+          "es": [
+            "soy quien falta",
+            "soy yo",
+            "yo soy quien falta"
+          ]
+        },
+        "prompt": {
+          "en": {
+            "audio": "booth/name_prompt/en",
+            "transcript": "The red light is on. Behind you, the host whispers: say it. Say who is missing.",
+            "durationSec": 5.87
+          },
+          "es": {
+            "audio": "booth/name_prompt/es",
+            "transcript": "La luz roja está encendida. Detrás de ti, el locutor susurra: dilo. Di quién falta.",
+            "durationSec": 5.73
+          }
+        },
+        "solved": {
+          "en": {
+            "audio": "booth/name_solved/en",
+            "transcript": "You say it into the microphone. Behind you, the host goes quiet, for the first time all night.",
+            "durationSec": 6.13
+          },
+          "es": {
+            "audio": "booth/name_solved/es",
+            "transcript": "Lo dices al micrófono. Detrás de ti, el locutor se queda callado, por primera vez en toda la noche.",
+            "durationSec": 6.33
+          }
+        },
+        "wrong": {
+          "en": {
+            "audio": "booth/name_wrong/en",
+            "transcript": "The host laughs, softly, behind you. That is not who is missing. Try again.",
+            "durationSec": 5.33
+          },
+          "es": {
+            "audio": "booth/name_wrong/es",
+            "transcript": "El locutor se ríe bajito, detrás de ti. Ese no es el nombre de quien falta. Inténtalo otra vez.",
+            "durationSec": 6.53
+          }
+        }
+      }
+    },
+    "end_dawn": {
+      "id": "end_dawn",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -12
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "booth/end_dawn/en",
+          "transcript": "The signal breaks into static, and the static into birdsong. You open your eyes. Your radio is on the nightstand, tuned between stations. It is three twenty-two. The dead hour is over, and the name in the bulletin is yours again. This was Dead Air. Goodnight.",
+          "durationSec": 19
+        },
+        "es": {
+          "audio": "booth/end_dawn/es",
+          "transcript": "La señal se rompe en estática, y la estática en canto de pájaros. Abres los ojos. Tu radio está en el buró, entre dos estaciones. Son las tres veintidós. La hora muerta terminó, y el nombre del boletín vuelve a ser tuyo. Esto fue La Hora Muerta. Buenas noches.",
+          "durationSec": 19.07
+        }
+      },
+      "sources": [
+        {
+          "id": "birds",
+          "soundRef": "amb/dawn_birds",
+          "position": {
+            "x": 2,
+            "y": 3,
+            "z": -6
+          },
+          "loop": true,
+          "gain": 0.5,
+          "refDistance": 5,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [],
+      "hints": [],
+      "intents": [],
+      "ending": {
+        "id": "dawn",
+        "escaped": true
+      }
+    },
+    "end_host": {
+      "id": "end_host",
+      "position": {
+        "x": 2,
+        "y": 0,
+        "z": -12
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "booth/end_host/en",
+          "transcript": "You sit in the host's chair. It is still warm. The microphone is closer than you remember, and when you speak, your voice comes out calm, and kind, and very late at night. Tomorrow at three, someone will tune in, and you will ask them their name. This was Dead Air.",
+          "durationSec": 17.27
+        },
+        "es": {
+          "audio": "booth/end_host/es",
+          "transcript": "Te sientas en la silla del locutor. Todavía está tibia. El micrófono está más cerca de lo que recordabas, y cuando hablas tu voz sale tranquila, amable, y muy de madrugada. Mañana a las tres alguien va a sintonizar, y tú le vas a preguntar su nombre. Esto fue La Hora Muerta.",
+          "durationSec": 18.87
+        }
+      },
+      "sources": [
+        {
+          "id": "onair",
+          "soundRef": "sfx/on_air_hum",
+          "position": {
+            "x": 0,
+            "y": 2,
+            "z": -12.5
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 1,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [],
+      "hints": [],
+      "intents": [],
+      "ending": {
+        "id": "host",
+        "escaped": false
+      }
+    }
+  }
+}

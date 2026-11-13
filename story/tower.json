@@ -1,0 +1,2245 @@
+{
+  "schemaVersion": 1,
+  "id": "tower",
+  "title": {
+    "en": "The Tower",
+    "es": "La Torre"
+  },
+  "startNodeId": "f6_landing",
+  "acoustics": {
+    "reverbRef": "ir/stairwell",
+    "wetGain": 0.45
+  },
+  "contentNotice": {
+    "en": "Dead Air is a horror audio game for ages 13 and up. It frightens by suggestion: no gore, no real people, no real events. Headphones recommended. You can lower the intensity at any time.",
+    "es": "La Hora Muerta es un juego de terror en audio para mayores de 13 años. Asusta por sugerencia: sin sangre explícita, sin personas reales, sin hechos reales. Se recomiendan audífonos. Puedes bajar la intensidad cuando quieras."
+  },
+  "nodes": {
+    "f6_landing": {
+      "id": "f6_landing",
+      "position": {
+        "x": 0,
+        "y": 15,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f6_landing/en",
+          "transcript": "This is Dead Air, and you are on the sixth floor. The lights are out. Water drips somewhere to your left, a television murmurs behind apartment 6B to your right, and the stairwell breathes below you. The only way out is down. Will you take the stairs, or knock on 6B?",
+          "durationSec": 18.4
+        },
+        "es": {
+          "audio": "tower/f6_landing/es",
+          "transcript": "Esto es La Hora Muerta, y estás en el sexto piso. No hay luz. Gotea agua a tu izquierda, una televisión murmura detrás del departamento 6B a tu derecha, y el cubo de la escalera respira debajo de ti. La única salida es hacia abajo. ¿Bajas por las escaleras o tocas en el 6B?",
+          "durationSec": 20.73
+        }
+      },
+      "sources": [
+        {
+          "id": "drip",
+          "soundRef": "sfx/drip",
+          "position": {
+            "x": -3,
+            "y": 16,
+            "z": 0
+          },
+          "loop": true,
+          "gain": 0.6,
+          "refDistance": 1.5,
+          "rolloff": 1.2
+        },
+        {
+          "id": "tv",
+          "soundRef": "sfx/tv_murmur",
+          "position": {
+            "x": 3,
+            "y": 15,
+            "z": 0
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 1.5,
+          "rolloff": 1.2
+        },
+        {
+          "id": "stairwell",
+          "soundRef": "amb/stairwell_breath",
+          "position": {
+            "x": 0,
+            "y": 12,
+            "z": -2
+          },
+          "loop": true,
+          "gain": 0.5,
+          "refDistance": 3,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "stairs_down",
+          "headingDeg": 0,
+          "verb": "descend",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f5_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go down",
+              "take the stairs down",
+              "down the stairs",
+              "downstairs"
+            ],
+            "es": [
+              "baja",
+              "baja las escaleras",
+              "escaleras abajo"
+            ]
+          },
+          "returnExitId": "stairs_up"
+        },
+        {
+          "id": "door_6b",
+          "headingDeg": 90,
+          "verb": "open",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f6_door"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "knock on 6b",
+              "go to 6b",
+              "the door",
+              "the television"
+            ],
+            "es": [
+              "toca en el 6b",
+              "ve al 6b",
+              "la puerta",
+              "la televisión"
+            ]
+          },
+          "returnExitId": "back"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Turn slowly. The stairs are always in front of the landing.",
+            "es": "Gira despacio. Las escaleras siempre quedan al frente del descanso."
+          },
+          "audio": {
+            "en": "tower/f6_landing/hint1/en",
+            "es": "tower/f6_landing/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go down\", or swipe up when the stairs are ahead.",
+            "es": "Di «baja», o desliza hacia arriba cuando tengas las escaleras al frente."
+          },
+          "audio": {
+            "en": "tower/f6_landing/hint2/en",
+            "es": "tower/f6_landing/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ],
+      "ambienceRef": "amb/tower_hum"
+    },
+    "f6_door": {
+      "id": "f6_door",
+      "position": {
+        "x": 3,
+        "y": 15,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f6_door/en",
+          "transcript": "You stand at 6B. Behind the door a television is tuned to a dead channel, and a voice inside it repeats one word, over and over: seven. Seven. Seven. Then it stops, and someone breathes, very slowly, as if they were listening to you too. Will you go back to the stairs?",
+          "durationSec": 21.07
+        },
+        "es": {
+          "audio": "tower/f6_door/es",
+          "transcript": "Estás frente al 6B. Detrás de la puerta hay una televisión en un canal muerto, y una voz repite una sola palabra, una y otra vez: siete. Siete. Siete. Luego se calla, y alguien respira muy despacio, como si también te escuchara. ¿Regresas a las escaleras?",
+          "durationSec": 18.8
+        }
+      },
+      "sources": [
+        {
+          "id": "breath",
+          "soundRef": "sfx/slow_breath",
+          "position": {
+            "x": 3.5,
+            "y": 15,
+            "z": -0.5
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 0.8,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "back",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f6_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go back",
+              "step back",
+              "walk away"
+            ],
+            "es": [
+              "regresa",
+              "vuelve",
+              "aléjate"
+            ]
+          },
+          "returnExitId": "door_6b"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "There is nothing for you behind 6B. Turn around.",
+            "es": "No hay nada para ti detrás del 6B. Date la vuelta."
+          },
+          "audio": {
+            "en": "tower/f6_door/hint1/en",
+            "es": "tower/f6_door/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 40,
+          "text": {
+            "en": "Say \"go back\".",
+            "es": "Di «regresa»."
+          },
+          "audio": {
+            "en": "tower/f6_door/hint2/en",
+            "es": "tower/f6_door/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "f5_landing": {
+      "id": "f5_landing",
+      "position": {
+        "x": 0,
+        "y": 12,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f5_landing/en",
+          "transcript": "Fifth floor. The elevator hums ahead and to your right, its doors half open. Below you, footsteps. Someone else is on the stairs, one floor down, and they stopped when you did. Do you keep going down, or try the elevator?",
+          "durationSec": 14.8
+        },
+        "es": {
+          "audio": "tower/f5_landing/es",
+          "transcript": "Quinto piso. El elevador zumba al frente, a tu derecha, con las puertas entreabiertas. Abajo se oyen pasos. Alguien más va por la escalera, un piso abajo, y se detuvo cuando tú te detuviste. ¿Sigues bajando o pruebas el elevador?",
+          "durationSec": 16.33
+        }
+      },
+      "sources": [
+        {
+          "id": "lift_hum",
+          "soundRef": "sfx/elevator_hum",
+          "position": {
+            "x": 3,
+            "y": 12,
+            "z": -1
+          },
+          "loop": true,
+          "gain": 0.5,
+          "refDistance": 1.5,
+          "rolloff": 1.2
+        },
+        {
+          "id": "steps_below",
+          "soundRef": "sfx/footsteps_stop",
+          "position": {
+            "x": 0,
+            "y": 9,
+            "z": -2
+          },
+          "loop": true,
+          "gain": 0.45,
+          "refDistance": 2,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "stairs_down",
+          "headingDeg": 0,
+          "verb": "descend",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f4_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go down",
+              "take the stairs down",
+              "down the stairs",
+              "downstairs"
+            ],
+            "es": [
+              "baja",
+              "baja las escaleras",
+              "escaleras abajo"
+            ]
+          },
+          "returnExitId": "stairs_up"
+        },
+        {
+          "id": "stairs_up",
+          "headingDeg": 180,
+          "verb": "ascend",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f6_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go up",
+              "go upstairs",
+              "up the stairs"
+            ],
+            "es": [
+              "sube",
+              "sube las escaleras",
+              "escaleras arriba"
+            ]
+          },
+          "returnExitId": "stairs_down"
+        },
+        {
+          "id": "elevator",
+          "headingDeg": 90,
+          "verb": "press",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f5_elevator"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "take the elevator",
+              "the elevator",
+              "call the elevator"
+            ],
+            "es": [
+              "toma el elevador",
+              "el elevador",
+              "llama al elevador"
+            ]
+          },
+          "returnExitId": "back"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Turn slowly. The stairs are always in front of the landing.",
+            "es": "Gira despacio. Las escaleras siempre quedan al frente del descanso."
+          },
+          "audio": {
+            "en": "tower/f5_landing/hint1/en",
+            "es": "tower/f5_landing/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go down\", or swipe up when the stairs are ahead.",
+            "es": "Di «baja», o desliza hacia arriba cuando tengas las escaleras al frente."
+          },
+          "audio": {
+            "en": "tower/f5_landing/hint2/en",
+            "es": "tower/f5_landing/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "f5_elevator": {
+      "id": "f5_elevator",
+      "position": {
+        "x": 3,
+        "y": 12,
+        "z": -1
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f5_elevator/en",
+          "transcript": "You step into the elevator. It smells of dust and old perfume. A soft chime, and a voice from the speaker says: floor one, floor one, floor one. The button for the lobby glows. Will you press it, or step back out?",
+          "durationSec": 14.67
+        },
+        "es": {
+          "audio": "tower/f5_elevator/es",
+          "transcript": "Entras al elevador. Huele a polvo y a perfume viejo. Suena una campanita suave y una voz en la bocina dice: planta baja, planta baja, planta baja. El botón del vestíbulo brilla. ¿Lo presionas o sales?",
+          "durationSec": 14.53
+        }
+      },
+      "sources": [
+        {
+          "id": "chime",
+          "soundRef": "sfx/chime",
+          "position": {
+            "x": 0,
+            "y": 14,
+            "z": 0
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 1,
+          "rolloff": 1.2
+        },
+        {
+          "id": "voice_speaker",
+          "soundRef": "sfx/speaker_voice",
+          "position": {
+            "x": 0.5,
+            "y": 14,
+            "z": -0.5
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 1,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "button_1",
+          "headingDeg": 0,
+          "verb": "press",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "end_elevator"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "press the button",
+              "press one",
+              "floor one",
+              "the lobby"
+            ],
+            "es": [
+              "presiona el botón",
+              "presiona uno",
+              "planta baja",
+              "el vestíbulo"
+            ]
+          },
+          "oneWay": true
+        },
+        {
+          "id": "back",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f5_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "get out",
+              "step out",
+              "go back"
+            ],
+            "es": [
+              "sal",
+              "sal del elevador",
+              "regresa"
+            ]
+          },
+          "returnExitId": "elevator"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "The voice in the elevator only knows one word. You do not have to trust it.",
+            "es": "La voz del elevador solo conoce una palabra. No tienes que creerle."
+          },
+          "audio": {
+            "en": "tower/f5_elevator/hint1/en",
+            "es": "tower/f5_elevator/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 40,
+          "text": {
+            "en": "Say \"step out\" to return to the stairs.",
+            "es": "Di «sal» para volver a la escalera."
+          },
+          "audio": {
+            "en": "tower/f5_elevator/hint2/en",
+            "es": "tower/f5_elevator/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "f4_landing": {
+      "id": "f4_landing",
+      "position": {
+        "x": 0,
+        "y": 9,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f4_landing/en",
+          "transcript": "Fourth floor. The footsteps are above you now, on the floor you just left. To your right, door 4C is open a crack, and something inside is waiting. The stairs keep going down in front of you. Stairs, or 4C?",
+          "durationSec": 14.53
+        },
+        "es": {
+          "audio": "tower/f4_landing/es",
+          "transcript": "Cuarto piso. Ahora los pasos están arriba, en el piso que acabas de dejar. A tu derecha, la puerta del 4C está entreabierta y algo espera adentro. Las escaleras siguen bajando frente a ti. ¿Escaleras o el 4C?",
+          "durationSec": 14.8
+        }
+      },
+      "sources": [
+        {
+          "id": "steps_above",
+          "soundRef": "sfx/footsteps_walk",
+          "position": {
+            "x": 0,
+            "y": 12,
+            "z": 1
+          },
+          "loop": true,
+          "gain": 0.45,
+          "refDistance": 2,
+          "rolloff": 1.2
+        },
+        {
+          "id": "door_ajar",
+          "soundRef": "sfx/door_ajar_draft",
+          "position": {
+            "x": 3,
+            "y": 9,
+            "z": 0
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 1.5,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "stairs_down",
+          "headingDeg": 0,
+          "verb": "descend",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f3_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go down",
+              "take the stairs down",
+              "down the stairs",
+              "downstairs"
+            ],
+            "es": [
+              "baja",
+              "baja las escaleras",
+              "escaleras abajo"
+            ]
+          },
+          "returnExitId": "stairs_up"
+        },
+        {
+          "id": "stairs_up",
+          "headingDeg": 180,
+          "verb": "ascend",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f5_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go up",
+              "go upstairs",
+              "up the stairs"
+            ],
+            "es": [
+              "sube",
+              "sube las escaleras",
+              "escaleras arriba"
+            ]
+          },
+          "returnExitId": "stairs_down"
+        },
+        {
+          "id": "door_4c",
+          "headingDeg": 90,
+          "verb": "open",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 1,
+              "target": "f4_door_calm"
+            },
+            {
+              "minIntensity": 2,
+              "maxIntensity": 3,
+              "target": "f4_door"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go to 4c",
+              "the open door",
+              "door 4c"
+            ],
+            "es": [
+              "ve al 4c",
+              "la puerta abierta",
+              "puerta 4c"
+            ]
+          },
+          "returnExitId": "back"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Turn slowly. The stairs are always in front of the landing.",
+            "es": "Gira despacio. Las escaleras siempre quedan al frente del descanso."
+          },
+          "audio": {
+            "en": "tower/f4_landing/hint1/en",
+            "es": "tower/f4_landing/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go down\", or swipe up when the stairs are ahead.",
+            "es": "Di «baja», o desliza hacia arriba cuando tengas las escaleras al frente."
+          },
+          "audio": {
+            "en": "tower/f4_landing/hint2/en",
+            "es": "tower/f4_landing/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "f4_door_calm": {
+      "id": "f4_door_calm",
+      "position": {
+        "x": 3,
+        "y": 9,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f4_door_calm/en",
+          "transcript": "At 4C, someone knocks from the inside. Three knocks, patient, polite. Then nothing. Whatever lives here is not in a hurry. Will you go back to the stairs?",
+          "durationSec": 10.53
+        },
+        "es": {
+          "audio": "tower/f4_door_calm/es",
+          "transcript": "En el 4C alguien toca desde adentro. Tres golpes, pacientes, educados. Luego nada. Lo que vive aquí no tiene prisa. ¿Regresas a las escaleras?",
+          "durationSec": 10.73
+        }
+      },
+      "sources": [
+        {
+          "id": "knock",
+          "soundRef": "sfx/knock_inside",
+          "position": {
+            "x": 3.6,
+            "y": 9,
+            "z": 0
+          },
+          "loop": false,
+          "gain": 0.5,
+          "refDistance": 0.8,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "back",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f4_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go back",
+              "step back",
+              "walk away"
+            ],
+            "es": [
+              "regresa",
+              "vuelve",
+              "aléjate"
+            ]
+          },
+          "returnExitId": "door_4c"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "The knocking will not open the door for you. Turn around.",
+            "es": "Los golpes no te van a abrir la puerta. Date la vuelta."
+          },
+          "audio": {
+            "en": "tower/f4_door_calm/hint1/en",
+            "es": "tower/f4_door_calm/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 40,
+          "text": {
+            "en": "Say \"go back\".",
+            "es": "Di «regresa»."
+          },
+          "audio": {
+            "en": "tower/f4_door_calm/hint2/en",
+            "es": "tower/f4_door_calm/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "f4_door": {
+      "id": "f4_door",
+      "position": {
+        "x": 3,
+        "y": 9,
+        "z": 0
+      },
+      "intensity": 2,
+      "narration": {
+        "en": {
+          "audio": "tower/f4_door/en",
+          "transcript": "At 4C, something knocks three times from the inside. Then a voice calls through the gap. It says your floor number, then your name, very softly, the way someone who loves you would. The door could open the rest of the way. Will you open it, or go back?",
+          "durationSec": 16.33
+        },
+        "es": {
+          "audio": "tower/f4_door/es",
+          "transcript": "En el 4C, algo toca tres veces desde adentro. Luego una voz habla por la rendija. Dice el número de tu piso y luego tu nombre, muy bajito, como lo diría alguien que te quiere. La puerta podría abrirse del todo. ¿La abres o regresas?",
+          "durationSec": 16.13
+        }
+      },
+      "sources": [
+        {
+          "id": "calling",
+          "soundRef": "sfx/voice_calling",
+          "position": {
+            "x": 3.6,
+            "y": 9,
+            "z": -0.3
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 0.8,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "back",
+          "headingDeg": 180,
+          "verb": "walk",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f4_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go back",
+              "step back",
+              "walk away"
+            ],
+            "es": [
+              "regresa",
+              "vuelve",
+              "aléjate"
+            ]
+          },
+          "returnExitId": "door_4c"
+        },
+        {
+          "id": "open_4c",
+          "headingDeg": 0,
+          "verb": "open",
+          "routes": [
+            {
+              "minIntensity": 3,
+              "maxIntensity": 3,
+              "target": "end_door"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "open 4c",
+              "let it in",
+              "push the door"
+            ],
+            "es": [
+              "abre el 4c",
+              "déjalo entrar",
+              "empuja la puerta"
+            ]
+          },
+          "oneWay": true
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "The voice is not someone you know. You can still walk away.",
+            "es": "Esa voz no es de nadie que conozcas. Todavía puedes alejarte."
+          },
+          "audio": {
+            "en": "tower/f4_door/hint1/en",
+            "es": "tower/f4_door/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 40,
+          "text": {
+            "en": "Say \"go back\" to return to the stairs.",
+            "es": "Di «regresa» para volver a la escalera."
+          },
+          "audio": {
+            "en": "tower/f4_door/hint2/en",
+            "es": "tower/f4_door/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ],
+      "calmerNodeId": "f4_door_calm"
+    },
+    "f3_landing": {
+      "id": "f3_landing",
+      "position": {
+        "x": 0,
+        "y": 6,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f3_landing/en",
+          "transcript": "Third floor. The emergency light buzzes like an insect trapped in glass. Above you, a door slams, and a lock turns. Once you go further down, there may be no coming back up. Will you go down?",
+          "durationSec": 12.4
+        },
+        "es": {
+          "audio": "tower/f3_landing/es",
+          "transcript": "Tercer piso. La luz de emergencia zumba como un insecto atrapado en un vidrio. Arriba azota una puerta y gira una cerradura. Si sigues bajando, quizá ya no puedas volver a subir. ¿Bajas?",
+          "durationSec": 12.47
+        }
+      },
+      "sources": [
+        {
+          "id": "buzz",
+          "soundRef": "sfx/light_buzz",
+          "position": {
+            "x": 0.5,
+            "y": 8.2,
+            "z": -0.5
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 1,
+          "rolloff": 1.2
+        },
+        {
+          "id": "slam",
+          "soundRef": "sfx/door_slam_far",
+          "position": {
+            "x": 0,
+            "y": 9,
+            "z": 2
+          },
+          "loop": false,
+          "gain": 0.5,
+          "refDistance": 3,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "stairs_down",
+          "headingDeg": 0,
+          "verb": "descend",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f2_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go down",
+              "take the stairs down",
+              "down the stairs",
+              "downstairs"
+            ],
+            "es": [
+              "baja",
+              "baja las escaleras",
+              "escaleras abajo"
+            ]
+          },
+          "oneWay": true
+        },
+        {
+          "id": "stairs_up",
+          "headingDeg": 180,
+          "verb": "ascend",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f4_landing"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go up",
+              "go upstairs",
+              "up the stairs"
+            ],
+            "es": [
+              "sube",
+              "sube las escaleras",
+              "escaleras arriba"
+            ]
+          },
+          "returnExitId": "stairs_down"
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Turn slowly. The stairs are always in front of the landing.",
+            "es": "Gira despacio. Las escaleras siempre quedan al frente del descanso."
+          },
+          "audio": {
+            "en": "tower/f3_landing/hint1/en",
+            "es": "tower/f3_landing/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go down\", or swipe up when the stairs are ahead.",
+            "es": "Di «baja», o desliza hacia arriba cuando tengas las escaleras al frente."
+          },
+          "audio": {
+            "en": "tower/f3_landing/hint2/en",
+            "es": "tower/f3_landing/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "f2_landing": {
+      "id": "f2_landing",
+      "position": {
+        "x": 0,
+        "y": 3,
+        "z": 0
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f2_landing/en",
+          "transcript": "Second floor. The stairs behind you are gone into the dark, and something on them is breathing with you, matching every breath. Far below, a door rattles in the wind. That is the lobby. Keep going down.",
+          "durationSec": 14.13
+        },
+        "es": {
+          "audio": "tower/f2_landing/es",
+          "transcript": "Segundo piso. Las escaleras detrás de ti se perdieron en la oscuridad, y algo en ellas respira contigo, al mismo ritmo. Muy abajo, una puerta tiembla con el viento. Es el vestíbulo. Sigue bajando.",
+          "durationSec": 14.2
+        }
+      },
+      "sources": [
+        {
+          "id": "follower",
+          "soundRef": "sfx/heavy_breath",
+          "position": {
+            "x": 0,
+            "y": 4.5,
+            "z": 1.5
+          },
+          "loop": true,
+          "gain": 0.45,
+          "refDistance": 1,
+          "rolloff": 1.2
+        },
+        {
+          "id": "lobby_door",
+          "soundRef": "sfx/door_rattle",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": -6
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 4,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "stairs_down",
+          "headingDeg": 0,
+          "verb": "descend",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "f1_lobby"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "go down",
+              "take the stairs down",
+              "down the stairs",
+              "downstairs"
+            ],
+            "es": [
+              "baja",
+              "baja las escaleras",
+              "escaleras abajo"
+            ]
+          },
+          "oneWay": true
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 20,
+          "text": {
+            "en": "Turn slowly. The stairs are always in front of the landing.",
+            "es": "Gira despacio. Las escaleras siempre quedan al frente del descanso."
+          },
+          "audio": {
+            "en": "tower/f2_landing/hint1/en",
+            "es": "tower/f2_landing/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 45,
+          "text": {
+            "en": "Say \"go down\", or swipe up when the stairs are ahead.",
+            "es": "Di «baja», o desliza hacia arriba cuando tengas las escaleras al frente."
+          },
+          "audio": {
+            "en": "tower/f2_landing/hint2/en",
+            "es": "tower/f2_landing/hint2/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        }
+      ]
+    },
+    "f1_lobby": {
+      "id": "f1_lobby",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -6
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/f1_lobby/en",
+          "transcript": "The lobby. Rain and traffic come through the front door at the far end, straight ahead. The door has a keypad that wants two numbers. To your right, the elevator doors open by themselves, and the chime sounds again. Behind you, near the mailboxes, something has followed you all the way down. Will you try the front door, or take the elevator?",
+          "durationSec": 21.8
+        },
+        "es": {
+          "audio": "tower/f1_lobby/es",
+          "transcript": "El vestíbulo. La lluvia y el tráfico entran por la puerta principal, al fondo, justo enfrente. La puerta tiene un teclado que pide dos números. A tu derecha, el elevador se abre solo y vuelve a sonar la campanita. Detrás de ti, junto a los buzones, algo te siguió hasta aquí abajo. ¿Intentas la puerta principal o tomas el elevador?",
+          "durationSec": 22.2
+        }
+      },
+      "sources": [
+        {
+          "id": "street",
+          "soundRef": "amb/rain_street",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": -14
+          },
+          "loop": true,
+          "gain": 0.6,
+          "refDistance": 4,
+          "rolloff": 1.2
+        },
+        {
+          "id": "lift_open",
+          "soundRef": "sfx/chime",
+          "position": {
+            "x": 4,
+            "y": 1,
+            "z": -6
+          },
+          "loop": false,
+          "gain": 0.4,
+          "refDistance": 1.5,
+          "rolloff": 1.2
+        },
+        {
+          "id": "behind",
+          "soundRef": "sfx/shuffle_behind",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": -2
+          },
+          "loop": true,
+          "gain": 0.35,
+          "refDistance": 1,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [
+        {
+          "id": "front_door",
+          "headingDeg": 0,
+          "verb": "open",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "end_escape"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "the front door",
+              "go outside",
+              "try the door",
+              "the keypad"
+            ],
+            "es": [
+              "la puerta principal",
+              "sal a la calle",
+              "intenta la puerta",
+              "el teclado"
+            ]
+          },
+          "oneWay": true,
+          "requiresLock": "keypad"
+        },
+        {
+          "id": "elevator",
+          "headingDeg": 90,
+          "verb": "press",
+          "routes": [
+            {
+              "minIntensity": 1,
+              "maxIntensity": 3,
+              "target": "end_elevator"
+            }
+          ],
+          "phrases": {
+            "en": [
+              "take the elevator",
+              "the elevator",
+              "get in"
+            ],
+            "es": [
+              "toma el elevador",
+              "el elevador",
+              "súbete"
+            ]
+          },
+          "oneWay": true
+        }
+      ],
+      "hints": [
+        {
+          "afterIdleSec": 15,
+          "text": {
+            "en": "The keypad wants two numbers. You heard both of them upstairs.",
+            "es": "El teclado quiere dos números. Los dos los oíste arriba."
+          },
+          "audio": {
+            "en": "tower/f1_lobby/hint1/en",
+            "es": "tower/f1_lobby/hint1/es"
+          }
+        },
+        {
+          "afterIdleSec": 35,
+          "text": {
+            "en": "The television in 6B said the first one. Door 4C knocked the second.",
+            "es": "La televisión del 6B dijo el primero. La puerta del 4C tocó el segundo."
+          },
+          "audio": {
+            "en": "tower/f1_lobby/hint2/en",
+            "es": "tower/f1_lobby/hint2/es"
+          }
+        },
+        {
+          "afterIdleSec": 60,
+          "text": {
+            "en": "Seven, then three. Say: seven three.",
+            "es": "Siete, luego tres. Di: siete tres."
+          },
+          "audio": {
+            "en": "tower/f1_lobby/hint3/en",
+            "es": "tower/f1_lobby/hint3/es"
+          }
+        }
+      ],
+      "intents": [
+        {
+          "intent": "turn",
+          "deltaDeg": -90,
+          "phrases": {
+            "en": [
+              "turn left",
+              "left"
+            ],
+            "es": [
+              "gira a la izquierda",
+              "izquierda"
+            ]
+          }
+        },
+        {
+          "intent": "turn",
+          "deltaDeg": 90,
+          "phrases": {
+            "en": [
+              "turn right",
+              "right"
+            ],
+            "es": [
+              "gira a la derecha",
+              "derecha"
+            ]
+          }
+        },
+        {
+          "intent": "advance",
+          "phrases": {
+            "en": [
+              "go forward",
+              "walk forward",
+              "keep going"
+            ],
+            "es": [
+              "avanza",
+              "camina",
+              "sigue adelante"
+            ]
+          }
+        },
+        {
+          "intent": "act",
+          "phrases": {
+            "en": [
+              "open it",
+              "open the door",
+              "press it"
+            ],
+            "es": [
+              "ábrela",
+              "abre la puerta",
+              "presiónalo"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "listen",
+              "what do i hear",
+              "where am i"
+            ],
+            "es": [
+              "escucha",
+              "qué oigo",
+              "dónde estoy"
+            ]
+          }
+        },
+        {
+          "intent": "listen",
+          "phrases": {
+            "en": [
+              "check the mailboxes",
+              "the mailboxes"
+            ],
+            "es": [
+              "revisa los buzones",
+              "los buzones"
+            ]
+          }
+        }
+      ],
+      "lock": {
+        "id": "keypad",
+        "opensExitId": "front_door",
+        "answers": {
+          "en": [
+            "7 3",
+            "seven three"
+          ],
+          "es": [
+            "7 3",
+            "siete tres"
+          ]
+        },
+        "prompt": {
+          "en": {
+            "audio": "tower/keypad_prompt/en",
+            "transcript": "The keypad beeps. It wants two numbers. Say them, or type them.",
+            "durationSec": 4.87
+          },
+          "es": {
+            "audio": "tower/keypad_prompt/es",
+            "transcript": "El teclado pita. Quiere dos números. Dilos, o escríbelos.",
+            "durationSec": 4
+          }
+        },
+        "solved": {
+          "en": {
+            "audio": "tower/keypad_solved/en",
+            "transcript": "Two beeps, and the lock gives.",
+            "durationSec": 2.53
+          },
+          "es": {
+            "audio": "tower/keypad_solved/es",
+            "transcript": "Dos pitidos, y la cerradura cede.",
+            "durationSec": 2.73
+          }
+        },
+        "wrong": {
+          "en": {
+            "audio": "tower/keypad_wrong/en",
+            "transcript": "A long, low tone. Not those numbers. Somewhere upstairs, something laughed.",
+            "durationSec": 5.33
+          },
+          "es": {
+            "audio": "tower/keypad_wrong/es",
+            "transcript": "Un tono largo y grave. Esos números no. Arriba, algo se rió.",
+            "durationSec": 4.47
+          }
+        }
+      }
+    },
+    "end_escape": {
+      "id": "end_escape",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -14
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/end_escape/en",
+          "transcript": "You push the door and the rain hits your face. Cars pass. A streetlight flickers on. Behind you, the building is quiet, as if nothing ever happened. You made it out. This was Dead Air. Goodnight.",
+          "durationSec": 13.67
+        },
+        "es": {
+          "audio": "tower/end_escape/es",
+          "transcript": "Empujas la puerta y la lluvia te golpea la cara. Pasan coches. Se enciende una lámpara de la calle. Detrás de ti el edificio está en silencio, como si nada hubiera pasado. Saliste. Esto fue La Hora Muerta. Buenas noches.",
+          "durationSec": 16.07
+        }
+      },
+      "sources": [
+        {
+          "id": "rain",
+          "soundRef": "amb/rain_street",
+          "position": {
+            "x": 0,
+            "y": 3,
+            "z": -16
+          },
+          "loop": true,
+          "gain": 0.6,
+          "refDistance": 4,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [],
+      "hints": [],
+      "intents": [],
+      "ending": {
+        "id": "escape",
+        "escaped": true
+      }
+    },
+    "end_elevator": {
+      "id": "end_elevator",
+      "position": {
+        "x": 4,
+        "y": 0,
+        "z": -6
+      },
+      "intensity": 1,
+      "narration": {
+        "en": {
+          "audio": "tower/end_elevator/en",
+          "transcript": "The doors close. The voice says floor one. The elevator moves, and moves, and keeps moving, and the chime sounds again, and again, and the voice keeps saying floor one. It never stops. This was Dead Air. Try the stairs next time.",
+          "durationSec": 15.47
+        },
+        "es": {
+          "audio": "tower/end_elevator/es",
+          "transcript": "Las puertas se cierran. La voz dice planta baja. El elevador se mueve, y se mueve, y no deja de moverse, y la campanita vuelve a sonar, una y otra vez, y la voz sigue diciendo planta baja. Nunca se detiene. Esto fue La Hora Muerta. La próxima vez, toma las escaleras.",
+          "durationSec": 20.33
+        }
+      },
+      "sources": [
+        {
+          "id": "chime_loop",
+          "soundRef": "sfx/chime_loop",
+          "position": {
+            "x": 0,
+            "y": 2,
+            "z": 0
+          },
+          "loop": true,
+          "gain": 0.4,
+          "refDistance": 1,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [],
+      "hints": [],
+      "intents": [],
+      "ending": {
+        "id": "elevator",
+        "escaped": false
+      }
+    },
+    "end_door": {
+      "id": "end_door",
+      "position": {
+        "x": 4,
+        "y": 9,
+        "z": 0
+      },
+      "intensity": 3,
+      "narration": {
+        "en": {
+          "audio": "tower/end_door/en",
+          "transcript": "You open 4C. The hinges sigh. The voice stops calling, because it does not need to anymore. Then there is only silence, a long silence, the kind a radio makes between stations. This was Dead Air.",
+          "durationSec": 13.6
+        },
+        "es": {
+          "audio": "tower/end_door/es",
+          "transcript": "Abres el 4C. Las bisagras suspiran. La voz deja de llamarte, porque ya no le hace falta. Luego solo queda el silencio, un silencio largo, como el de un radio entre estaciones. Esto fue La Hora Muerta.",
+          "durationSec": 14.67
+        }
+      },
+      "sources": [
+        {
+          "id": "creak",
+          "soundRef": "sfx/door_creak",
+          "position": {
+            "x": 4,
+            "y": 9,
+            "z": 0
+          },
+          "loop": false,
+          "gain": 0.5,
+          "refDistance": 1,
+          "rolloff": 1.2
+        }
+      ],
+      "exits": [],
+      "hints": [],
+      "intents": [],
+      "calmerNodeId": "end_escape",
+      "ending": {
+        "id": "door",
+        "escaped": false
+      }
+    }
+  },
+  "dial": 88.3,
+  "narrationStyle": "radio",
+  "bulletin": {
+    "intro": {
+      "en": {
+        "audio": "station/bulletin_intro/en",
+        "transcript": "Three a.m. bulletin from XDAM, the dead hour. A listener has gone missing tonight. The name we were given is",
+        "durationSec": 8.13
+      },
+      "es": {
+        "audio": "station/bulletin_intro/es",
+        "transcript": "Boletín de las tres de la mañana, desde XDAM, la hora muerta. Esta noche desapareció alguien que nos escuchaba. El nombre que nos dieron es",
+        "durationSec": 8.8
+      }
+    },
+    "outro": {
+      "en": {
+        "audio": "station/bulletin_outro/en",
+        "transcript": "If you hear this, stay tuned. Do not turn off the radio.",
+        "durationSec": 3.73
+      },
+      "es": {
+        "audio": "station/bulletin_outro/es",
+        "transcript": "Si escuchas esto, no cambies de estación. No apagues el radio.",
+        "durationSec": 4.2
+      }
+    },
+    "noName": {
+      "en": {
+        "audio": "station/bulletin_noname/en",
+        "transcript": "Three a.m. bulletin from XDAM, the dead hour. A listener has gone missing tonight. No name was given. If you hear this, stay tuned. Do not turn off the radio.",
+        "durationSec": 11
+      },
+      "es": {
+        "audio": "station/bulletin_noname/es",
+        "transcript": "Boletín de las tres de la mañana, desde XDAM, la hora muerta. Esta noche desapareció alguien que nos escuchaba. No nos dieron ningún nombre. Si escuchas esto, no cambies de estación. No apagues el radio.",
+        "durationSec": 14.67
+      }
+    }
+  },
+  "bulletinAtStart": true
+}

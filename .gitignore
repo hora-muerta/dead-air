@@ -1,0 +1,18 @@
+# Internal notes, never published
+.private/
+# Node / Python
+node_modules/
+__pycache__/
+.venv/
+# Build output
+dist/
+*.o
+*.ppu
+# NOTE: do NOT ignore .kiro (hackathon rule).
+# Generated audio cache (large); Replay Mode pack is published separately under public/audio
+audio-cache/
+# Local TTS voices and model cache (downloaded by tools/setup-tts.sh)
+tools/voices/
+tools/.venv-*/
+tools/spike/out/
+public/spike/

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="Dead Air: a horror radio drama you play with your voice. Fully playable with no screen." />
+    <title>Dead Air · La Hora Muerta</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/player/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#surface">Skip to the game</a>
+    <main id="app">
+      <section id="notice" aria-labelledby="notice-title">
+        <h1 id="notice-title"><span lang="en">Dead Air</span> · <span lang="es">La Hora Muerta</span></h1>
+        <p id="notice-text"></p>
+        <p id="notice-headphones"></p>
+        <p id="notice-voice" class="status"></p>
+        <div class="row">
+          <button id="lang-en" type="button" lang="en" aria-pressed="true">English</button>
+          <button id="lang-es" type="button" lang="es" aria-pressed="false">Español</button>
+        </div>
+        <fieldset id="profile">
+          <legend id="profile-legend"></legend>
+          <p id="profile-help" class="status"></p>
+          <label for="p-name" id="p-name-label"></label>
+          <input id="p-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" />
+          <label for="p-city" id="p-city-label"></label>
+          <input id="p-city" type="text" maxlength="40" autocomplete="off" spellcheck="false" />
+        </fieldset>
+        <div class="row">
+          <button id="start-binaural" class="primary" type="button"></button>
+          <button id="start-stereo" type="button"></button>
+        </div>
+        <details>
+          <summary id="controls-title"></summary>
+          <ul id="controls-list"></ul>
+        </details>
+      </section>
+
+      <section id="radio" hidden aria-label="Radio">
+        <div class="cabinet">
+          <div class="dial" role="radiogroup" aria-labelledby="dial-label">
+            <span id="dial-label" class="label"></span>
+            <button type="button" role="radio" aria-checked="true" data-world="tower" id="st-tower"></button>
+            <button type="button" role="radio" aria-checked="false" data-world="maze" id="st-maze"></button>
+            <button type="button" role="radio" aria-checked="false" data-world="booth" id="st-booth"></button>
+            <div class="needle" aria-hidden="true"></div>
+          </div>
+          <div class="knobs">
+            <label for="intensity" id="intensity-label"></label>
+            <input id="intensity" type="range" min="1" max="3" step="1" value="1" />
+            <button id="btn-lang" type="button"></button>
+            <button id="btn-talk" type="button" aria-pressed="false"></button>
+            <button id="btn-help" type="button"></button>
+            <button id="btn-repeat" type="button"></button>
+          </div>
+        </div>
+
+        <div id="surface" tabindex="0" role="application" aria-roledescription="game" aria-describedby="caption">
+          <div class="glow" aria-hidden="true"></div>
+        </div>
+        <div id="options" role="group" hidden></div>
+        <form id="say-form" class="row" autocomplete="off">
+          <label for="say-input" id="say-label"></label>
+          <input id="say-input" type="text" maxlength="120" spellcheck="false" />
+          <button id="say-send" type="submit"></button>
+        </form>
+        <p id="caption" aria-live="polite" aria-atomic="true"></p>
+        <p id="status" class="status" aria-live="polite"></p>
+      </section>
+    </main>
+    <script type="module" src="/src/player/main.ts"></script>
+  </body>
+</html>

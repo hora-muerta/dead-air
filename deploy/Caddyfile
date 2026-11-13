@@ -1,0 +1,32 @@
+# Public VPS only (never the internal network). Replace deadair.example.com with the real domain.
+# Caddy gets and renews the HTTPS certificate automatically; HTTPS is required for microphone access.
+deadair.example.com {
+	encode zstd gzip
+	root * /srv/deadair
+	file_server
+
+	header {
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Embedder-Policy require-corp
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'"
+	}
+	@hashed path /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@audio path /audio/*
+	header @audio Cache-Control "public, max-age=86400"
+
+	# Optional live guide (off in Replay Mode). Same origin, so CSP connect-src 'self' covers it.
+	handle /guide {
+		request_body {
+			max_size 4KB
+		}
+		reverse_proxy 127.0.0.1:8797 {
+			# The proxy trusts only this header, and only from loopback (proxy/server.ts clientIp).
+			header_up X-Real-IP {remote_host}
+			header_up -X-Forwarded-For
+		}
+	}
+}

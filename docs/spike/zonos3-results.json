@@ -1,0 +1,47 @@
+{
+  "engine": "ZONOS3-Mini",
+  "runtime": "zonos3.cpp ggml CUDA sm_86 (commit bcb66617)",
+  "backbone": "backbone-ptq.gguf",
+  "lines": [
+    {
+      "name": "zonos3_narrator_en",
+      "language": "en_us",
+      "speaker_ref": "voxcpm_narrator_en.wav",
+      "controls": {
+        "texture.deep": 2.0,
+        "mood.tempo": -1.0
+      },
+      "audio_s": 6.33,
+      "gen_s": 1.06,
+      "rtf": 0.167,
+      "seed": "1234"
+    },
+    {
+      "name": "zonos3_narrator_es",
+      "language": "es",
+      "speaker_ref": "voxcpm_narrator_es.wav",
+      "controls": {
+        "texture.deep": 2.0,
+        "mood.tempo": -1.0
+      },
+      "audio_s": 6.47,
+      "gen_s": 0.99,
+      "rtf": 0.153,
+      "seed": "1234"
+    },
+    {
+      "name": "zonos3_whisper_en",
+      "language": "en_us",
+      "speaker_ref": "voxcpm_whisper_en.wav",
+      "controls": {
+        "delivery.whisper": 4.0,
+        "emotions.scared": 6.0
+      },
+      "audio_s": 3.07,
+      "gen_s": 0.5,
+      "rtf": 0.165,
+      "seed": "1234"
+    }
+  ],
+  "peak_vram_total_gpu_mib": 6133
+}

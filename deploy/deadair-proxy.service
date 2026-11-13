@@ -1,0 +1,19 @@
+[Unit]
+Description=Dead Air capped guide proxy
+After=network-online.target
+
+[Service]
+Type=simple
+User=deadair
+WorkingDirectory=/opt/deadair
+EnvironmentFile=/etc/deadair/proxy.env
+ExecStart=/usr/bin/node proxy/server.ts
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

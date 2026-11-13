@@ -1,0 +1,33 @@
+{
+  "engine": "VoxCPM2",
+  "model": "openbmb/VoxCPM2",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "load_s": 142.4,
+  "sample_rate": 48000,
+  "lines": [
+    {
+      "name": "voxcpm_narrator_en",
+      "file": "tools/spike/out/voxcpm_narrator_en.wav",
+      "audio_s": 6.24,
+      "gen_s": 3.89,
+      "rtf": 0.624,
+      "peak_vram_gb": 5.69
+    },
+    {
+      "name": "voxcpm_narrator_es",
+      "file": "tools/spike/out/voxcpm_narrator_es.wav",
+      "audio_s": 6.72,
+      "gen_s": 4.19,
+      "rtf": 0.623,
+      "peak_vram_gb": 5.7
+    },
+    {
+      "name": "voxcpm_whisper_en",
+      "file": "tools/spike/out/voxcpm_whisper_en.wav",
+      "audio_s": 3.04,
+      "gen_s": 1.87,
+      "rtf": 0.616,
+      "peak_vram_gb": 5.63
+    }
+  ]
+}

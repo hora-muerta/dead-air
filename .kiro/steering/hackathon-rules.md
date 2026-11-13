@@ -1,0 +1,11 @@
+# Kiroween 2026 hard rules (never violate)
+- Category: Costume Contest. Submission deadline: 4 Dec 2026, 14:00 Pacific Time.
+- New project only. Disclose any pre-existing code or work. No code from other company projects.
+- `/.kiro` must stay at the repo root and must NEVER be added to `.gitignore`.
+- Public GitHub repo with a visible OSI-approved license. All code and instructions included.
+- A working live URL for judges (default Replay Mode, no login, spending cap on any paid service).
+- Demo video under 3 minutes, public on YouTube, no third-party music or trademarks.
+- All materials in English (story, UI, docs, video). Spanish is allowed only as an optional extra locale.
+- Never commit client files, keys, IPs, or internal data. Review before every public push.
+- Open-source reuse is allowed but must be credited in the third-party list and must be built upon.
+- Voices: synthetic voices only, licensed or open. Never clone a real person. No third-party music or sound effects without a license that allows redistribution.
