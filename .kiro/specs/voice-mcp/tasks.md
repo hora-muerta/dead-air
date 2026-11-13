@@ -93,7 +93,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
   - [ ] 5.3 Add `.kiro/settings/mcp.json`
     - Exactly the design's entry: `node tools/voice-mcp/server.ts`, `autoApprove` `list_lines` and `measure`. No `env`, no URL, no absolute path, no `disabled`.
     - _Requirements: R2.1, R2.2, R2.3, R2.4, R2.5, R2.6_
-  - [ ] 5.4 Write server example tests in `test/voice-mcp.test.ts`
+  - [x] 5.4 Write server example tests in `test/voice-mcp.test.ts`
     - JSON-RPC: version echo and fallback, no reply to notifications, `-32700`, `-32600` for a batch and an oversized line, `-32601`, `-32602` for an unknown argument and a bad `lang`, `ping`.
     - The server spawned from another working folder with no `.env.local` answers `tools/list` within 10 s and gives the same `list_lines` result as from the Repository_Root and as with `.env.local` set.
     - Redaction: overlapping Secret_Values, a secret split across two chunks, whole-word user name, 2,000-character tail. Child arguments with spaces, quotes, `;`, `$`, a backtick and a newline arrive as one argument each. The env allow-list never holds `ZONOS3_ACCESS_TOKEN`.
