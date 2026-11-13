@@ -56,7 +56,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - Each `config_missing` cause: file missing, unreadable, over 65,536 bytes; key absent, empty, not a folder. The message has no path.
     - _Requirements: R3.5, R3.8, R3.11_
 
-- [ ] 4. Single-line builds with atomic commit
+- [x] 4. Single-line builds with atomic commit
   - [x] 4.1 Add auth handling to `tools/tts/engine.ts`
     - `Zonos3Engine.health()` returns `ok`, `down` or `auth` (HTTP 401 or 403).
     - `synthesize` throws an auth error when no Session_Token is found or the server answers 401 or 403, with no retry. Error text never includes request headers.
@@ -69,11 +69,11 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - Full run: every Pending_Line, system lines included. Record each failure, continue, exit 1 naming each Line_Id and reason; failed Lines keep their previous files.
     - `--backfill-keys`: set `renderKey` from the Cache_Index where it equals the computed ZONOS3 key. One atomic Manifest write, no render.
     - _Requirements: R4.8, R4.15, R4.16, R9.1, R9.2, R9.3, R9.4, R9.6, R9.7, R9.8, R9.9, R9.14, R9.15, R9.16_
-  - [ ] 4.3 Backfill the existing Manifest
+  - [x] 4.3 Backfill the existing Manifest
     - Run `node tools/build-audio.ts --backfill-keys` once on the 170 existing entries. No re-render.
     - Report how many entries got a key. A World_Clip still without a key stays `stale`; name it to the owner before task 10.
     - _Requirements: R5.8, R9.14_
-  - [ ] 4.4 Write build-audio example tests in `test/voice-mcp.test.ts`
+  - [x] 4.4 Write build-audio example tests in `test/voice-mcp.test.ts`
     - On a temp copy of the fixtures with `FakeEngine`: `--line` changes only that Line (other entries byte-for-byte equal); commit order; rollback on a forced failure at each commit step; a gate failure leaves no file in `public/audio`.
     - Invalid catalog exits 2 with no change; full run continues after a failure and exits 1; `--backfill-keys` sets keys without a render; an auth error gives `code: "auth"`.
     - _Requirements: R4.15, R4.16, R8.5, R9.1, R9.6, R9.7, R9.8, R9.14, R9.15, R9.16_
@@ -106,7 +106,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
     - `createRenderer({ serve, build, timers })` with injected `serve` and `build`: FIFO queue of 20, ownership flag, `status` 10 s, `stop` 30 s, render 300 s (server start included; waiting and `stop` excluded), SIGTERM then SIGKILL after 10 s.
     - `try/finally` runs `stop` exactly once when owned, following R7.4 and R7.5. A failed `stop` adds the warning and keeps ownership. Shutdown on stdin close, SIGINT or SIGTERM.
     - _Requirements: R7.1, R7.2, R7.3, R7.4, R7.5, R7.6, R7.7, R7.8, R7.9, R7.10, R7.11, R7.12, R7.13_
-  - [ ] 6.2 Wire `render_line` into `tools/voice-mcp/server.ts`
+  - [x] 6.2 Wire `render_line` into `tools/voice-mcp/server.ts`
     - Steps 1 to 13 of the design's render_line sequence: unknown argument, `checkId`, `voiceCleared`, `readZonosDir`, `up_to_date`, queue, lifecycle, `build-audio --engine zonos3 --line <catalog id>`, result mapping (`server_down` to `server_unavailable`, `auth` to `render_failed` "authentication failed", `gate_failed` with reasons, others to `render_failed`), `humanListen: "needed"`.
     - Add `render_line` to `tools/list` with `readOnlyHint: false`, so the list holds exactly the three tools.
     - _Requirements: R1.8, R1.12, R3.1, R3.5, R6.4, R7.1, R8.1, R8.5, R9.2, R9.5, R9.10, R9.11, R9.12, R9.16, R12.1, R12.2, R12.3_
@@ -122,7 +122,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
   - [x] 7.1 Tag system announces in the engine
     - `src/engine/types.ts`: `SysSay` and optional `announce.sys`. `src/engine/step.ts`: set it at the five system announce sites. `text` stays; the engine stays pure.
     - _Requirements: R13.1, R13.9_
-  - [ ] 7.2 Implement `src/player/segments.ts`
+  - [x] 7.2 Implement `src/player/segments.ts`
     - Pure `segmentsFor(event, ctx)` returning `{ ref, text }[]`, following the design's mapping table (options with number words and exit labels, intensity, re-ask, clarify with `sys/or` and `sys/cmd/*`, touch-choices; bulletin unchanged).
     - _Requirements: R13.1, R13.5, R13.9_
   - [ ] 7.3 Play Segments in order with captions and the failure path
