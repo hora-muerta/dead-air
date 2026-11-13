@@ -152,7 +152,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
   - Checkpoint: `npm test`, `npm run lint` and `npm run typecheck` pass. `check:coverage` and `build:replay` fail only on the unrendered system and stinger Lines until task 10. Ask the user if questions arise.
 
 - [ ] 9. Docs and manual acceptance test
-  - [ ] 9.1 Write `tools/voice-mcp/README.md`
+  - [x] 9.1 Write `tools/voice-mcp/README.md`
     - `.env.local` setup from `.env.local.example`, registration in `.kiro/settings/mcp.json`, each tool's arguments with one example call, and one statement per security property of R1, R7, R8 and R11.
     - _Requirements: R14.7_
   - [ ] 9.2 Write `docs/voice-mcp-acceptance.md`
