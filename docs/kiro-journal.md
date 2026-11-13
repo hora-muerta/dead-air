@@ -13,6 +13,7 @@ A log of the sessions where Kiro did the work: mode, model, and what changed. Ne
   - Checked that `.kiro/` is tracked and not listed in `.gitignore`.
   - Ran the test suite (13 files, 116 tests, all passing) and the linter (clean).
   - Added this journal.
+  - Added four workspace skills in `.kiro/skills/`: `security-gate`, `mirror-review`, `voice-direction` and `demo-video`.
 
 ## 12 Nov 2026: spec, steering, engine and voices (earlier work)
 
