@@ -6,7 +6,8 @@ export interface SpatialMixer {
   init(acoustics: Acoustics): Promise<void>;
   setListener(pos: Vec3, yawDeg: number): void; // fixed sources must stay fixed (Req 11.2)
   setSources(sources: SourceSpec[]): void; // replaces the active set with cross-fade
-  playNarration(ref: string, lang: Lang, text: string): Promise<void>; // centered, resolves when done
+  /** Centered; resolves when done. 'missing' = no clip to play (the caller shows the text). onStart fires when sound starts. */
+  playNarration(ref: string, lang: Lang, text: string, onStart?: () => void): Promise<'played' | 'missing'>;
   stopNarration(): void;
   playCue(cue: string): void;
   setMode(mode: 'binaural' | 'stereo'): void; // headphone fallback (Req 11.3)

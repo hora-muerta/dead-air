@@ -37,7 +37,7 @@ s = step(world, s, intent);   // pure; read s.events after every step
 ## 4. Audio graph (`src/adapters/web-audio-mixer.ts`, interface `SpatialMixer`)
 `init(acoustics)` (call again on a station change: swaps the room), `setMode('binaural' | 'stereo')`,
 `setNarrationStyle(world.narrationStyle)` ('radio' = band-limited voice with static; 'behind' = the host behind the
-head, used on 101.1), `setListener`, `setSources`, `playNarration(ref, lang, text)`, `stopNarration`, `playCue`.
+head, used on 101.1), `setListener`, `setSources`, `playNarration(ref, lang, text, onStart)` (returns `played` or `missing`), `stopNarration`, `playCue`.
 Narration files come from `public/audio/manifest.json` (ref -> file). Static is the loading state (`playCue('ui/static')`).
 
 ## 5. Sound radar (for the visualizer)

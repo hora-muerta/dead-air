@@ -125,7 +125,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak: every brows
   - [x] 7.2 Implement `src/player/segments.ts`
     - Pure `segmentsFor(event, ctx)` returning `{ ref, text }[]`, following the design's mapping table (options with number words and exit labels, intensity, re-ask, clarify with `sys/or` and `sys/cmd/*`, touch-choices; bulletin unchanged).
     - _Requirements: R13.1, R13.5, R13.9_
-  - [ ] 7.3 Play Segments in order with captions and the failure path
+  - [x] 7.3 Play Segments in order with captions and the failure path
     - `src/adapters/web-audio-mixer.ts`: `playNarration` returns `played` or `missing` and takes an `onStart` callback; system clips go through `narrIn`; add `ManifestNarration.reload()`. Rename `speakDraft` to `speakLiveName` and call it only for `ref === 'live:name'`; no system sentence reaches `speechSynthesis` any more, whether or not a clip is missing. It keeps using `pickLocalVoice` from task 1.
     - `src/player/main.ts`: `speak()` plays the Segments one after another and sets the caption to each Segment's text when it starts (`textContent`). On the first `missing` since the last Retry: caption shows the text, one polite announce in `#status`, `#btn-retry` shown. Retry reloads the Manifest, hides the button and replays the last sentence. Build the text map from `story/system-lines.json`. Remove the `draftVoice` `status()` call.
     - `index.html`: `#btn-retry`, a real `<button>`, hidden by default, reachable by keyboard and screen reader.

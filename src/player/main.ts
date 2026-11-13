@@ -2,13 +2,14 @@
 import towerJson from '../../story/tower.json';
 import mazeJson from '../../story/maze.json';
 import boothJson from '../../story/booth.json';
-import { collectClips } from '../engine/assets.ts';
+import { lineCatalog } from '../engine/assets.ts';
+import systemLinesJson from '../../story/system-lines.json';
 import { sanitizeName } from '../intent/answer.ts';
 import { parseWorld, loadSave, serializeState } from '../engine/serialize.ts';
 import { formatErrors, validateWorld } from '../engine/validate.ts';
 import { initialState, resolveUtterance, step } from '../engine/step.ts';
 import { availableExits } from '../engine/graph.ts';
-import type { EngineEvent, GameState, Intent, Lang, Level, World } from '../engine/types.ts';
+import type { EngineEvent, GameState, Intent, Lang, Level, SystemLinesFile, World } from '../engine/types.ts';
 import { matchUtterance, phraseTable, pickLang } from '../intent/matcher.ts';
 import { feed, initialSupervisor } from '../intent/supervisor.ts';
 import { ManifestNarration, WebAudioSpatialMixer } from '../adapters/web-audio-mixer.ts';
@@ -16,6 +17,7 @@ import { classifyStroke, keyToAction, LONG_PRESS_MS, tapsToAction, TAP_MAX_MOVE,
 import { WebSpeechRecognizer } from '../adapters/web-speech.ts';
 import { LiveLlmMapper, liveGuideUrl } from '../adapters/live-llm-mapper.ts';
 import { UI } from './i18n.ts';
+import { segmentsFor, type Segment, type SegmentEvent } from './segments.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -80,36 +82,72 @@ function renderTexts(): void {
   $('btn-talk').textContent = ui().talk;
   $('btn-help').textContent = ui().help;
   $('btn-repeat').textContent = ui().repeat;
+  $('btn-retry').textContent = ui().retry;
   $('surface').setAttribute('aria-label', ui().surface);
 }
 
 function status(text: string): void { $('status').textContent = text; }
 
 // ---------- speech queue ----------
-const TEXTS = new Map<string, string>(Object.values(WORLDS).flatMap((w) => collectClips(w).map((c) => [c.ref, c.text] as [string, string])));
-function textFor(ref: string): string {
-  return TEXTS.get(ref) ?? '';
+// Line_Id -> text for every clip the game can speak: world clips, system lines and exit labels.
+const TEXTS: ReadonlyMap<string, string> = new Map(
+  lineCatalog(Object.values(WORLDS), systemLinesJson as unknown as SystemLinesFile).map((l) => [l.id, l.text] as [string, string]),
+);
+
+/** Segments of one engine event (or the touch-choices notice) in the current state. */
+function segmentsOf(e: SegmentEvent): Segment[] {
+  const who = profile.name ? (profile.city ? `${profile.name}, ${ui().from} ${profile.city}.` : `${profile.name}.`) : null;
+  return segmentsFor(e, { world, node: world.nodes[s.nodeId]!, lang: s.lang, texts: TEXTS, liveName: who });
 }
 
-/** The 3 a.m. bulletin: pre-generated intro and outro; the name and city are spoken live and never leave the browser. */
-function bulletinLines(): { ref: string; text: string }[] {
-  const b = world.bulletin;
-  if (!b) return [];
-  const l = s.lang;
-  if (!profile.name) return [{ ref: b.noName[l].audio, text: b.noName[l].transcript }];
-  const who = profile.city ? `${profile.name}, ${ui().from} ${profile.city}.` : `${profile.name}.`;
-  return [{ ref: b.intro[l].audio, text: b.intro[l].transcript }, { ref: 'live:name', text: who }, { ref: b.outro[l].audio, text: b.outro[l].transcript }];
+let lastSentence: Segment[] = [];
+let audioFailureShown = false; // true from the first missing clip until Retry (R13.7: announce once)
+
+function onAudioMissing(): void {
+  if (audioFailureShown) return;
+  audioFailureShown = true;
+  status(ui().audioFailed);
+  $('btn-retry').hidden = false;
 }
 
-async function speak(lines: { ref: string; text: string }[]): Promise<void> {
+/** Waits `ms`, ending early when a newer sentence starts. Gives a caption without audio time to be read. */
+function readPause(ms: number, token: number): Promise<void> {
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    const tick = () => (token !== speechToken || performance.now() - t0 >= ms ? resolve() : void window.setTimeout(tick, 100));
+    tick();
+  });
+}
+
+/** Plays the Segments one after another. Each caption is set when its clip starts. Returns false when cut short. */
+async function speak(segments: Segment[]): Promise<boolean> {
   const token = ++speechToken;
   mixer.stopNarration();
-  narrating = lines.length > 0;
-  for (const line of lines) {
-    if (token !== speechToken) return;
-    await mixer.playNarration(line.ref, s.lang, line.text);
+  lastSentence = segments;
+  narrating = segments.length > 0;
+  const caption = $('caption');
+  for (const seg of segments) {
+    if (token !== speechToken) return false;
+    const result = await mixer.playNarration(seg.ref, s.lang, seg.text, () => {
+      if (token === speechToken) caption.textContent = seg.text;
+    });
+    if (token !== speechToken) return false;
+    if (result === 'missing') {
+      caption.textContent = seg.text;
+      onAudioMissing();
+      await readPause(Math.min(4000, 600 + seg.text.length * 45), token);
+    }
   }
-  if (token === speechToken) narrating = false;
+  narrating = false;
+  return true;
+}
+
+async function retryAudio(): Promise<void> {
+  await narration.reload();
+  audioFailureShown = false;
+  $('btn-retry').hidden = true;
+  $('surface').focus({ preventScroll: true });
+  void speak(lastSentence);
 }
 
 // ---------- effects ----------
@@ -142,13 +180,8 @@ function syncScene(): void {
 }
 
 function run(events: EngineEvent[]): void {
-  const lines: { ref: string; text: string }[] = [];
-  const captions: string[] = [];
-  const say = (ref: string, text: string) => {
-    if (!text || lines.some((l) => l.text === text)) return;
-    lines.push({ ref, text });
-    captions.push(text);
-  };
+  const segments: Segment[] = [];
+  let endCaption: string | null = null;
   $('options').hidden = true;
   for (const e of events) {
     switch (e.kind) {
@@ -157,30 +190,18 @@ function run(events: EngineEvent[]): void {
         syncScene();
         break;
       case 'play_narration':
-        say(e.ref, textFor(e.ref));
-        break;
       case 'play_hint':
-        say(e.ref, textFor(e.ref));
-        break;
       case 'announce':
-        say('sys', e.text);
+      case 'reask':
+      case 'clarify':
+      case 'bulletin':
+        segments.push(...segmentsOf(e));
         break;
       case 'play_cue':
         mixer.playCue(e.cue);
         break;
-      case 'reask':
-        say('sys', ui().reask);
-        break;
       case 'offer_options':
         showOptions(e.exitIds);
-        break;
-      case 'clarify': {
-        const labels = e.candidates.map((c) => (c.startsWith('go:') ? exitLabel(c.slice(3)) : c.replace(/^global:/, '')));
-        say('sys', `${ui().clarify} ${labels.join(` ${ui().or} `)}?`);
-        break;
-      }
-      case 'bulletin':
-        for (const line of bulletinLines()) { lines.push(line); captions.push(line.text); }
         break;
       case 'lock_open':
         break;
@@ -196,13 +217,14 @@ function run(events: EngineEvent[]): void {
         b.addEventListener('click', restart);
         $('options').replaceChildren(b);
         $('options').hidden = false;
-        captions.push(ui().ending);
+        endCaption = ui().ending;
         break;
       }
     }
   }
-  if (captions.length) $('caption').textContent = captions.join(' ');
-  void speak(lines);
+  void speak(segments).then((done) => {
+    if (done && endCaption) $('caption').textContent = endCaption;
+  });
 }
 
 function apply(intent: Intent): void {
@@ -299,7 +321,7 @@ function startTalking(): void {
     }
     if (supervisor.offerTouchChoices) {
       showOptions(availableExits(world, world.nodes[s.nodeId]!, s.intensity).map((e) => e.id));
-      void speak([{ ref: 'sys', text: ui().touchChoices }]);
+      void speak(segmentsOf({ kind: 'touch_choices' }));
     }
   });
 }
@@ -401,7 +423,6 @@ async function start(mode: 'binaural' | 'stereo'): Promise<void> {
   $('notice').hidden = true;
   $('radio').hidden = false;
   mixer.playCue('ui/static'); // static is the loading state (Req 4.2)
-  if (!(await narration.hasAudio())) status(ui().draftVoice);
   profile = { name: sanitizeName($<HTMLInputElement>('p-name').value), city: sanitizeName($<HTMLInputElement>('p-city').value) };
   localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   mixer.setNarrationStyle(world.narrationStyle);
@@ -432,6 +453,7 @@ function boot(): void {
   $('btn-lang').addEventListener('click', () => doAction({ kind: 'toggle_lang' }));
   $('btn-help').addEventListener('click', () => doAction({ kind: 'help' }));
   $('btn-repeat').addEventListener('click', () => doAction({ kind: 'repeat' }));
+  $('btn-retry').addEventListener('click', () => void retryAudio());
   const talk = $('btn-talk');
   talk.addEventListener('pointerdown', () => startTalking());
   talk.addEventListener('pointerup', () => stopTalking());

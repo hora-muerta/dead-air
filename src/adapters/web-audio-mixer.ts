@@ -10,11 +10,13 @@ import { sourcePositionAt } from '../engine/radar.ts';
 
 interface Voice { spec: SourceSpec; src: AudioBufferSourceNode; gain: GainNode; pan: PannerNode | StereoPannerNode }
 
-/** Plays narration audio files if present in the manifest, else a draft browser voice. */
+/** Loads narration clips from the Manifest. A missing clip is `null`; the Player then shows the text. */
 export interface NarrationSource {
   load(ref: string): Promise<AudioBuffer | null>;
 }
 
+/** The only ref that is spoken live by the browser voice: the player's name and city (R13.2). */
+export const LIVE_NAME = 'live:name';
 const FADE = 0.8;
 /** Simultaneous positioned voices; the quietest are dropped first so the scare never saturates. */
 export const MAX_VOICES = 8;
@@ -39,6 +41,7 @@ export class WebAudioSpatialMixer implements SpatialMixer {
   private staticGain!: GainNode;
   private raf = 0;
   private narrationDone: (() => void) | null = null;
+  private narrationGen = 0;
 
   constructor(private narrationSource: NarrationSource | null = null) {}
 
@@ -221,27 +224,41 @@ export class WebAudioSpatialMixer implements SpatialMixer {
     if (!this.raf && next.some((v) => v.spec.orbit) && typeof requestAnimationFrame !== 'undefined') this.raf = requestAnimationFrame(this.animate);
   }
 
-  async playNarration(ref: string, lang: Lang, text: string): Promise<void> {
+  /**
+   * Plays one Segment. Clips go through narrIn (the Narration_Chain of the active station). Only the ref
+   * 'live:name' reaches speechSynthesis (R13.2, R13.3). Returns 'missing' when there is no clip to play
+   * (R13.7); the caller then shows the text. `onStart` fires when the sound starts, so the caption can follow it.
+   */
+  async playNarration(ref: string, lang: Lang, text: string, onStart: () => void = () => {}): Promise<'played' | 'missing'> {
     this.stopNarration();
+    const gen = this.narrationGen;
     const ctx = this.ctx;
-    if (!ctx) return;
-    const duck = (on: boolean) => this.ambBus.gain.setTargetAtTime(on ? 0.45 : 1, ctx.currentTime, 0.3);
-    const file = this.narrationSource ? await this.narrationSource.load(ref).catch(() => null) : null;
+    const live = ref === LIVE_NAME;
+    let file: AudioBuffer | null = null;
+    if (!live) {
+      if (!ctx) return 'missing';
+      file = this.narrationSource ? await this.narrationSource.load(ref).catch(() => null) : null;
+      if (gen !== this.narrationGen) return 'played'; // stopped while loading: neither played nor missing
+      if (!file) return 'missing';
+    }
+    const duck = (on: boolean) => { if (ctx) this.ambBus.gain.setTargetAtTime(on ? 0.45 : 1, ctx.currentTime, 0.3); };
     duck(true);
     this.setStatic(true);
     try {
-      if (file) {
+      if (live) {
+        onStart();
+        await speakLiveName(text, lang, (cancel) => { this.narrationDone = cancel; });
+      } else {
         await new Promise<void>((resolve) => {
-          const src = ctx.createBufferSource();
+          const src = ctx!.createBufferSource();
           src.buffer = file;
           src.connect(this.narrIn);
           this.narration = src;
           this.narrationDone = resolve;
           src.onended = () => resolve();
           src.start();
+          onStart();
         });
-      } else {
-        await speakDraft(text, lang, (cancel) => { this.narrationDone = cancel; });
       }
     } finally {
       this.narration = null;
@@ -249,9 +266,11 @@ export class WebAudioSpatialMixer implements SpatialMixer {
       this.setStatic(false);
       duck(false);
     }
+    return 'played';
   }
 
   stopNarration(): void {
+    this.narrationGen++;
     try { this.narration?.stop(); } catch { /* already stopped */ }
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     this.narrationDone?.();
@@ -293,11 +312,13 @@ export class WebAudioSpatialMixer implements SpatialMixer {
   }
 }
 
-/** Draft voice for development before the TTS pipeline runs: the browser's speechSynthesis. */
-export function speakDraft(text: string, lang: Lang, onCancel: (c: () => void) => void): Promise<void> {
+/**
+ * Speaks the player's name and city with the browser voice. This is the only call to speechSynthesis (R13.3).
+ * Local voices only (R13.13); with none, nothing is spoken and the text stays in #caption.
+ */
+export function speakLiveName(text: string, lang: Lang, onCancel: (c: () => void) => void): Promise<void> {
   return new Promise((resolve) => {
     if (typeof speechSynthesis === 'undefined' || !text) { resolve(); return; }
-    // Local voices only (R13.13). With none, speak nothing: the text stays in #caption.
     const voice = pickLocalVoice(speechSynthesis.getVoices(), lang);
     if (!voice) { resolve(); return; }
     const u = new SpeechSynthesisUtterance(text);
@@ -315,11 +336,19 @@ export function speakDraft(text: string, lang: Lang, onCancel: (c: () => void) =
 /** Loads narration audio from public/audio/manifest.json when the pipeline has produced it. */
 export class ManifestNarration implements NarrationSource {
   private manifest: Promise<Map<string, string>>;
-  constructor(private readonly ctx: () => AudioContext | null, base = './audio/') {
-    this.manifest = fetch(`${base}manifest.json`)
+  constructor(private readonly ctx: () => AudioContext | null, private readonly base = './audio/') {
+    this.manifest = this.fetchManifest();
+  }
+  private fetchManifest(cache?: RequestCache): Promise<Map<string, string>> {
+    return fetch(`${this.base}manifest.json`, cache ? { cache } : undefined)
       .then((r) => (r.ok ? r.json() : []))
       .then((entries: { ref: string; file: string }[]) => new Map(entries.map((e) => [e.ref, e.file])))
-      .catch(() => new Map());
+      .catch(() => new Map<string, string>());
+  }
+  /** Requests the Manifest again (the Retry control, R13.7). */
+  reload(): Promise<void> {
+    this.manifest = this.fetchManifest('no-store');
+    return this.manifest.then(() => undefined);
   }
   async hasAudio(): Promise<boolean> {
     return (await this.manifest).size > 0;
