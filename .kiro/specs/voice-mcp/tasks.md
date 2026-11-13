@@ -2,23 +2,23 @@
 
 ## Overview
 
-Ten tasks in the owner's order. Task 1 closes the live privacy leak of the player's name. Then come the Line_Catalog, the env file, single-line builds, the MCP server, the render lifecycle, the Player change, the release gate, the docs with a manual acceptance test, and the render of the system lines. Everything is TypeScript on Node 22.18 or newer. No npm package is added.
+Ten tasks in the owner's order. Task 1 closes the live privacy leak: every browser-voice use is limited to voices that run on the device. Then come the Line_Catalog, the env file, single-line builds, the MCP server, the render lifecycle, the Player change, the release gate, the docs with a manual acceptance test, and the render of the system lines. Everything is TypeScript on Node 22.18 or newer. No npm package is added.
 
 **After every task:** add one line at the top of the list in `docs/kiro-journal.md` (newest first: date, mode, model, what changed) and an entry in `.private/MEMORIA-KIRO.md` (R14.10). Every rendered Line_Id is recorded as "needs human listen" in the task notes and the journal line (R14.8). No file calls a clip verified (R14.9).
 
 ## Tasks
 
-- [ ] 1. Privacy fix: local voice only, and only for the player's name
-  - [ ] 1.1 Add `pickLocalVoice` and replace `speakDraft` with `speakLiveName`
+- [ ] 1. Privacy fix: browser voice limited to local voices
+  - [ ] 1.1 Add `pickLocalVoice` and use it for every browser-voice call
     - New `src/adapters/local-voice.ts`: pure `pickLocalVoice(voices, lang)` returns the first voice with `localService === true` whose `lang` starts with the active language, else null (also while `getVoices()` is still empty). No fallback to the default voice.
-    - `src/adapters/web-audio-mixer.ts`: rename `speakDraft` to `speakLiveName` and call it only for `ref === 'live:name'`. When `pickLocalVoice` returns null, speak nothing; the name shows only in `#caption` (polite live region, set with `textContent`).
-    - Any other ref without a clip no longer reaches `speechSynthesis`. Until task 7 it shows as caption only.
-    - _Requirements: R13.2, R13.3, R13.13_
+    - `src/adapters/web-audio-mixer.ts`: `speakDraft` keeps its name and its callers for now, but it picks its voice only with `pickLocalVoice`. When it returns null, `speakDraft` speaks nothing and the text shows only in `#caption` (polite live region, set with `textContent`). This applies to every ref, `live:name` and system sentences alike, so no text leaves the device.
+    - System sentences keep using the local browser voice until task 7.3 removes it, so the game stays audible meanwhile.
+    - _Requirements: R13.13_
   - [ ] 1.2 Write `test/local-voice.test.ts` (example tests)
     - Fake voice list with a remote voice first and a local one second: the local one is chosen.
-    - Only remote voices: `speechSynthesis.speak` is not called and the caption shows the name.
-    - A ref other than `live:name` with no clip never calls `speechSynthesis.speak`.
-    - _Requirements: R13.2, R13.3, R13.13_
+    - Only remote voices: `speechSynthesis.speak` is not called and the caption shows the text. This holds for `live:name` and for a system sentence.
+    - A local voice for another language only: nothing is spoken.
+    - _Requirements: R13.13_
 
 - [ ] 2. Line_Catalog, system lines and id check
   - [ ] 2.1 Add `story/system-lines.json` and the spoken exit phrases
@@ -126,14 +126,14 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak of the playe
     - Pure `segmentsFor(event, ctx)` returning `{ ref, text }[]`, following the design's mapping table (options with number words and exit labels, intensity, re-ask, clarify with `sys/or` and `sys/cmd/*`, touch-choices; bulletin unchanged).
     - _Requirements: R13.1, R13.5, R13.9_
   - [ ] 7.3 Play Segments in order with captions and the failure path
-    - `src/adapters/web-audio-mixer.ts`: `playNarration` returns `played` or `missing` and takes an `onStart` callback; system clips go through `narrIn`; add `ManifestNarration.reload()`.
+    - `src/adapters/web-audio-mixer.ts`: `playNarration` returns `played` or `missing` and takes an `onStart` callback; system clips go through `narrIn`; add `ManifestNarration.reload()`. Rename `speakDraft` to `speakLiveName` and call it only for `ref === 'live:name'`; no system sentence reaches `speechSynthesis` any more, whether or not a clip is missing. It keeps using `pickLocalVoice` from task 1.
     - `src/player/main.ts`: `speak()` plays the Segments one after another and sets the caption to each Segment's text when it starts (`textContent`). On the first `missing` since the last Retry: caption shows the text, one polite announce in `#status`, `#btn-retry` shown. Retry reloads the Manifest, hides the button and replays the last sentence. Build the text map from `story/system-lines.json`. Remove the `draftVoice` `status()` call.
     - `index.html`: `#btn-retry`, a real `<button>`, hidden by default, reachable by keyboard and screen reader.
     - `src/player/i18n.ts`: remove `reask`, `clarify`, `or`, `touchChoices` and `draftVoice`; add `audioFailed` and `retry` in en and es.
-    - _Requirements: R13.1, R13.2, R13.4, R13.5, R13.7, R13.8_
+    - _Requirements: R13.1, R13.2, R13.3, R13.4, R13.5, R13.7, R13.8, R13.13_
   - [ ] 7.4 Write Player tests
     - `test/voice-lines.test.ts`: for all stations, nodes, intensities 1 to 3, both languages and every allowed intent, every Segment from `segmentsFor` except `live:name` is a Line_Catalog entry. The release gate of task 8 then requires a Manifest clip for each.
-    - `test/player-units.test.ts`: one example per row of the mapping table; a missing clip shows the caption, announces once, shows Retry and never calls `speechSynthesis`.
+    - `test/player-units.test.ts`: one example per row of the mapping table; a missing clip shows the caption, announces once, shows Retry and never calls `speechSynthesis`: no ref other than `live:name` reaches `speechSynthesis`, with or without a clip.
     - _Requirements: R13.1, R13.2, R13.5, R13.7, R13.9_
 
 - [ ] 8. Release gate and repository hygiene
@@ -182,7 +182,7 @@ Ten tasks in the owner's order. Task 1 closes the live privacy leak of the playe
 - Tests need no GPU, no ZONOS3 and no network (R14.2).
 - No npm package is added (R14.6). The MCP SDK appears only as the fallback in 9.3.
 - `tools/zonos3/serve.sh` already deletes the token on `stop`, creates a new 256-bit token readable only by its user, and passes it as `ZONOS3_ACCESS_TOKEN` (R8.3, R8.6, R8.7). No change is planned; 9.3 confirms the server side.
-- After task 1, system sentences are caption-only (polite live region) until their clips are rendered in task 10. After task 8, `build:replay` fails on purpose until task 10.
+- After task 1, the browser voice is used only through `pickLocalVoice`, so no text leaves the device. System sentences still use it, when a local voice exists, until task 7.3 removes it. From task 7.3, system sentences are caption-only (polite live region) until their clips are rendered in task 10. After task 8, `build:replay` fails on purpose until task 10.
 - A Human_Listen is recorded with the Line_Id, the date (YYYY-MM-DD) and the outcome (`accepted` or `rejected`) in the task notes and the journal line (R14.11).
 
 ## Task Dependency Graph
