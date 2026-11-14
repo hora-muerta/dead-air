@@ -54,9 +54,16 @@ npm ci
 npm test              # unit and property tests
 npm run validate:world
 npm run check:content
-npm run setup:tts && npm run build:audio   # optional: re-render narration (CPU, ~3 min)
+npm run setup:tts && npm run build:audio   # optional: render lines that need audio (see below)
 npm run build:replay  # static bundle in dist/
 ```
+
+The 300 clips in `public/audio/` are committed, so you only need the audio steps after a line's text changes.
+`npm run setup:tts` installs Piper (CPU) and its two narrator voices into `tools/`; it needs `uv`. It does not install
+ZONOS3. `npm run build:audio` renders only the lines that are missing or out of date. When the ZONOS3 server is
+running on 127.0.0.1:1919, it renders them on the GPU with the host voices. Otherwise it falls back to Piper on the
+CPU. Piper clips are drafts: `npm run check:coverage` still lists them, so `build:replay` fails until they are
+re-rendered with ZONOS3. ZONOS3 setup and the start and stop commands are in `tools/zonos3/README.md`.
 
 ## Credits
 Third-party tools, voices and their licenses: `THIRD_PARTY.md`. Decisions: `docs/decisions.md`. Story: `docs/story-bible.md`.
