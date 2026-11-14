@@ -46,6 +46,9 @@ Kiroween 2026 entry, Costume Contest category. **Use headphones.**
 - Property-based tests (fast-check) implement each correctness property; `npm test` runs them.
 
 ## Develop
+Contributors: read [CONTRIBUTING.md](CONTRIBUTING.md) before your first change. It covers setup, the `.kiro` folder,
+branches, commit identity, the public-safe rules and audio.
+
 ```bash
 npm ci
 npm test              # unit and property tests
