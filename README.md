@@ -36,8 +36,11 @@ Kiroween 2026 entry, Costume Contest category. **Use headphones.**
 - **Locks the engine decides.** A spoken or typed answer opens a lock only if it contains the authored answer; a model
   never sees answers. An attack corpus in English and Spanish tries to talk its way through every lock.
 - **Pre-generated narration with ZONOS3-Mini.** The host's voice is designed from a text description (VoxCPM2) and
-  rendered on our own GPU with ZONOS3-Mini (`tools/zonos3/README.md`). `npm run build:audio` renders every line offline, normalizes loudness, and refuses any
-  clip over 90 s or outside -19 to -15 LUFS, or any voice not licensed in `THIRD_PARTY.md`.
+  rendered on our own GPU with ZONOS3-Mini (`tools/zonos3/README.md`). `npm run build:audio` renders only the lines that
+  are missing or out of date, on this machine with no internet access (it calls ZONOS3 on loopback only). It uses the GPU
+  when the ZONOS3 server is running, and Piper on the CPU otherwise. Every clip is loudness-normalized, and the build
+  refuses any clip over 90 s or outside -19 to -15 LUFS, and any voice that `THIRD_PARTY.md` does not list. A person
+  checks the license of each voice there.
 
 ## How Kiro was used
 - Spec-driven: `.kiro/specs/dead-air-story-engine/` holds requirements, design (with 17 correctness properties) and
