@@ -1263,7 +1263,9 @@ describe('voice-mcp lifecycle and render_line (task 6.3)', () => {
       mkdirSync(join(root, 'zonos'));
       for (const f of ['tower', 'maze', 'booth', 'cast', 'system-lines']) copyFileSync(join(REPO, `story/${f}.json`), join(root, `story/${f}.json`));
       copyFileSync(join(REPO, 'THIRD_PARTY.md'), join(root, 'THIRD_PARTY.md'));
-      copyFileSync(join(REPO, 'audio-cache/index.json'), join(root, 'audio-cache/index.json'));
+      // audio-cache/ is local and ignored by git, so the fixture writes an empty Cache_Index. The render checks read the
+      // Manifest only, and build-audio treats a missing or empty index as {}.
+      writeFileSync(join(root, 'audio-cache/index.json'), '{}\n');
       for (const f of ['host_en', 'host_es']) writeFileSync(join(root, `story/voices/${f}.wav`), 'dummy reference');
       cpSync(join(REPO, 'public/audio'), join(root, 'public/audio'), { recursive: true });
     });
