@@ -31,20 +31,23 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 - **Radio_UI**: the visible and screen-reader-facing part of the Player: the cabinet, Dial, Intensity_Knob, control
   buttons, Game_Surface, Option_List, Say_Form, Caption_Area, Live_Region, Notice_Screen and Credits_Screen.
 - **Engine**: the pure module `src/engine/step.ts` (`initialState`, `step`, `resolveUtterance`).
-- **Intent**: one value the Radio_UI sends to the Engine, from the list in front contract section 2: `turn`, `advance`,
-  `go`, `act`, `listen`, `repeat`, `menu`, `help`, `set_lang`, `set_intensity`, `answer`, `none`, `tick`.
+- **Intent**: one value of the `Intent` union in `src/engine/step.ts`: `turn`, `advance`, `go`, `act`, `listen`,
+  `repeat`, `menu`, `help`, `set_lang`, `set_intensity`, `ambiguous`, `none`, `tick`, `answer`. Front contract
+  section 2 lists the same values except `ambiguous`, which `resolveUtterance` can return. There is no Station or
+  tune Intent: a Station switch is handled by the Radio_UI (Requirement 2) and sends no Intent.
 - **Engine_Event**: one entry of `s.events` after a call to `step`, from the table in front contract section 3.
 - **Mixer**: the audio graph behind the `SpatialMixer` interface in `src/adapters/web-audio-mixer.ts`.
 - **Station**: one story on the Dial. The three Stations are the Tower (88.3, `story/tower.json`), the Mirror Maze
   (94.7, `story/maze.json`) and the Booth (101.1, `story/booth.json`). `world.dial` holds the frequency.
 - **Dial**: the tube-radio station selector of the Radio_UI. Each Station is one selectable option on the Dial.
+  Selecting a Station on the Dial sends no Intent to the Engine.
 - **Needle**: the decorative pointer on the Dial that shows the selected frequency.
 - **Static_Cue**: the Mixer cue `ui/static`, played with `mixer.playCue('ui/static')`.
 - **Loading_State**: the period between a request for a Station or a narration clip and the moment the requested audio
   starts or the Mixer reports `missing`.
 - **Intensity**: the fear ceiling level, an integer from 1 to 3 (from `dead-air-story-engine`).
 - **Intensity_Knob**: the Radio_UI control that sets Intensity by sending the `set_intensity` Intent.
-- **Intensity_Ceiling**: the highest Intensity the Intensity_Knob can select, 3 by default.
+- **Intensity_Ceiling**: the highest Intensity the Intensity_Knob can select, fixed at 3.
 - **Sound_Radar**: the function `soundRadar(world, s, time)` in `src/engine/radar.ts`, which returns one Blip per
   sound source.
 - **Blip**: one Sound_Radar entry: `id`, `soundRef`, `azimuthDeg`, `elevationDeg`, `distance`, `gain`, `moving`.
@@ -78,16 +81,19 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 
 #### Acceptance Criteria
 
-1. WHEN the player activates a Radio_UI control that maps to an Intent (a button, a Dial or Intensity_Knob change, a key or a gesture), THE Radio_UI SHALL send exactly one Intent, chosen from the list in front contract section 2, to the Engine through one call to `step(world, s, intent)`.
+1. WHEN the player activates a Radio_UI control that maps to an Intent (a button, an Intensity_Knob change, a key or a gesture), THE Radio_UI SHALL send exactly one Intent, as defined in the Glossary, to the Engine through one call to `step(world, s, intent)`.
 2. WHEN the player submits text through the Say_Form or a speech recognition result arrives, THE Radio_UI SHALL obtain the Intent by calling `resolveUtterance(world, s, text, matchUtterance)` with the submitted or recognized text, and SHALL pass the returned Intent to `step` with no change to its type or fields.
 3. IF the text submitted through the Say_Form is empty or contains only whitespace, THEN THE Radio_UI SHALL send no Intent, SHALL keep the current state `s` unchanged and SHALL keep focus in the Say_Form.
 4. WHEN a call to `step` returns, THE Radio_UI SHALL replace its current state with the returned state and SHALL process every Engine_Event in `s.events` exactly once, in array order, before it sends the next Intent, as described in front contract section 3.
-5. THE Radio_UI SHALL change game state only by replacing `s` with the value that `step` returns, and SHALL never write to fields of `s` or decide a scene, exit, lock result or ending itself.
-6. WHILE the radio is shown, no narration, hint or bulletin clip is playing, and the Notice_Screen and Credits_Screen are closed, THE Radio_UI SHALL send one `{ type: 'tick', dtSec: 1 }` Intent every 1 second (±100 ms), and SHALL send no extra `tick` Intents to make up for time when ticks were not being sent.
-7. WHEN a narration, hint or bulletin clip starts playing, THE Radio_UI SHALL stop sending `tick` Intents until no clip is playing.
-8. THE Radio_UI SHALL map keys and gestures to Intents only through `src/adapters/touch-keyboard.ts`. A key or gesture that has no mapping there SHALL produce no Intent.
-9. WHEN the Radio_UI receives a `set_scene` or `set_listener` Engine_Event, THE Radio_UI SHALL call `mixer.setListener(node.position, s.facingDeg)` and `mixer.setSources(node.sources)` for the current node of the returned state, before it processes the next Engine_Event in `s.events`.
-10. IF `s.events` contains an Engine_Event type that is not in front contract section 3, THEN THE Radio_UI SHALL skip that Engine_Event, SHALL continue with the remaining Engine_Events in array order, and SHALL keep the returned state.
+5. WHEN a game starts with no saved state on the first start from the Notice_Screen or on a Station switch, THE Radio_UI SHALL build the starting state as `initialState(world, lang, playerName)` with no other change.
+6. WHEN the player restarts the current Station, THE Radio_UI SHALL build the starting state as `initialState(world, lang, playerName)` with `intensity` set to the Intensity_Knob level.
+7. WHEN a game starts from a saved state on the first start from the Notice_Screen or on a Station switch, THE Radio_UI SHALL build the restored state from the saved state with `lang` and `playerName` set to the current values and `events` set to empty, and SHALL keep the saved `intensity`.
+8. WHILE a game state exists, THE Radio_UI SHALL change `s` only by building a state under criteria 5 to 7 or by replacing `s` with the value that `step` returns, and SHALL never write to fields of `s` or decide a scene, exit, lock result or ending itself.
+9. WHILE the radio is shown, no narration, hint or bulletin clip is playing, and the Notice_Screen and Credits_Screen are closed, THE Radio_UI SHALL send one `{ type: 'tick', dtSec: 1 }` Intent every 1 second (±100 ms), and SHALL send no extra `tick` Intents to make up for time when ticks were not being sent.
+10. WHEN a narration, hint or bulletin clip starts playing, THE Radio_UI SHALL stop sending `tick` Intents until no clip is playing.
+11. THE Radio_UI SHALL map keys and gestures to Intents only through `src/adapters/touch-keyboard.ts`. A key or gesture that has no mapping there SHALL produce no Intent.
+12. WHEN the Radio_UI receives a `set_scene` or `set_listener` Engine_Event, THE Radio_UI SHALL call `mixer.setListener(node.position, s.facingDeg)` and `mixer.setSources(node.sources)` for the current node of the returned state, before it processes the next Engine_Event in `s.events`.
+13. IF `s.events` contains an Engine_Event type that is not in front contract section 3, THEN THE Radio_UI SHALL skip that Engine_Event, SHALL continue with the remaining Engine_Events in array order, and SHALL keep the returned state.
 
 ### Requirement 2: Tube-radio dial
 
@@ -101,12 +107,14 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 4. WHEN the Dial has keyboard focus and the player presses the Left Arrow or Up Arrow key, THE Dial SHALL move the selection and focus to the Station with the next lower frequency. From the lowest-frequency Station, the selection SHALL wrap to the highest-frequency Station.
 5. WHEN the player selects a Station other than the one already selected, THE Radio_UI SHALL call `mixer.init(world.acoustics)` and then `mixer.setNarrationStyle(world.narrationStyle)`, both with the values of the newly selected Station. If the player re-selects the Station that is already selected, THE Radio_UI SHALL make neither call.
 6. WHEN the player selects a Station other than the one already selected while a narration, hint or bulletin clip is playing, THE Radio_UI SHALL call `mixer.stopNarration()` before it calls `mixer.init`. No clip from the previous Station SHALL be audible after the new Station's `mixer.init` call.
-7. WHEN the player selects a Station, THE Radio_UI SHALL put one text into the Live_Region that contains the Station frequency and title. It SHALL put that text there once per selection, in the current locale.
-8. WHEN the Radio_UI receives a `show_menu` Engine_Event, THE Radio_UI SHALL show the Dial and move keyboard focus to the option of the currently selected Station.
-9. WHEN the Radio_UI receives an `ending` Engine_Event, THE Radio_UI SHALL show an end screen with a focusable native button that selects the next Station. The next Station is the one with the next higher frequency than the current Station, wrapping from 101.1 to 88.3. The button's accessible name SHALL contain that Station's frequency and title.
-10. WHILE the Radio_UI is showing the radio, THE Dial SHALL accept a Station change by keyboard, pointer and touch in every play state. This includes while a narration, hint or bulletin clip is playing, while a lock is waiting for an answer, and while the Option_List is shown (story-engine requirement 19.4).
-11. IF the story file of the selected Station cannot be loaded, THEN THE Radio_UI SHALL keep the previously selected Station selected and its game state unchanged, put a text in the Live_Region saying the Station could not be tuned, and keep the Dial operable for another selection.
-12. THE Needle SHALL be hidden from assistive technology and SHALL contain no focusable element.
+7. WHEN the player selects a Station other than the one already selected, THE Radio_UI SHALL start that Station's game from its saved state if one exists, as in Requirement 1.7, or else from `initialState(world, lang, playerName)`, as in Requirement 1.5, and SHALL send no Intent for the Station switch itself.
+8. WHEN a Station switch restored a saved state under criterion 7, THE Radio_UI SHALL then send one `repeat` Intent so that the current line plays again.
+9. WHEN the player selects a Station, THE Radio_UI SHALL put one text into the Live_Region that contains the Station frequency and title. It SHALL put that text there once per selection, in the current locale.
+10. WHEN the Radio_UI receives a `show_menu` Engine_Event, THE Radio_UI SHALL show the Dial and move keyboard focus to the option of the currently selected Station.
+11. WHEN the Radio_UI receives an `ending` Engine_Event, THE Radio_UI SHALL show an end screen with a focusable native button that selects the next Station. The next Station is the one with the next higher frequency than the current Station, wrapping from 101.1 to 88.3. The button's accessible name SHALL contain that Station's frequency and title.
+12. WHILE the Radio_UI is showing the radio, THE Dial SHALL accept a Station change by keyboard, pointer and touch in every play state. This includes while a narration, hint or bulletin clip is playing, while a lock is waiting for an answer, and while the Option_List is shown (story-engine requirement 19.4).
+13. IF the story file of the selected Station cannot be loaded, THEN THE Radio_UI SHALL keep the previously selected Station selected and its game state unchanged, put a text in the Live_Region saying the Station could not be tuned, and keep the Dial operable for another selection.
+14. THE Needle SHALL be hidden from assistive technology and SHALL contain no focusable element.
 
 ### Requirement 3: Static as the loading state
 
@@ -116,14 +124,17 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 
 1. WHEN a Loading_State starts, because the player selects a Station on the Dial or the Radio_UI calls `mixer.playNarration` for a narration clip, THE Radio_UI SHALL call `mixer.playCue('ui/static')` exactly once for that Loading_State.
 2. THE Radio_UI SHALL use the Static_Cue as the only loading indicator, with no spinner, no progress bar, no progress percentage and no loading animation in any state.
-3. WHEN a Loading_State starts, THE Radio_UI SHALL put one loading text from UI_Strings, in the current locale, in the Live_Region, so that a player who cannot hear the Static_Cue knows that audio is loading.
-4. WHEN the Mixer calls the `onStart` callback of `playNarration` or returns `missing`, THE Radio_UI SHALL end the current Loading_State and SHALL start no second Static_Cue for that Loading_State.
-5. IF the Mixer returns `missing` for a narration clip, THEN THE Radio_UI SHALL show the transcript of that clip in the Caption_Area in the current locale, announce the audio failure message from UI_Strings exactly once for that failure through the Live_Region, and show a focusable Retry button that is a native button reachable by the Tab key.
-6. IF the Mixer returns `missing` for a narration clip, THEN THE Radio_UI SHALL leave the Engine state unchanged and SHALL keep every Intent available through the keyboard, touch, the Option_List and the Say_Form while the Retry button is shown.
-7. WHEN the player activates the Retry button, THE Radio_UI SHALL request the same narration clip from the Mixer in the current locale, start a new Loading_State as in criteria 1 and 3, and hide the Retry button once the Mixer calls `onStart` for that clip.
-8. WHEN a new Loading_State starts while another Loading_State is active (for example, a Station change before the pending clip calls `onStart`), THE Radio_UI SHALL end the prior Loading_State before the new Loading_State starts.
-9. WHEN a new Loading_State starts while another Loading_State is active, THE Radio_UI SHALL start exactly one new Loading_State, with one Static_Cue as in criterion 1.
-10. THE Radio_UI SHALL keep at most one Static_Cue playing at any time.
+3. WHEN the player selects a Station other than the one already selected, THE Radio_UI SHALL put one loading text from UI_Strings, in the current locale, in the Live_Region, so that a player who cannot hear the Static_Cue knows that audio is loading.
+4. WHEN 500 ms have passed since the Radio_UI called `mixer.playNarration` for a narration clip and the Mixer has neither called `onStart` nor returned `missing` for that clip, THE Radio_UI SHALL put one loading text from UI_Strings, in the current locale, in the Live_Region.
+5. THE Radio_UI SHALL put a loading text in the Live_Region only in the cases of criteria 3 and 4.
+6. THE Radio_UI SHALL put at most one loading text in the Live_Region per Loading_State.
+7. WHEN the Mixer calls the `onStart` callback of `playNarration` or returns `missing`, THE Radio_UI SHALL end the current Loading_State and SHALL start no second Static_Cue for that Loading_State.
+8. IF the Mixer returns `missing` for a narration clip, THEN THE Radio_UI SHALL show the transcript of that clip in the Caption_Area in the current locale, announce the audio failure message from UI_Strings exactly once for that failure through the Live_Region, and show a focusable Retry button that is a native button reachable by the Tab key.
+9. IF the Mixer returns `missing` for a narration clip, THEN THE Radio_UI SHALL leave the Engine state unchanged and SHALL keep every Intent available through the keyboard, touch, the Option_List and the Say_Form while the Retry button is shown.
+10. WHEN the player activates the Retry button, THE Radio_UI SHALL request the same narration clip from the Mixer in the current locale, start a new Loading_State as in criterion 1, with the loading text rules of criteria 4 to 6, and hide the Retry button once the Mixer calls `onStart` for that clip.
+11. WHEN a new Loading_State starts while another Loading_State is active (for example, a Station change before the pending clip calls `onStart`), THE Radio_UI SHALL end the prior Loading_State before the new Loading_State starts.
+12. WHEN a new Loading_State starts while another Loading_State is active, THE Radio_UI SHALL start exactly one new Loading_State, with one Static_Cue as in criterion 1.
+13. THE Radio_UI SHALL keep at most one Static_Cue playing at any time.
 
 ### Requirement 4: Intensity knob
 
@@ -131,21 +142,18 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 
 #### Acceptance Criteria
 
-1. THE Intensity_Knob SHALL offer exactly three Intensity levels, 1, 2 and 3, in ascending order, and SHALL offer no level above 3 or below 1.
-2. WHEN a new game starts with no saved state, or with a saved state that the Engine rejects as invalid, THE Intensity_Knob SHALL be set to Intensity 1.
+1. THE Intensity_Knob SHALL offer exactly the Intensity levels 1, 2 and 3, in ascending order.
+2. WHEN a game starts from `initialState` on the first start from the Notice_Screen or on a Station switch (no saved state, or a saved state that the Engine rejects as invalid), THE Intensity_Knob SHALL show Intensity 1, the value that `initialState` sets. Today `start()` in `src/player/main.ts` sets the knob this way, but `tune()` does not; this criterion requires it on a Station switch too.
 3. WHEN the player changes the Intensity_Knob to a level that differs from the Intensity of the current game state, THE Radio_UI SHALL send exactly one `set_intensity` Intent whose level equals the selected level.
-4. IF a requested Intensity is above the Intensity_Ceiling or below 1, THEN THE Radio_UI SHALL clamp the value to the nearest level in the range 1 to 3 before sending the `set_intensity` Intent, and SHALL show the clamped level on the Intensity_Knob.
-5. WHEN a saved state is restored, THE Intensity_Knob SHALL show the Intensity of the restored state before the first narration of that state plays.
+4. IF a requested Intensity is above the Intensity_Ceiling or below 1, THEN THE Radio_UI SHALL clamp the value to the nearest allowed level (1 to the Intensity_Ceiling) before sending the `set_intensity` Intent, and SHALL show the clamped level on the Intensity_Knob.
+5. WHEN a saved state is restored on the first start from the Notice_Screen or on a Station switch, THE Intensity_Knob SHALL show the Intensity of the restored state before the first narration of that state plays. Today `start()` in `src/player/main.ts` sets the knob this way, but `tune()` does not; this criterion requires it on a Station switch too.
 6. THE Intensity_Knob SHALL expose to assistive technology its label (the `intensity` UI_String), its current level as a number from 1 to 3, and the text description of that level from the `intensityText` UI_Strings in the current locale.
 7. WHEN the Intensity_Knob has keyboard focus and the player presses an arrow key, THE Intensity_Knob SHALL move the selection by exactly one level, with Right and Up raising the level and Left and Down lowering it, and SHALL leave the level unchanged at 1 when lowering and at the Intensity_Ceiling when raising.
 8. THE Intensity_Knob SHALL be a native interactive element that is reachable by the Tab key and that is operable by touch, where a touch selection of a level has the same effect as selecting that level by keyboard.
 9. WHEN a `step` call with a `set_intensity` Intent returns, THE Intensity_Knob SHALL show the Intensity of the returned state, and THE Radio_UI SHALL put the Engine's `announce` text for the new level in the Live_Region.
-10. IF the player changes the Intensity_Knob before a game state exists, THEN THE Radio_UI SHALL send no Intent, and SHALL use the selected level as the starting Intensity when the game starts.
-11. WHEN the player switches the locale, THE Intensity_Knob SHALL keep its current level and SHALL update its label and level description to the new locale.
-12. THE Intensity_Knob SHALL keep the three levels 1, 2 and 3 visible in every state.
-13. IF the Intensity_Ceiling is below 3, THEN THE Intensity_Knob SHALL show every level above the Intensity_Ceiling as disabled.
-14. IF the Intensity_Ceiling is below 3, THEN THE Intensity_Knob SHALL make every level above the Intensity_Ceiling unselectable by keyboard, pointer and touch.
-15. IF the Intensity_Ceiling is below 3 and a requested Intensity is above the Intensity_Ceiling, THEN THE Radio_UI SHALL clamp the value to the Intensity_Ceiling, as in criterion 4, before sending the `set_intensity` Intent.
+10. IF the player changes the Intensity_Knob before a game state exists, THEN THE Radio_UI SHALL send no Intent, and SHALL replace the knob level with the Intensity of the starting or restored state when the game starts, under criteria 2 and 5.
+11. WHEN the player restarts the current Station, THE Radio_UI SHALL copy the Intensity_Knob level into the starting state, as in Requirement 1.6, and SHALL copy the Intensity_Knob level into no other starting or restored state.
+12. WHEN the player switches the locale, THE Intensity_Knob SHALL keep its current level and SHALL update its label and level description to the new locale.
 
 ### Requirement 5: Sound radar visualizer
 
@@ -163,7 +171,6 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 8. IF `soundRadar` returns an empty list, THEN THE Visualizer SHALL draw no Blip marks, SHALL keep the rest of the Radio_UI working unchanged, and SHALL show no error to the player.
 9. WHILE the Notice_Screen or the Credits_Screen is shown in place of the radio, THE Visualizer SHALL make no `soundRadar` calls and SHALL draw no Blip marks.
 10. WHEN the player selects a different Station on the Dial, THE Visualizer SHALL draw no marks from the previous Station after the first frame that follows the change.
-11. WHILE the radio is not shown or Reduced_Motion is on, THE Visualizer SHALL treat the one-mark-per-Blip rule of criterion 1 as not applicable, so that the number of drawn marks is not bound to the number of Blips (criterion 9 and Requirement 7.2 govern those states).
 
 ### Requirement 6: Captions
 
@@ -297,7 +304,7 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 10. THE Credits_Screen SHALL show the Credit_Line in English in every locale. Every other Credits_Screen label that comes from UI_Strings SHALL be shown in the current locale.
 11. WHEN the player closes the Credits_Screen, whether it was opened from the radio or from the Notice_Screen, THE Radio_UI SHALL resume any clip that was paused when the Credits_Screen opened, from the position where it paused.
 12. THE Credits_Screen close button SHALL be a native button with a visible text label from UI_Strings in the current locale, and it SHALL be reachable with the Tab key from inside the Credits_Screen.
-13. WHEN the player closes the Credits_Screen after it was opened from the radio, THE Radio_UI SHALL resume sending one `tick` Intent per second under the same conditions as Requirement 1.6, after any paused clip has resumed under criterion 11.
+13. WHEN the player closes the Credits_Screen after it was opened from the radio, THE Radio_UI SHALL resume sending one `tick` Intent per second under the same conditions as Requirement 1.9, after any paused clip has resumed under criterion 11.
 
 ### Requirement 14: Locales
 
@@ -323,15 +330,19 @@ resolve each before or during design.
    (`#caption` and `#status`, both `aria-live="polite"`). Requirement 8.2 follows the rule. Should captions live in a
    non-live Caption_Area while all announcements go through one Live_Region, or should `#caption` be the Live_Region?
 2. **Hard ceiling value.** The product steering says the knob has a hard ceiling; the contract says `set_intensity`
-   takes 1 to 3. This spec assumes the ceiling is 3. Is there a lower ceiling for the public demo, or per Station?
+   takes 1 to 3. The Intensity_Ceiling is fixed at 3 today. A lower ceiling (for the public demo or per Station) may be
+   added later; that would need new criteria in Requirement 4 (for example, how levels above the ceiling are shown and
+   blocked).
 3. **Age notice frequency.** Product steering says "age notice on first load"; story-engine 7.1 says "before the first
    scene". Should the Notice_Screen show on every visit, or only until the player accepts once (stored in
    `localStorage`)? Requirement 10.1 assumes every load, which the placeholder does today.
 4. **Age gate.** Is the notice informational only, or must the player confirm an age before starting?
 5. **When static stops.** The contract defines the Static_Cue but not its end. Does static stop when the first clip
    starts, fade under narration, or run for a fixed time?
-6. **Loading text.** Requirement 3.3 adds a loading text so the loading state is not audio-only. The contract does not
-   mention one. Confirm, and add the UI_Strings key.
+6. **Loading text.** Requirements 3.3 to 3.6 add a loading text so the loading state is not audio-only. The text goes
+   to the Live_Region only when the player selects a different Station, or when a narration clip has not started
+   500 ms after `playNarration` was called, and at most once per Loading_State. The contract does not mention a
+   loading text. Confirm the rule and the 500 ms threshold, and add the UI_Strings key.
 7. **Radar under reduced motion.** Requirement 7.2 stops the per-frame redraw. Should the Visualizer show a static
    snapshot updated on each `step`, or hide entirely?
 8. **Radar text equivalent.** The contract makes the Visualizer decorative but defines no text equivalent of Blips.
