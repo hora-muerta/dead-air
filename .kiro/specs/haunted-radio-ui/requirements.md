@@ -43,8 +43,11 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
   Selecting a Station on the Dial sends no Intent to the Engine.
 - **Needle**: the decorative pointer on the Dial that shows the selected frequency.
 - **Static_Cue**: the Mixer cue `ui/static`, played with `mixer.playCue('ui/static')`.
-- **Loading_State**: the period between a request for a Station or a narration clip and the moment the requested audio
-  starts or the Mixer reports `missing`.
+- **Loading_State**: the period that starts on one of the triggers listed in Requirement 3.1 and ends when the Mixer
+  calls `onStart` for the requested audio or returns `missing`.
+- **Narration_Sentence**: one Engine line, that is, the clips that `segmentsFor` in `src/player/segments.ts` returns for
+  one Engine_Event (for example a narration, a hint, an options announcement or a bulletin), played as one or more
+  consecutive segments through `mixer.playNarration`.
 - **Intensity**: the fear ceiling level, an integer from 1 to 3 (from `dead-air-story-engine`).
 - **Intensity_Knob**: the Radio_UI control that sets Intensity by sending the `set_intensity` Intent.
 - **Intensity_Ceiling**: the highest Intensity the Intensity_Knob can select, fixed at 3.
@@ -64,10 +67,13 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 - **Profile**: the optional player name and city, stored under the `deadair.profile` key in `localStorage`.
 - **Credits_Screen**: the credits/about screen required by accessibility rule 10.
 - **Credit_Line**: the exact text `Based on Dead Air (La Hora Muerta) by the Dead Air team`, from `NOTICE`.
-- **Repository_Link**: a link to the original public repository of the project, required next to the Credit_Line by
-  the AGPL-3.0 section 7(b) term in `NOTICE`.
-- **Primary_Locale**: English (`en`).
-- **Optional_Locale**: neutral Mexican Spanish (`es`).
+- **Repository_Link**: a link to the original public repository of the project,
+  `https://github.com/hora-muerta/dead-air`, required next to the Credit_Line by the AGPL-3.0 section 7(b) term in
+  `NOTICE`.
+- **Primary_Locale**: English (`en`). The fallback locale: the Radio_UI selects it at load when the primary subtag of
+  the browser language is not `es` or the browser language cannot be read (Requirement 14.1).
+- **Optional_Locale**: neutral Mexican Spanish (`es`). The Radio_UI selects it at load when the primary subtag of the
+  browser language is `es` (Requirement 14.1), and the player can select it at any time.
 - **UI_Strings**: the `ui` strings in `src/player/i18n.ts`.
 - **Reduced_Motion**: the state in which the browser reports `prefers-reduced-motion: reduce`.
 - **Flash**: any change of luminance or color on screen that repeats more than 3 times within any 1 second period.
@@ -89,7 +95,7 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 6. WHEN the player restarts the current Station, THE Radio_UI SHALL build the starting state as `initialState(world, lang, playerName)` with `intensity` set to the Intensity_Knob level.
 7. WHEN a game starts from a saved state on the first start from the Notice_Screen or on a Station switch, THE Radio_UI SHALL build the restored state from the saved state with `lang` and `playerName` set to the current values and `events` set to empty, and SHALL keep the saved `intensity`.
 8. WHILE a game state exists, THE Radio_UI SHALL change `s` only by building a state under criteria 5 to 7 or by replacing `s` with the value that `step` returns, and SHALL never write to fields of `s` or decide a scene, exit, lock result or ending itself.
-9. WHILE the radio is shown, no narration, hint or bulletin clip is playing, and the Notice_Screen and Credits_Screen are closed, THE Radio_UI SHALL send one `{ type: 'tick', dtSec: 1 }` Intent every 1 second (±100 ms), and SHALL send no extra `tick` Intents to make up for time when ticks were not being sent.
+9. WHILE the radio is shown, no narration, hint or bulletin clip is playing, no speech recognition session is active, and the Notice_Screen and Credits_Screen are closed, THE Radio_UI SHALL send one `{ type: 'tick', dtSec: 1 }` Intent every 1 second (±100 ms), and SHALL send no extra `tick` Intents to make up for time when ticks were not being sent.
 10. WHEN a narration, hint or bulletin clip starts playing, THE Radio_UI SHALL stop sending `tick` Intents until no clip is playing.
 11. THE Radio_UI SHALL map keys and gestures to Intents only through `src/adapters/touch-keyboard.ts`. A key or gesture that has no mapping there SHALL produce no Intent.
 12. WHEN the Radio_UI receives a `set_scene` or `set_listener` Engine_Event, THE Radio_UI SHALL call `mixer.setListener(node.position, s.facingDeg)` and `mixer.setSources(node.sources)` for the current node of the returned state, before it processes the next Engine_Event in `s.events`.
@@ -122,19 +128,20 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 
 #### Acceptance Criteria
 
-1. WHEN a Loading_State starts, because the player selects a Station on the Dial or the Radio_UI calls `mixer.playNarration` for a narration clip, THE Radio_UI SHALL call `mixer.playCue('ui/static')` exactly once for that Loading_State.
+1. WHEN one of these triggers occurs, THE Radio_UI SHALL start one Loading_State and call `mixer.playCue('ui/static')` exactly once for that Loading_State, and SHALL start a Loading_State on no other event: (a) the first start, when the player activates a start button on the Notice_Screen; (b) a Station switch, when the player selects a Station other than the one already selected; (c) the player activates the Retry button (criterion 10); (d) 500 ms have passed since the first `mixer.playNarration` call of a Narration_Sentence, the Mixer has neither called `onStart` nor returned `missing` for that call, and no Loading_State is active.
 2. THE Radio_UI SHALL use the Static_Cue as the only loading indicator, with no spinner, no progress bar, no progress percentage and no loading animation in any state.
 3. WHEN the player selects a Station other than the one already selected, THE Radio_UI SHALL put one loading text from UI_Strings, in the current locale, in the Live_Region, so that a player who cannot hear the Static_Cue knows that audio is loading.
-4. WHEN 500 ms have passed since the Radio_UI called `mixer.playNarration` for a narration clip and the Mixer has neither called `onStart` nor returned `missing` for that clip, THE Radio_UI SHALL put one loading text from UI_Strings, in the current locale, in the Live_Region.
+4. WHEN 500 ms have passed since the Radio_UI made the first `mixer.playNarration` call of a Narration_Sentence, or the `mixer.playNarration` call for a Retry under criterion 10, and the Mixer has neither called `onStart` nor returned `missing` for that call, THE Radio_UI SHALL put one loading text from UI_Strings, in the current locale, in the Live_Region.
 5. THE Radio_UI SHALL put a loading text in the Live_Region only in the cases of criteria 3 and 4.
 6. THE Radio_UI SHALL put at most one loading text in the Live_Region per Loading_State.
 7. WHEN the Mixer calls the `onStart` callback of `playNarration` or returns `missing`, THE Radio_UI SHALL end the current Loading_State and SHALL start no second Static_Cue for that Loading_State.
 8. IF the Mixer returns `missing` for a narration clip, THEN THE Radio_UI SHALL show the transcript of that clip in the Caption_Area in the current locale, announce the audio failure message from UI_Strings exactly once for that failure through the Live_Region, and show a focusable Retry button that is a native button reachable by the Tab key.
 9. IF the Mixer returns `missing` for a narration clip, THEN THE Radio_UI SHALL leave the Engine state unchanged and SHALL keep every Intent available through the keyboard, touch, the Option_List and the Say_Form while the Retry button is shown.
-10. WHEN the player activates the Retry button, THE Radio_UI SHALL request the same narration clip from the Mixer in the current locale, start a new Loading_State as in criterion 1, with the loading text rules of criteria 4 to 6, and hide the Retry button once the Mixer calls `onStart` for that clip.
+10. WHEN the player activates the Retry button, THE Radio_UI SHALL request the same narration clip from the Mixer in the current locale, start a new Loading_State as in criterion 1 (c), with the loading text rules of criteria 4 to 6, and hide the Retry button once the Mixer calls `onStart` for that clip.
 11. WHEN a new Loading_State starts while another Loading_State is active (for example, a Station change before the pending clip calls `onStart`), THE Radio_UI SHALL end the prior Loading_State before the new Loading_State starts.
 12. WHEN a new Loading_State starts while another Loading_State is active, THE Radio_UI SHALL start exactly one new Loading_State, with one Static_Cue as in criterion 1.
 13. THE Radio_UI SHALL keep at most one Static_Cue playing at any time.
+14. THE Radio_UI SHALL start no Loading_State and play no Static_Cue between segments of the same Narration_Sentence (for example, between the segments of an options announcement or of a bulletin).
 
 ### Requirement 4: Intensity knob
 
@@ -179,7 +186,7 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 #### Acceptance Criteria
 
 1. WHEN the Mixer starts playing the clip for a `play_narration` or `play_hint` Engine_Event, THE Radio_UI SHALL replace the Caption_Area text with the full transcript of that clip in the current locale within 200 ms of the start of playback.
-2. WHEN each part of a bulletin starts playing, THE Radio_UI SHALL replace the Caption_Area text with the text of that part within 200 ms, in this order: the intro text, then the Profile name and city (or the no-name text from UI_Strings if the Profile has no name and no city), then the outro text.
+2. WHEN each part of a bulletin starts playing, THE Radio_UI SHALL replace the Caption_Area text with the text of that part within 200 ms. When the Profile has a name, the parts are, in this order: the intro transcript, then the live line built from the Profile name and city, then the outro transcript. When the Profile has no name, the only part is the no-name bulletin clip, and its caption is the transcript of that clip itself, not a UI_String.
 3. WHILE the radio is shown, THE Radio_UI SHALL keep the Caption_Area visible in every locale and in both Reduced_Motion states, and SHALL provide no control, key or setting that hides, collapses or turns off the Caption_Area.
 4. THE Radio_UI SHALL render Caption_Area text with a contrast ratio of at least 4.5:1 against its background, as checked by `test/player-units.test.ts`.
 5. WHEN the player sends a `repeat` Intent and the Mixer starts playing the repeated line, THE Radio_UI SHALL show a caption in the Caption_Area within 200 ms whose text is identical to the caption first shown for that line in the current locale.
@@ -249,10 +256,10 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 3. THE Notice_Screen SHALL show the headphones advice, the stereo fallback start button and the binaural start button, each start button being a native button with a visible text label from UI_Strings in the current locale (story-engine requirement 11.3).
 4. THE Notice_Screen SHALL show a line from UI_Strings in the current locale telling players that browser speech recognition may send audio to the browser vendor (story-engine requirement 21.4), and SHALL show that line before either start button in reading order.
 5. THE Notice_Screen SHALL offer exactly two optional text fields, name and city, each with a visible label, each accepting from 0 to 40 characters and rejecting any 41st typed or pasted character, and SHALL contain no other field that asks for personal data.
-6. WHEN the player activates a start button, THE Radio_UI SHALL hide the Notice_Screen, show the radio, play the Static_Cue and move keyboard focus to the Game_Surface.
+6. WHEN the player activates a start button, THE Radio_UI SHALL hide the Notice_Screen, show the radio, start one Loading_State with its one Static_Cue under Requirement 3.1 (a) and move keyboard focus to the Game_Surface.
 7. WHEN the player activates the binaural start button, THE Radio_UI SHALL call `mixer.setMode('binaural')`, and WHEN the player activates the stereo fallback start button, THE Radio_UI SHALL call `mixer.setMode('stereo')`, before the first narration clip plays.
-8. WHEN the player activates a start button, THE Radio_UI SHALL save the name and city field values as the Profile under Requirement 11, and IF both fields are empty, THEN THE Radio_UI SHALL start the game with no name and no city stored, so that the bulletin uses the no-name text (Requirement 6.2).
-9. THE Notice_Screen SHALL offer the language choice as native buttons for the Primary_Locale and the Optional_Locale, with the Primary_Locale selected by default, and WHEN the player selects a language on the Notice_Screen, THE Radio_UI SHALL update every Notice_Screen text to that locale under Requirement 14.7 without clearing the name and city field values.
+8. WHEN the player activates a start button, THE Radio_UI SHALL save the name and city field values as the Profile under Requirement 11, and IF both fields are empty, THEN THE Radio_UI SHALL start the game with no name and no city stored, so that the bulletin plays the no-name bulletin clip, captioned with that clip's transcript (Requirement 6.2).
+9. THE Notice_Screen SHALL offer the language choice as native buttons for the Primary_Locale and the Optional_Locale, with the locale set under Requirement 14.1 selected by default, and WHEN the player selects a language on the Notice_Screen, THE Radio_UI SHALL update every Notice_Screen text to that locale under Requirement 14.7 without clearing the name and city field values.
 
 ### Requirement 11: Profile privacy
 
@@ -263,13 +270,13 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 1. WHEN the player activates a start button on the Notice_Screen, THE Radio_UI SHALL save the name and city field values, with leading and trailing whitespace removed and each at most 40 characters, as the Profile under the `deadair.profile` key in `localStorage`, and SHALL write the Profile to no other browser storage (no cookie, `sessionStorage` or IndexedDB entry).
 2. THE Radio_UI SHALL keep the Profile name and city out of every URL (path, query and fragment), every network request (URL, headers and body), every analytics call, every console or log line and the document title. A test passes when a session with a Profile set to unique marker values produces none of those values in any of these channels.
 3. WHEN the bulletin plays, THE Radio_UI SHALL insert the Profile name and city only into local playback and the Caption_Area, and SHALL write them to the Caption_Area only through `textContent` (Requirement 12.1).
-4. IF the name field is empty or contains only whitespace when the player activates a start button, THEN THE Radio_UI SHALL store no name in the Profile, and SHALL play the no-name bulletin and show the no-name text in the Caption_Area when the bulletin plays (story-engine requirement 18.3).
+4. IF the name field is empty or contains only whitespace when the player activates a start button, THEN THE Radio_UI SHALL store no name in the Profile, and SHALL play the no-name bulletin and show the transcript of the no-name bulletin clip in the Caption_Area when the bulletin plays (Requirement 6.2, story-engine requirement 18.3).
 5. IF the stored Profile cannot be read, cannot be parsed, or holds a name or city longer than 40 characters, THEN THE Radio_UI SHALL treat the invalid field as not given, play the no-name bulletin when the name is not given, keep the game playable, and send no request that reports the failure.
 6. IF `localStorage` is unavailable or a write to it fails when the player activates a start button, THEN THE Radio_UI SHALL start the game without a stored Profile, play the no-name bulletin when the bulletin plays, and keep the name and city out of every other storage and every network request.
 7. IF only the stored city is invalid under criterion 5, THEN THE Radio_UI SHALL use the valid name for the named bulletin and in the Caption_Area.
 8. IF only the stored city is invalid under criterion 5, THEN THE Radio_UI SHALL omit the city from the bulletin and from the Caption_Area.
 9. IF only the stored name is invalid under criterion 5, THEN THE Radio_UI SHALL play the no-name bulletin.
-10. IF only the stored name is invalid under criterion 5, THEN THE Radio_UI SHALL keep the valid city available for the bulletin under Requirement 6.2 and the story-engine bulletin rules (story-engine requirement 18).
+10. IF only the stored name is invalid under criterion 5, THEN THE Radio_UI SHALL keep the valid city in the Profile, and SHALL caption the no-name bulletin with the transcript of the no-name bulletin clip under Requirement 6.2 and the story-engine bulletin rules (story-engine requirement 18).
 
 ### Requirement 12: Safe rendering and same-origin assets
 
@@ -308,11 +315,11 @@ it a World), **Engine**, **Replay_Mode**, **Intensity**, **Player**.
 
 ### Requirement 14: Locales
 
-**User Story:** As an English or Spanish listener, I want the interface in my language, with English as the default, so that I understand every control.
+**User Story:** As an English or Spanish listener, I want the interface to start in my browser's language, with English as the fallback, so that I understand every control.
 
 #### Acceptance Criteria
 
-1. WHEN the Player loads and the player has not selected a locale, THE Radio_UI SHALL use the Primary_Locale for every UI_String, caption, Live_Region announcement and the `world.contentNotice` text, and SHALL set the document `lang` attribute to `en`.
+1. WHEN the Player loads and the player has not selected a locale, THE Radio_UI SHALL set the locale to `pickLang(navigator.language)` from `src/intent/matcher.ts` (story-engine requirement 14.2): the Optional_Locale (`es`) when the primary subtag of the browser language is `es` in any letter case (for example `es`, `es-MX` or `ES_mx`), and the Primary_Locale (`en`) for any other or unreadable browser language; and SHALL use that locale for every UI_String, caption, Live_Region announcement, the `world.contentNotice` text and the document `lang` attribute.
 2. WHERE the Optional_Locale is selected, THE Radio_UI SHALL show every UI_String, caption, Live_Region announcement and the `world.contentNotice` text in neutral Mexican Spanish, SHALL request the `es` version of every narration, hint and bulletin clip, and SHALL start speech recognition with the `es` locale.
 3. THE UI_Strings SHALL define the same set of keys in the Primary_Locale and the Optional_Locale, with a non-empty value for every key in both locales, as checked by an automated test.
 4. WHEN the player switches the locale while the radio is shown, through a language button, the language key or the language gesture mapped in `src/adapters/touch-keyboard.ts`, THE Radio_UI SHALL send exactly one `set_lang` Intent that carries the newly selected locale.
@@ -337,11 +344,14 @@ resolve each before or during design.
    scene". Should the Notice_Screen show on every visit, or only until the player accepts once (stored in
    `localStorage`)? Requirement 10.1 assumes every load, which the placeholder does today.
 4. **Age gate.** Is the notice informational only, or must the player confirm an age before starting?
-5. **When static stops.** The contract defines the Static_Cue but not its end. Does static stop when the first clip
-   starts, fade under narration, or run for a fixed time?
+5. **When static plays.** Resolved: a Loading_State and its one Static_Cue start only on the first start from the
+   Notice_Screen, a Station switch, the player activating Retry, or when a Narration_Sentence has not started (no
+   `onStart`) 500 ms after its first `playNarration` call (Requirement 3.1). No Loading_State or Static_Cue starts
+   between segments of the same Narration_Sentence (Requirement 3.14). The Loading_State ends when the Mixer calls
+   `onStart` or returns `missing` (Requirement 3.7).
 6. **Loading text.** Requirements 3.3 to 3.6 add a loading text so the loading state is not audio-only. The text goes
-   to the Live_Region only when the player selects a different Station, or when a narration clip has not started
-   500 ms after `playNarration` was called, and at most once per Loading_State. The contract does not mention a
+   to the Live_Region only when the player selects a different Station, or when a Narration_Sentence (or a Retry
+   request) has not started 500 ms after its first `playNarration` call, and at most once per Loading_State. The contract does not mention a
    loading text. Confirm the rule and the 500 ms threshold, and add the UI_Strings key.
 7. **Radar under reduced motion.** Requirement 7.2 stops the per-frame redraw. Should the Visualizer show a static
    snapshot updated on each `step`, or hide entirely?
@@ -349,8 +359,9 @@ resolve each before or during design.
    Requirement 5.6 relies on the Engine's `announce` and `listen` results. Is that enough, or should the Radio_UI add a
    "what do I hear" text summary built from `soundRadar` output?
 9. **Credits_Screen content and entry points.** The contract requires the Credit_Line only. The license line, voice
-   list and the button on both screens (13.1, 13.5, 13.6) are proposed. Confirm the content, the Repository_Link URL,
-   and whether the Credits_Screen is a dialog or a separate section.
+   list and the button on both screens (13.1, 13.5, 13.6) are proposed. Confirm the content and whether the
+   Credits_Screen is a dialog or a separate section. Resolved for the URL only: the Repository_Link points to
+   `https://github.com/hora-muerta/dead-air`.
 10. **Keyboard shortcut for credits.** `touch-keyboard.ts` has no key for the Credits_Screen. Is a shortcut wanted, and
     which key is free?
 11. **Credits_Screen and the Engine.** Requirement 13.9 pauses narration and ticks while credits are open. The
