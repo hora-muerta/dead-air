@@ -24,7 +24,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
 
 ## Tasks
 
-- [ ] 0. Fix the Windows path failures in test/voice-mcp.test.ts
+- [x] 0. Fix the Windows path failures in test/voice-mcp.test.ts
   - Today `npm.cmd test` fails 4 tests on this Windows machine, all in `test/voice-mcp.test.ts` (build-audio `--line`
     and `--backfill-keys`): the test compares changed paths such as `audio-cache\index.json` with
     `audio-cache/index.json`, and one test gets an ESM load error

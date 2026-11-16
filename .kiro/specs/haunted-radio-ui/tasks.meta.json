@@ -1,0 +1,17 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "0. Fix the Windows path failures in test/voice-mcp.test.ts": [
+      {
+        "executionId": "be2923ac-7cc3-4187-8581-4c35cf787317",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794867976435
+      },
+      {
+        "executionId": "be2923ac-7cc3-4187-8581-4c35cf787317",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794868415201
+      }
+    ]
+  }
+}

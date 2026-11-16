@@ -2,10 +2,11 @@
 // Later tasks (4.4, 5.4, 6.3) append their own top-level describe blocks below.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clipFile } from '../src/engine/assets.ts';
 import type { Line, ManifestEntry } from '../src/engine/types.ts';
@@ -140,14 +141,17 @@ function run(cwd: string, args: string[], env: Record<string, string> = {}, node
 }
 const lastJson = (r: Run): Record<string, unknown> => JSON.parse(r.stdout.trim().split('\n').pop()!) as Record<string, unknown>;
 
-/** Relative path -> sha1 of every file under `root`. Compares two states of the temp copy. */
+/** Path of `p` relative to `root`, with forward slashes on every platform. */
+const relPosix = (root: string, p: string): string => relative(root, p).split(sep).join('/');
+
+/** Relative path (forward slashes) -> sha1 of every file under `root`. Compares two states of the temp copy. */
 function snapshot(root: string): Map<string, string> {
   const out = new Map<string, string>();
   const walk = (d: string): void => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else out.set(relative(root, p), createHash('sha1').update(readFileSync(p)).digest('hex'));
+      else out.set(relPosix(root, p), createHash('sha1').update(readFileSync(p)).digest('hex'));
     }
   };
   walk(root);
@@ -268,11 +272,12 @@ const append = fs.appendFileSync;
 fs.renameSync = (a, b) => { append(${JSON.stringify(log)}, a + '>' + b + '\\n'); return rename(a, b); };
 syncBuiltinESMExports();
 `);
-      const r = await run(root, ['--engine', 'fake', '--line', SYS_LINE], {}, ['--import', hook]);
+      // --import takes a URL: a bare Windows absolute path (C:\...) is read as scheme "c:".
+      const r = await run(root, ['--engine', 'fake', '--line', SYS_LINE], {}, ['--import', pathToFileURL(hook).href]);
       expect(r.code, r.stdout + r.stderr).toBe(0);
       const targets = readFileSync(log, 'utf8').trim().split('\n')
         .filter((l) => l.split('>')[0]!.endsWith('.tmp'))
-        .map((l) => relative(root, l.split('>')[1]!));
+        .map((l) => relPosix(root, l.split('>')[1]!));
       expect(targets).toEqual(['public/audio/sys/bulletin_stinger.es.mp3', 'public/audio/manifest.json', 'story/system-lines.json', 'audio-cache/index.json']);
     });
 
@@ -304,13 +309,18 @@ syncBuiltinESMExports();
 
     it('a gate failure leaves no file in public/audio', async () => {
       seed([WORLD_LINE]);
-      const bin = join(root, 'bin');
-      mkdirSync(bin);
-      // ffprobe is used only to read the duration: report 95 s, over the 90 s limit.
-      writeFileSync(join(bin, 'ffprobe'), '#!/bin/sh\necho 95\n');
-      chmodSync(join(bin, 'ffprobe'), 0o755);
+      // The duration read (ffprobe format=duration) reports 95 s, over the 90 s limit. A preload in the child replaces
+      // only that call, so it works on every platform (a fake `ffprobe` shell script on PATH cannot run on Windows).
+      const hook = join(root, 'ffprobe-95.mjs');
+      writeFileSync(hook, `import cp from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+const execFileSync = cp.execFileSync;
+cp.execFileSync = (file, args, ...rest) =>
+  file === 'ffprobe' && Array.isArray(args) && args.includes('format=duration') ? '95\\n' : execFileSync(file, args, ...rest);
+syncBuiltinESMExports();
+`);
       const before = snapshot(root);
-      const r = await run(root, ['--engine', 'fake', '--line', WORLD_LINE], { PATH: `${bin}:${process.env.PATH}` });
+      const r = await run(root, ['--engine', 'fake', '--line', WORLD_LINE], {}, ['--import', pathToFileURL(hook).href]);
       expect(r.code).toBe(1);
       const out = lastJson(r) as { ok: boolean; code: string; reasons: string[] };
       expect(out.ok).toBe(false);
