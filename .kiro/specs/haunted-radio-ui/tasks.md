@@ -57,8 +57,8 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - **Property 27: Default locale from the browser language**
     - **Validates: Requirements 14.1**
 
-- [ ] 2. Dial logic (`src/player/dial.ts`)
-  - [ ] 2.1 Implement `src/player/dial.ts`
+- [x] 2. Dial logic (`src/player/dial.ts`)
+  - [x] 2.1 Implement `src/player/dial.ts`
     - Export `StationId`, `StationInfo`, `stationOrder`, `stepStation`, `stationLabel` (frequency with `toFixed(1)` plus
       `world.title[lang]`), `tunePlan`, `startState` (saved state with `lang`, `playerName` replaced and `events`
       emptied, `intensity` kept; else `initialState`; never reads the knob) and `noticeText` (English when the Spanish
@@ -67,30 +67,30 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 1.5, 1.7, 2.1, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.11, 4.2, 4.5, 10.2_
 
-  - [ ] 2.2 Write property test for Dial order and labels
+  - [x] 2.2 Write property test for Dial order and labels
     - Permutations of three Stations, titles with markup characters
     - Append one line to `docs/kiro-journal.md`
     - **Property 6: Dial order and labels**
     - **Validates: Requirements 2.1, 2.9, 12.6**
 
-  - [ ] 2.3 Write property test for Dial wrap-around
+  - [x] 2.3 Write property test for Dial wrap-around
     - Station lists of length 1 or more with distinct frequencies, random start and direction sequences
     - Append one line to `docs/kiro-journal.md`
     - **Property 7: Dial wrap-around**
     - **Validates: Requirements 2.3, 2.4, 2.11**
 
-  - [ ] 2.4 Write property test for the Station switch plan
+  - [x] 2.4 Write property test for the Station switch plan
     - Append one line to `docs/kiro-journal.md`
     - **Property 8: Station switch plan**
     - **Validates: Requirements 2.5, 2.6, 2.7, 2.8**
 
-  - [ ] 2.5 Write property test for the starting state
+  - [x] 2.5 Write property test for the starting state
     - Use the real story files and valid saved states built with `step` from `test/arbitraries.ts` Intents
     - Append one line to `docs/kiro-journal.md`
     - **Property 9: Starting state**
     - **Validates: Requirements 1.5, 1.7, 2.7, 4.2, 4.5**
 
-  - [ ] 2.6 Write property test for the content notice fallback
+  - [x] 2.6 Write property test for the content notice fallback
     - Append one line to `docs/kiro-journal.md`
     - **Property 23: Content notice fallback**
     - **Validates: Requirements 10.2**

@@ -7,6 +7,26 @@
     "1.3 Write property test for the default locale": {
       "status": "passed",
       "lastRunTimestamp": 1794878716744
+    },
+    "2.2 Write property test for Dial order and labels": {
+      "status": "passed",
+      "lastRunTimestamp": 1794879224175
+    },
+    "2.3 Write property test for Dial wrap-around": {
+      "status": "passed",
+      "lastRunTimestamp": 1794879394242
+    },
+    "2.4 Write property test for the Station switch plan": {
+      "status": "passed",
+      "lastRunTimestamp": 1794879487327
+    },
+    "2.5 Write property test for the starting state": {
+      "status": "passed",
+      "lastRunTimestamp": 1794879623012
+    },
+    "2.6 Write property test for the content notice fallback": {
+      "status": "passed",
+      "lastRunTimestamp": 1794882027616
     }
   },
   "executionHistory": {
@@ -63,6 +83,90 @@
         "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1794878832305
+      }
+    ],
+    "2.1 Implement `src/player/dial.ts`": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794878863242
+      },
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794879089494
+      }
+    ],
+    "2.2 Write property test for Dial order and labels": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794879089717
+      },
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794879257728
+      }
+    ],
+    "2.3 Write property test for Dial wrap-around": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794879258616
+      },
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794879410184
+      }
+    ],
+    "2.4 Write property test for the Station switch plan": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794879409290
+      },
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794879553512
+      }
+    ],
+    "2.5 Write property test for the starting state": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794879554413
+      },
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794881687370
+      }
+    ],
+    "2.6 Write property test for the content notice fallback": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794881687442
+      },
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794881932345
+      },
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882049674
+      }
+    ],
+    "2. Dial logic (`src/player/dial.ts`)": [
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882049707
       }
     ]
   }
