@@ -12,6 +12,7 @@ import { WebAudioSpatialMixer, type NarrationSource } from '../src/adapters/web-
 import { exitLabelKey, optionNumberKey } from '../src/engine/assets.ts';
 import { UI } from '../src/player/i18n.ts';
 import { INTENSITY_CEILING, clampLevel, intensityIntent, knobText } from '../src/player/intensity.ts';
+import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from '../src/player/loading.ts';
 import type { Lang, World } from '../src/engine/types.ts';
 
 const worlds = ['tower', 'maze', 'booth'].map((w) => parseWorld(readFileSync(`story/${w}.json`, 'utf8')));
@@ -375,5 +376,84 @@ describe('intensity knob logic (haunted-radio-ui task 3.1)', () => {
   it('knobText reads intensityText in the given locale', () => {
     expect(knobText(1, 'en')).toBe(UI.en.intensityText[0]);
     expect(knobText(3, 'es')).toBe(UI.es.intensityText[2]);
+  });
+});
+
+describe('Loading_State reducer (haunted-radio-ui task 4.1)', () => {
+  const run = (inputs: LoadingInput[], from: LoadingModel = initialLoading) => {
+    let m = from;
+    const kinds: string[][] = [];
+    for (const i of inputs) {
+      const r = loadingStep(m, i);
+      m = r.model;
+      kinds.push(r.effects.map((e) => e.kind));
+    }
+    return { m, kinds };
+  };
+
+  it('first start: one static on the trigger, the text only after 500 ms of silence, ended by onStart', () => {
+    const { m, kinds } = run([
+      { kind: 'trigger', reason: 'first_start' },
+      { kind: 'sentence_start' },
+      { kind: 'delay500', id: 2 },
+      { kind: 'delay500', id: 2 },
+      { kind: 'started', id: 2 },
+    ]);
+    expect(kinds).toEqual([['play_static'], ['watch_id', 'arm_timer'], ['loading_text'], [], []]);
+    expect(m.active).toBeNull();
+    expect(m.watch).toBeNull();
+  });
+
+  it('station: static and text on the trigger, no second text at 500 ms', () => {
+    const { kinds } = run([{ kind: 'trigger', reason: 'station' }, { kind: 'sentence_start' }, { kind: 'delay500', id: 2 }]);
+    expect(kinds).toEqual([['play_static', 'loading_text'], ['watch_id', 'arm_timer'], []]);
+  });
+
+  it('a silent sentence with no Loading_State opens one; a sentence that starts in time gets nothing', () => {
+    const slow = run([{ kind: 'sentence_start' }, { kind: 'delay500', id: 1 }]);
+    expect(slow.kinds).toEqual([['watch_id', 'arm_timer'], ['play_static', 'loading_text']]);
+    expect(slow.m.active?.reason).toBe('sentence');
+    const fast = run([{ kind: 'sentence_start' }, { kind: 'started', id: 1 }, { kind: 'delay500', id: 1 }]);
+    expect(fast.kinds).toEqual([['watch_id', 'arm_timer'], [], []]);
+  });
+
+  it('a new trigger ends the prior Loading_State and drops its watch; stale ids emit nothing', () => {
+    const { m, kinds } = run([
+      { kind: 'trigger', reason: 'first_start' },
+      { kind: 'sentence_start' },
+      { kind: 'trigger', reason: 'retry' },
+      { kind: 'delay500', id: 2 },
+      { kind: 'missing', id: 2 },
+    ]);
+    expect(kinds).toEqual([['play_static'], ['watch_id', 'arm_timer'], ['play_static'], [], []]);
+    expect(m.active).toEqual({ id: 3, reason: 'retry', textShown: false });
+    expect(m.watch).toBeNull();
+  });
+
+  it('missing for the current watch ends the Loading_State and does not mutate the input model', () => {
+    const before = run([{ kind: 'trigger', reason: 'retry' }, { kind: 'sentence_start' }]).m;
+    const copy = structuredClone(before);
+    const r = loadingStep(before, { kind: 'missing', id: 2 });
+    expect(r.effects).toEqual([]);
+    expect(r.model.active).toBeNull();
+    expect(before).toEqual(copy);
+  });
+});
+
+describe('markSentenceStarts (haunted-radio-ui task 4.2)', () => {
+  it('flattens in order and marks only the first item of each non-empty group', () => {
+    expect(markSentenceStarts([['a', 'b'], [], ['c'], ['d', 'e', 'f']])).toEqual([
+      { item: 'a', first: true },
+      { item: 'b', first: false },
+      { item: 'c', first: true },
+      { item: 'd', first: true },
+      { item: 'e', first: false },
+      { item: 'f', first: false },
+    ]);
+  });
+
+  it('returns an empty list for no groups or only empty groups', () => {
+    expect(markSentenceStarts([])).toEqual([]);
+    expect(markSentenceStarts([[], []])).toEqual([]);
   });
 });

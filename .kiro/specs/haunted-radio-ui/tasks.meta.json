@@ -31,6 +31,18 @@
     "3.2 Write property test for Intensity clamping": {
       "status": "passed",
       "lastRunTimestamp": 1794882461161
+    },
+    "4.3 Write property test for static once per Loading_State": {
+      "status": "passed",
+      "lastRunTimestamp": 1794882812024
+    },
+    "4.4 Write property test for the loading text rule": {
+      "status": "passed",
+      "lastRunTimestamp": 1794882923814
+    },
+    "4.5 Write property test for sentence-start marking": {
+      "status": "passed",
+      "lastRunTimestamp": 1794883029263
     }
   },
   "executionHistory": {
@@ -214,6 +226,73 @@
         "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1794882498827
+      }
+    ],
+    "4.1 Implement the Loading_State reducer": [
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882517549
+      },
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882660227
+      }
+    ],
+    "4.2 Implement `markSentenceStarts`": [
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882663693
+      },
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882749840
+      }
+    ],
+    "4.3 Write property test for static once per Loading_State": [
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882750326
+      },
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882862993
+      }
+    ],
+    "4.4 Write property test for the loading text rule": [
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882863838
+      },
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882983777
+      }
+    ],
+    "4.5 Write property test for sentence-start marking": [
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794882984624
+      },
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794883080511
+      }
+    ],
+    "4. Loading_State logic (`src/player/loading.ts`)": [
+      {
+        "executionId": "a2464b9a-09e2-453b-a1b9-55c24088a36b",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794883080568
       }
     ]
   }

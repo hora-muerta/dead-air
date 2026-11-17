@@ -118,8 +118,8 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 4.6, 4.12_
 
-- [ ] 4. Loading_State logic (`src/player/loading.ts`)
-  - [ ] 4.1 Implement the Loading_State reducer
+- [x] 4. Loading_State logic (`src/player/loading.ts`)
+  - [x] 4.1 Implement the Loading_State reducer
     - Export `LoadingReason`, `LoadingModel`, `LoadingInput`, `LoadingEffect`, `initialLoading` and `loadingStep` with
       the rules in the design: a trigger ends any active Loading_State, drops the watch and emits one `play_static`
       (plus `loading_text` for `station`); `sentence_start` only arms a watch; `delay500` for the current watch opens a
@@ -128,24 +128,24 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 3.1, 3.3, 3.4, 3.5, 3.6, 3.7, 3.10, 3.11, 3.12, 3.13_
 
-  - [ ] 4.2 Implement `markSentenceStarts`
+  - [x] 4.2 Implement `markSentenceStarts`
     - Add `markSentenceStarts<T>(groups)` to `src/player/loading.ts`: flatten the groups in order and mark `first` on the
       first item of each non-empty group only
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 3.1, 3.14_
 
-  - [ ] 4.3 Write property test for static once per Loading_State
+  - [x] 4.3 Write property test for static once per Loading_State
     - Random `LoadingInput` sequences of all kinds, with current and stale ids
     - Append one line to `docs/kiro-journal.md`
     - **Property 12: Static plays only on the R3.1 triggers, once per Loading_State**
     - **Validates: Requirements 3.1, 3.7, 3.11, 3.12, 3.13, 3.14**
 
-  - [ ] 4.4 Write property test for the loading text rule
+  - [x] 4.4 Write property test for the loading text rule
     - Append one line to `docs/kiro-journal.md`
     - **Property 13: The loading text rule**
     - **Validates: Requirements 3.3, 3.4, 3.5, 3.6, 3.10**
 
-  - [ ] 4.5 Write property test for sentence-start marking
+  - [x] 4.5 Write property test for sentence-start marking
     - Groups of any size, including empty groups
     - Append one line to `docs/kiro-journal.md`
     - **Property 28: Only the first segment of each Narration_Sentence is watched**

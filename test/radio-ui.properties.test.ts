@@ -9,6 +9,7 @@ import { loadSave, parseWorld, serializeState } from '../src/engine/serialize.ts
 import type { GameState, Lang, Level, World } from '../src/engine/types.ts';
 import { arbIntentSequence } from './arbitraries.ts';
 import { INTENSITY_CEILING, clampLevel, intensityIntent } from '../src/player/intensity.ts';
+import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from '../src/player/loading.ts';
 
 const RUNS = { numRuns: 200 };
 const LANGS: readonly Lang[] = ['en', 'es'];
@@ -453,5 +454,254 @@ describe('Property 11: Intensity Intent only on a real change', () => {
     expect(intensityIntent(Number.NaN, { intensity: 3 })).toEqual({ type: 'set_intensity', level: 1 });
     expect(intensityIntent(99, { intensity: 1 })).toEqual({ type: 'set_intensity', level: 3 });
     expect(intensityIntent(99, { intensity: 3 })).toBeNull();
+  });
+});
+
+// Feature: haunted-radio-ui, Property 12: Static plays only on the R3.1 triggers, once per Loading_State
+// **Validates: Requirements 3.1, 3.7, 3.11, 3.12, 3.13, 3.14**
+describe('Property 12: Static plays only on the R3.1 triggers, once per Loading_State', () => {
+  type IdPick = { pick: 'current' } | { pick: 'past'; index: number } | { pick: 'random'; id: number };
+  type Step =
+    | { kind: 'trigger'; reason: 'first_start' | 'station' | 'retry' }
+    | { kind: 'sentence_start' }
+    | { kind: 'delay500' | 'started' | 'missing'; id: IdPick };
+  /** Ids are picked against the live model: the current watch, an id handed out earlier (stale), or any small number. */
+  const idPick: fc.Arbitrary<IdPick> = fc.oneof(
+    { weight: 3, arbitrary: fc.constant<IdPick>({ pick: 'current' }) },
+    { weight: 1, arbitrary: fc.nat(50).map<IdPick>((index) => ({ pick: 'past', index })) },
+    { weight: 1, arbitrary: fc.integer({ min: -2, max: 60 }).map<IdPick>((id) => ({ pick: 'random', id })) },
+  );
+  const stepArb: fc.Arbitrary<Step> = fc.oneof(
+    fc.constantFrom<'first_start' | 'station' | 'retry'>('first_start', 'station', 'retry').map<Step>((reason) => ({ kind: 'trigger', reason })),
+    fc.constant<Step>({ kind: 'sentence_start' }),
+    fc.record({ kind: fc.constantFrom<'delay500' | 'started' | 'missing'>('delay500', 'started', 'missing'), id: idPick }),
+  );
+
+  /** Turns a generated step into a concrete LoadingInput for the current model; `handed` lists every id seen so far. */
+  function resolve(s: Step, m: LoadingModel, handed: readonly number[]): LoadingInput {
+    if (s.kind === 'trigger' || s.kind === 'sentence_start') return s;
+    let id: number;
+    if (s.id.pick === 'current') id = m.watch?.id ?? m.nextId;
+    else if (s.id.pick === 'past') id = handed.length ? handed[s.id.index % handed.length]! : m.nextId + s.id.index;
+    else id = s.id.id;
+    return { kind: s.kind, id };
+  }
+
+  it('one play_static per trigger or silent watched delay500, none otherwise; count equals Loading_States opened', () => {
+    fc.assert(
+      fc.property(fc.array(stepArb, { maxLength: 60 }), (steps) => {
+        let m: LoadingModel = initialLoading;
+        const handed: number[] = [];
+        const opened = new Set<number>();
+        let statics = 0;
+        for (const s of steps) {
+          const input = resolve(s, m, handed);
+          const before = structuredClone(m);
+          const { model, effects } = loadingStep(m, input);
+          const nStatic = effects.filter((e) => e.kind === 'play_static').length;
+          statics += nStatic;
+          expect(m, 'loadingStep must not mutate its model').toEqual(before);
+
+          const isCurrent = 'id' in input && m.watch !== null && m.watch.id === input.id;
+          switch (input.kind) {
+            case 'trigger':
+              // R3.1 (a) to (c), R3.11, R3.12, R3.13: exactly one new Loading_State replaces any prior one.
+              expect(nStatic).toBe(1);
+              expect(model.active).not.toBeNull();
+              expect(model.active!.reason).toBe(input.reason);
+              expect(model.active!.id).not.toBe(m.active?.id);
+              expect(model.watch).toBeNull();
+              break;
+            case 'sentence_start':
+              // R3.14: a new sentence only arms a watch; it never opens or ends a Loading_State.
+              expect(nStatic).toBe(0);
+              expect(model.active).toEqual(m.active);
+              break;
+            case 'delay500':
+              // R3.1 (d): static only when the watched sentence is still silent and nothing is loading.
+              expect(nStatic).toBe(isCurrent && m.active === null ? 1 : 0);
+              if (nStatic === 1) expect(model.active?.reason).toBe('sentence');
+              break;
+            case 'started':
+            case 'missing':
+              expect(nStatic).toBe(0);
+              // R3.7: the requested audio started or is missing, so the Loading_State ends.
+              if (isCurrent) expect(model.active).toBeNull();
+              break;
+          }
+          if (!isCurrent && 'id' in input) {
+            expect(effects).toEqual([]);
+            expect(model).toBe(m);
+          }
+
+          if (model.active && model.active.id !== m.active?.id) {
+            expect(opened.has(model.active.id), 'a Loading_State id is never reused').toBe(false);
+            opened.add(model.active.id);
+          }
+          for (const e of effects) if (e.kind === 'watch_id') handed.push(e.id);
+          if (model.active) handed.push(model.active.id);
+          m = model;
+        }
+        expect(statics).toBe(opened.size);
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it('examples: Station switch mid-load, a fast sentence, a silent sentence, and a stale started', () => {
+    let s = loadingStep(initialLoading, { kind: 'trigger', reason: 'first_start' });
+    expect(s.effects).toEqual([{ kind: 'play_static' }]);
+    s = loadingStep(s.model, { kind: 'trigger', reason: 'station' });
+    expect(s.effects).toEqual([{ kind: 'play_static' }, { kind: 'loading_text' }]);
+    s = loadingStep(s.model, { kind: 'sentence_start' });
+    const firstWatch = s.model.watch!.id;
+    s = loadingStep(s.model, { kind: 'started', id: firstWatch });
+    expect(s.model.active).toBeNull();
+    s = loadingStep(s.model, { kind: 'sentence_start' });
+    const silent = s.model.watch!.id;
+    const stale = loadingStep(s.model, { kind: 'started', id: firstWatch });
+    expect(stale.model).toBe(s.model);
+    expect(stale.effects).toEqual([]);
+    s = loadingStep(s.model, { kind: 'delay500', id: silent });
+    expect(s.effects).toEqual([{ kind: 'play_static' }, { kind: 'loading_text' }]);
+    expect(loadingStep(s.model, { kind: 'delay500', id: silent }).effects).toEqual([]);
+  });
+});
+
+// Feature: haunted-radio-ui, Property 13: The loading text rule
+// **Validates: Requirements 3.3, 3.4, 3.5, 3.6, 3.10**
+describe('Property 13: The loading text rule', () => {
+  type Reason = 'first_start' | 'station' | 'retry';
+  type IdPick = { pick: 'current' } | { pick: 'past'; index: number } | { pick: 'random'; id: number };
+  type Step = { kind: 'trigger'; reason: Reason } | { kind: 'sentence_start' } | { kind: 'delay500' | 'started' | 'missing'; id: IdPick };
+  /** Same input space as Property 12: current watch ids most often, plus stale and arbitrary ids. */
+  const idPick: fc.Arbitrary<IdPick> = fc.oneof(
+    { weight: 3, arbitrary: fc.constant<IdPick>({ pick: 'current' }) },
+    { weight: 1, arbitrary: fc.nat(50).map<IdPick>((index) => ({ pick: 'past', index })) },
+    { weight: 1, arbitrary: fc.integer({ min: -2, max: 60 }).map<IdPick>((id) => ({ pick: 'random', id })) },
+  );
+  const stepArb: fc.Arbitrary<Step> = fc.oneof(
+    fc.constantFrom<Reason>('first_start', 'station', 'retry').map<Step>((reason) => ({ kind: 'trigger', reason })),
+    fc.constant<Step>({ kind: 'sentence_start' }),
+    fc.record({ kind: fc.constantFrom<'delay500' | 'started' | 'missing'>('delay500', 'started', 'missing'), id: idPick }),
+  );
+  function resolve(s: Step, m: LoadingModel, handed: readonly number[]): LoadingInput {
+    if (s.kind === 'trigger' || s.kind === 'sentence_start') return s;
+    let id: number;
+    if (s.id.pick === 'current') id = m.watch?.id ?? m.nextId;
+    else if (s.id.pick === 'past') id = handed.length ? handed[s.id.index % handed.length]! : m.nextId + s.id.index;
+    else id = s.id.id;
+    return { kind: s.kind, id };
+  }
+
+  it('at most one loading_text per Loading_State, only on a Station trigger or a silent watched delay500', () => {
+    fc.assert(
+      fc.property(fc.array(stepArb, { maxLength: 60 }), (steps) => {
+        let m: LoadingModel = initialLoading;
+        const handed: number[] = [];
+        /** Oracle: Loading_State ids that already got their loading text, counted from the effects alone. */
+        const texted = new Map<number, number>();
+        for (const s of steps) {
+          const input = resolve(s, m, handed);
+          const { model, effects } = loadingStep(m, input);
+          const nText = effects.filter((e) => e.kind === 'loading_text').length;
+          const nStatic = effects.filter((e) => e.kind === 'play_static').length;
+          const isCurrent = 'id' in input && m.watch !== null && m.watch.id === input.id;
+
+          let expected: number;
+          switch (input.kind) {
+            case 'trigger':
+              // R3.3: a Station switch gets its text on the trigger; first start and Retry wait (R3.4, R3.10).
+              expected = input.reason === 'station' ? 1 : 0;
+              break;
+            case 'delay500':
+              // R3.4, R3.6, R3.10: a still-silent watched call gets the text once for its Loading_State.
+              expected = isCurrent && (m.active === null || !texted.has(m.active.id)) ? 1 : 0;
+              // A sentence Loading_State gets its text together with its static.
+              if (isCurrent && m.active === null) expect(nStatic).toBe(1);
+              if (nStatic === 1) expect(nText).toBe(1);
+              break;
+            default:
+              // R3.5: sentence_start, started and missing never put a loading text.
+              expected = 0;
+          }
+          expect(nText).toBe(expected);
+
+          if (nText > 0) {
+            expect(model.active, 'a loading text belongs to the active Loading_State').not.toBeNull();
+            const id = model.active!.id;
+            texted.set(id, (texted.get(id) ?? 0) + nText);
+            expect(texted.get(id), 'R3.6: at most one loading text per Loading_State').toBe(1);
+          }
+          for (const e of effects) if (e.kind === 'watch_id') handed.push(e.id);
+          if (model.active) handed.push(model.active.id);
+          m = model;
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it('examples: Retry text after 500 ms, none after onStart, none twice', () => {
+    let s = loadingStep(initialLoading, { kind: 'trigger', reason: 'retry' });
+    s = loadingStep(s.model, { kind: 'sentence_start' });
+    const w = s.model.watch!.id;
+    s = loadingStep(s.model, { kind: 'delay500', id: w });
+    expect(s.effects).toEqual([{ kind: 'loading_text' }]);
+    expect(loadingStep(s.model, { kind: 'delay500', id: w }).effects).toEqual([]);
+
+    let f = loadingStep(initialLoading, { kind: 'trigger', reason: 'first_start' });
+    f = loadingStep(f.model, { kind: 'sentence_start' });
+    const fw = f.model.watch!.id;
+    f = loadingStep(f.model, { kind: 'started', id: fw });
+    expect(loadingStep(f.model, { kind: 'delay500', id: fw }).effects).toEqual([]);
+  });
+});
+
+// Feature: haunted-radio-ui, Property 28: Only the first segment of each Narration_Sentence is watched
+// **Validates: Requirements 3.1, 3.14**
+describe('Property 28: Only the first segment of each Narration_Sentence is watched', () => {
+  /** Groups of any size, empty groups included; each segment is a distinct object so order and identity are checked. */
+  const groupsArb = fc.array(
+    fc.array(fc.record({ text: fc.string({ maxLength: 4 }) }), { maxLength: 6 }),
+    { maxLength: 10 },
+  );
+
+  it('flattens the groups in order and marks first exactly on the first item of each non-empty group', () => {
+    fc.assert(
+      fc.property(groupsArb, (groups) => {
+        const out = markSentenceStarts(groups);
+        const expected = groups.flatMap((g) => g.map((item, i) => ({ item, first: i === 0 })));
+        expect(out.length).toBe(expected.length);
+        out.forEach((o, k) => {
+          expect(o.item).toBe(expected[k]!.item); // same object, same order
+          expect(o.first).toBe(expected[k]!.first);
+        });
+        const nonEmpty = groups.filter((g) => g.length > 0).length;
+        expect(out.filter((o) => o.first).length).toBe(nonEmpty);
+
+        // Driving the Loading_State machine with one sentence_start per marked segment arms one watch per sentence.
+        let m: LoadingModel = initialLoading;
+        let watches = 0;
+        for (const o of out) {
+          if (!o.first) continue;
+          const s = loadingStep(m, { kind: 'sentence_start' });
+          watches += s.effects.filter((e) => e.kind === 'watch_id').length;
+          m = s.model;
+        }
+        expect(watches).toBe(nonEmpty);
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it('examples: empty input, empty groups, and later segments unmarked', () => {
+    expect(markSentenceStarts([])).toEqual([]);
+    expect(markSentenceStarts([[], []])).toEqual([]);
+    expect(markSentenceStarts([['a', 'b'], [], ['c']])).toEqual([
+      { item: 'a', first: true },
+      { item: 'b', first: false },
+      { item: 'c', first: true },
+    ]);
   });
 });
