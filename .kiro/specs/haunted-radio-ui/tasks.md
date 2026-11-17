@@ -34,8 +34,8 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
   - Done when `npm.cmd test` shows 0 failed
   - Append one line to `docs/kiro-journal.md`
 
-- [ ] 1. UI_Strings for the Radio_UI
-  - [ ] 1.1 Add the new UI_Strings keys in both locales
+- [x] 1. UI_Strings for the Radio_UI
+  - [x] 1.1 Add the new UI_Strings keys in both locales
     - In `src/player/i18n.ts`, add `skip`, `tuning`, `tuneFailed`, `reask`, `clarify`, `or`, `optionsLive`,
       `nextStation`, `credits`, `creditsTitle`, `close`, `creditsVoices`, `creditsLicense`, `creditsRepo` to `UI.en` and
       `UI.es` (neutral Mexican Spanish, short sentences, non-empty)
@@ -43,14 +43,14 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 14.2, 14.3, 3.3, 3.4, 2.13, 8.3, 8.7, 13.1, 13.10, 13.12_
 
-  - [ ] 1.2 Write property test for UI_Strings key parity
+  - [x] 1.2 Write property test for UI_Strings key parity
     - Create `test/radio-ui.properties.test.ts`; walk every key path of `UI.en` and `UI.es`, including array entries
     - Required, not optional: R14.3 asks for this automated test
     - Append one line to `docs/kiro-journal.md`
     - **Property 20: UI_Strings key parity**
     - **Validates: Requirements 14.3**
 
-  - [ ] 1.3 Write property test for the default locale
+  - [x] 1.3 Write property test for the default locale
     - Test the existing `pickLang` from `src/intent/matcher.ts` with random strings, `es` primary subtags in any case
       with `-` or `_`, the empty string and random text
     - Append one line to `docs/kiro-journal.md`

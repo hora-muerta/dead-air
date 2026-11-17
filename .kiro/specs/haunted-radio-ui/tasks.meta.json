@@ -1,5 +1,14 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "1.2 Write property test for UI_Strings key parity": {
+      "status": "passed",
+      "lastRunTimestamp": 1794877332758
+    },
+    "1.3 Write property test for the default locale": {
+      "status": "passed",
+      "lastRunTimestamp": 1794878716744
+    }
+  },
   "executionHistory": {
     "0. Fix the Windows path failures in test/voice-mcp.test.ts": [
       {
@@ -11,6 +20,49 @@
         "executionId": "be2923ac-7cc3-4187-8581-4c35cf787317",
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1794868415201
+      }
+    ],
+    "1.1 Add the new UI_Strings keys in both locales": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794873304137
+      },
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794873509503
+      }
+    ],
+    "1.2 Write property test for UI_Strings key parity": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794873509572
+      },
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794877366759
+      }
+    ],
+    "1.3 Write property test for the default locale": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794877367833
+      },
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794878832214
+      }
+    ],
+    "1. UI_Strings for the Radio_UI": [
+      {
+        "executionId": "375a89be-cef8-4a44-89dc-2488e8cc93ac",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794878832305
       }
     ]
   }
