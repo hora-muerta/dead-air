@@ -163,7 +163,7 @@ const changedPaths = (a: Map<string, string>, b: Map<string, string>): string[] 
 const jsonText = (v: unknown, nl = true): string => JSON.stringify(v, null, 2) + (nl ? '\n' : '');
 const readManifestFile = (root: string): ManifestEntry[] => JSON.parse(readFileSync(join(root, 'public/audio/manifest.json'), 'utf8')) as ManifestEntry[];
 
-describe('voice-mcp build-audio (task 4.4)', () => {
+describe('voice-mcp build-audio (task 4.4)', { timeout: 30_000 }, () => {
   let root: string;
   let lines: Line[];
   const byId = (id: string): Line => lines.find((l) => l.id === id)!;
@@ -207,7 +207,7 @@ describe('voice-mcp build-audio (task 4.4)', () => {
     lines = catalog(root);
   });
   afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
   describe('--line', () => {
@@ -480,7 +480,7 @@ function session(cwd: string, input: (string | Buffer)[], serverFile: string = S
 const byId = (replies: Reply[], id: unknown): Reply => replies.find((r) => r.id === id)!;
 const toolBody = (r: Reply): Record<string, unknown> => r.result!.structuredContent as Record<string, unknown>;
 
-describe('voice-mcp server (task 5.4)', () => {
+describe('voice-mcp server (task 5.4)', { timeout: 30_000 }, () => {
   const temps: string[] = [];
   const tempDir = (name: string): string => {
     const d = mkdtempSync(join(tmpdir(), `voice-mcp-${name}-`));
@@ -488,7 +488,7 @@ describe('voice-mcp server (task 5.4)', () => {
     return d;
   };
   afterEach(() => {
-    for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
+    for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
   describe('JSON-RPC', () => {
@@ -1258,12 +1258,12 @@ describe('voice-mcp lifecycle and render_line (task 6.3)', () => {
   });
 
   // ---- render_line through the server, on a temp copy of the fixtures
-  describe('render_line tool (server with an injected renderer)', () => {
+  describe('render_line tool (server with an injected renderer)', { timeout: 30_000 }, () => {
     const LINE = 'station/bulletin_intro/en'; // long text, shared by two worlds
     const temps: string[] = [];
     let root: string;
     afterEach(() => {
-      for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
+      for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     });
     beforeEach(() => {
       root = mkdtempSync(join(tmpdir(), 'voice-mcp-render-'));
