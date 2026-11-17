@@ -6,8 +6,9 @@ import { pickLang } from '../src/intent/matcher.ts';
 import { noticeText, startState, stationLabel, stationOrder, stepStation, tunePlan, type StationId, type StationInfo } from '../src/player/dial.ts';
 import { initialState, step } from '../src/engine/step.ts';
 import { loadSave, parseWorld, serializeState } from '../src/engine/serialize.ts';
-import type { GameState, Lang, Level, World } from '../src/engine/types.ts';
-import { arbIntentSequence } from './arbitraries.ts';
+import type { Cue, EngineEvent, GameState, Intent, Lang, Level, SysSay, World } from '../src/engine/types.ts';
+import { arbIntent, arbIntentSequence, arbValidWorld } from './arbitraries.ts';
+import { SAY_MAX, focusSurfaceAfter, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type FocusHolder, type RouteCtx, type TickGate, type UiEffect } from '../src/player/routing.ts';
 import { INTENSITY_CEILING, clampLevel, intensityIntent } from '../src/player/intensity.ts';
 import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from '../src/player/loading.ts';
 
@@ -703,5 +704,605 @@ describe('Property 28: Only the first segment of each Narration_Sentence is watc
       { item: 'b', first: false },
       { item: 'c', first: true },
     ]);
+  });
+});
+
+// Feature: haunted-radio-ui, Property 1: Event routing keeps order and skips unknown events
+// **Validates: Requirements 1.4, 1.12, 1.13**
+describe('Property 1: Event routing keeps order and skips unknown events', () => {
+  /** Effect kinds per Engine_Event kind, copied from the design's routing table (an oracle independent of routing.ts). */
+  const TABLE: Record<EngineEvent['kind'], readonly UiEffect['kind'][]> = {
+    set_scene: ['sync_scene'],
+    set_listener: ['sync_scene'],
+    play_narration: ['speak'],
+    play_hint: ['speak'],
+    bulletin: ['speak'],
+    announce: ['live', 'speak'],
+    reask: ['live', 'speak'],
+    clarify: ['live', 'speak'],
+    offer_options: ['options', 'live'],
+    play_cue: ['cue'],
+    lock_open: ['flourish'],
+    show_menu: ['live', 'show_menu'],
+    ending: ['end'],
+  };
+  const KNOWN = new Set<string>(Object.keys(TABLE));
+  const CUES: readonly Cue[] = ['bump', 'turn', 'gesture_ok', 'gesture_fail', 'mic_on', 'mic_off', 'echo_open', 'echo_wall', 'unlock', 'locked'];
+  const STATIONS: readonly StationId[] = ['tower', 'maze', 'booth'];
+
+  const text = fc.oneof(fc.string(), fc.constantFrom('', '<b>x</b>', '&amp;', 'down'));
+  const candidate = fc.oneof(text, text.map((t) => `go:${t}`), text.map((t) => `global:${t}`));
+  const sys = fc.oneof(
+    fc.constantFrom<SysSay>({ kind: 'no_way' }, { kind: 'no_exits' }),
+    fc.array(text, { maxLength: 3 }).map((exitIds): SysSay => ({ kind: 'options', exitIds })),
+    text.map((exitId): SysSay => ({ kind: 'exit', exitId })),
+    fc.constantFrom<Level>(1, 2, 3).map((level): SysSay => ({ kind: 'intensity', level })),
+  );
+  /** One Engine_Event of any kind in front contract section 3, with random fields. */
+  const arbEvent: fc.Arbitrary<EngineEvent> = fc.oneof(
+    text.map((ref): EngineEvent => ({ kind: 'play_narration', ref })),
+    text.map((ref): EngineEvent => ({ kind: 'play_hint', ref })),
+    text.map((nodeId): EngineEvent => ({ kind: 'set_scene', nodeId })),
+    fc.integer({ min: -360, max: 360 }).map((facingDeg): EngineEvent => ({ kind: 'set_listener', facingDeg })),
+    fc.constantFrom(...CUES).map((cue): EngineEvent => ({ kind: 'play_cue', cue })),
+    fc.constantFrom<EngineEvent>({ kind: 'reask' }, { kind: 'show_menu' }, { kind: 'bulletin' }),
+    fc.array(text, { maxLength: 5 }).map((exitIds): EngineEvent => ({ kind: 'offer_options', exitIds })),
+    fc.array(candidate, { maxLength: 4 }).map((candidates): EngineEvent => ({ kind: 'clarify', candidates })),
+    fc
+      .tuple(text, fc.option(sys, { nil: null }))
+      .map(([t, s]): EngineEvent => (s ? { kind: 'announce', text: t, sys: s } : { kind: 'announce', text: t })),
+    fc.tuple(text, fc.boolean()).map(([endingId, escaped]): EngineEvent => ({ kind: 'ending', endingId, escaped })),
+    text.map((lockId): EngineEvent => ({ kind: 'lock_open', lockId })),
+  );
+  /** Real Engine output: every event of initialState and of each step for random Intents on a valid world. */
+  const engineEvents = fc.tuple(arbValidWorld, fc.constantFrom(...LANGS), arbIntentSequence).map(([w, l, intents]) => {
+    let s = initialState(w, l, null);
+    const out: EngineEvent[] = [...s.events];
+    for (const i of intents) {
+      s = step(w, s, i);
+      out.push(...s.events);
+    }
+    return out;
+  });
+  const knownList = fc.oneof(fc.array(arbEvent, { maxLength: 20 }), engineEvents);
+
+  const isKnownKind = (v: unknown): boolean => {
+    if (typeof v !== 'object' || v === null) return false;
+    const k = (v as { kind?: unknown }).kind;
+    return typeof k === 'string' && KNOWN.has(k);
+  };
+  /** Values whose kind is not in the routing table: any value, near-miss kind strings, and non-objects. */
+  const unknownValue: fc.Arbitrary<unknown> = fc
+    .oneof(
+      fc.anything(),
+      fc.constantFrom<unknown>(null, undefined, 0, Number.NaN, '', 'set_scene', [], {}, ['reask']),
+      fc.record({
+        kind: fc.oneof(
+          fc.string(),
+          fc.constantFrom('SET_SCENE', 'set-scene', 'play_narration ', 'tick', 'toString', '__proto__', 'constructor', 'hasOwnProperty'),
+        ),
+        ref: fc.string(),
+        text: fc.string(),
+        exitIds: fc.array(fc.string(), { maxLength: 2 }),
+      }),
+    )
+    .filter((v) => !isKnownKind(v));
+
+  /** Known events plus one list of unknown values per gap (before, between and after the known events). */
+  const scenario = knownList.chain((known) =>
+    fc.tuple(
+      fc.constant(known),
+      fc.array(fc.array(unknownValue, { maxLength: 3 }), { minLength: known.length + 1, maxLength: known.length + 1 }),
+    ),
+  );
+  const ctxArb = fc
+    .tuple(fc.constantFrom(...LANGS), fc.constantFrom(...STATIONS))
+    .map(([lang, nextStation]): RouteCtx => ({ lang, ui: UI[lang], exitLabel: (id) => `label<${id}>`, nextStation }));
+
+  const interleave = (known: readonly EngineEvent[], gaps: readonly (readonly unknown[])[]): unknown[] =>
+    known.flatMap((e, i) => [...gaps[i]!, e]).concat(gaps[known.length]!);
+
+  it('returns the in-order concatenation of each known event alone; unknown values add nothing; sync_scene comes first', () => {
+    fc.assert(
+      fc.property(scenario, ctxArb, ([known, gaps], ctx) => {
+        const mixed = interleave(known, gaps);
+        const got = routeEvents(mixed, ctx);
+        const alone = known.map((e) => routeEvents([e], ctx));
+
+        // R1.4, R1.13: order kept, unknown values skipped, the rest still routed.
+        expect(got).toEqual(alone.flat());
+        expect(routeEvents(known, ctx)).toEqual(got);
+        for (const g of gaps) for (const u of g) expect(routeEvents([u], ctx)).toEqual([]);
+
+        // Each known event alone yields the effect kinds of its routing-table row.
+        alone.forEach((effs, i) => expect(effs.map((x) => x.kind), known[i]!.kind).toEqual(TABLE[known[i]!.kind]));
+
+        // R1.12: a set_scene or set_listener's sync_scene comes before every effect of the events after it.
+        let offset = 0;
+        alone.forEach((effs, i) => {
+          const k = known[i]!.kind;
+          if (k === 'set_scene' || k === 'set_listener') {
+            expect(got[offset]).toEqual({ kind: 'sync_scene' });
+            const laterStart = offset + effs.length;
+            const later = got.slice(laterStart);
+            expect(later).toEqual(alone.slice(i + 1).flat());
+            expect(laterStart).toBeGreaterThan(offset);
+          }
+          offset += effs.length;
+        });
+        expect(offset).toBe(got.length);
+      }),
+      RUNS,
+    );
+  });
+
+  it('examples: unknown values around and between events are skipped and the rest keep their order', () => {
+    const ctx: RouteCtx = { lang: 'en', ui: UI.en, exitLabel: (id) => `label<${id}>`, nextStation: 'maze' };
+    const narration: EngineEvent = { kind: 'play_narration', ref: 'n0' };
+    const got = routeEvents(
+      [{ kind: 'tick' }, { kind: 'set_scene', nodeId: 'n0' }, null, 'reask', narration, { kind: 'SET_SCENE' }, { kind: 'lock_open', lockId: 'g' }, 42],
+      ctx,
+    );
+    expect(got).toEqual([{ kind: 'sync_scene' }, { kind: 'speak', event: narration }, { kind: 'flourish' }]);
+    expect(routeEvents([], ctx)).toEqual([]);
+    expect(routeEvents([undefined, {}, [], { kind: 'constructor' }], ctx)).toEqual([]);
+  });
+});
+
+// Feature: haunted-radio-ui, Property 2: Text events always reach the Live_Region
+// **Validates: Requirements 8.3, 4.9, 5.6, 2.10**
+describe('Property 2: Text events always reach the Live_Region', () => {
+  type TextEvent = Extract<EngineEvent, { kind: 'announce' | 'reask' | 'clarify' | 'offer_options' | 'show_menu' }>;
+  const TEXT_KINDS = new Set<string>(['announce', 'reask', 'clarify', 'offer_options', 'show_menu']);
+  const isTextEvent = (e: EngineEvent): e is TextEvent => TEXT_KINDS.has(e.kind);
+  const STATIONS: readonly StationId[] = ['tower', 'maze', 'booth'];
+
+  const markup = fc.constantFrom('<b>x</b>', '&amp;', '"', "'", '<script>', 'down', 'Intensity 3', 'No hay salidas.');
+  const text = fc.oneof(fc.string(), markup);
+  /** Engine texts are never empty (transcripts, hint texts, exit descriptions, the intensity line). */
+  const engineText = fc.oneof(fc.string({ minLength: 1 }), markup);
+  const candidate = fc.oneof(text, text.map((t) => `go:${t}`), text.map((t) => `global:${t}`));
+  const sys = fc.oneof(
+    fc.constantFrom<SysSay>({ kind: 'no_way' }, { kind: 'no_exits' }),
+    fc.array(text, { maxLength: 3 }).map((exitIds): SysSay => ({ kind: 'options', exitIds })),
+    text.map((exitId): SysSay => ({ kind: 'exit', exitId })),
+    fc.constantFrom<Level>(1, 2, 3).map((level): SysSay => ({ kind: 'intensity', level })),
+  );
+  /** One text event of each kind with random fields, including empty lists and duplicate candidates. */
+  const arbTextEvent: fc.Arbitrary<TextEvent> = fc.oneof(
+    fc
+      .tuple(engineText, fc.option(sys, { nil: null }))
+      .map(([t, s]): TextEvent => (s ? { kind: 'announce', text: t, sys: s } : { kind: 'announce', text: t })),
+    fc.constant<TextEvent>({ kind: 'reask' }),
+    fc.constant<TextEvent>({ kind: 'show_menu' }),
+    fc.array(candidate, { maxLength: 5 }).map((candidates): TextEvent => ({ kind: 'clarify', candidates })),
+    fc.array(text, { maxLength: 8 }).map((exitIds): TextEvent => ({ kind: 'offer_options', exitIds })),
+  );
+  /** Real Engine output for random Intents on a valid world, in one locale. */
+  const engineRun = fc.tuple(arbValidWorld, fc.constantFrom(...LANGS), arbIntentSequence).map(([w, l, intents]) => {
+    let s = initialState(w, l, null);
+    const out: EngineEvent[] = [...s.events];
+    for (const i of intents) {
+      s = step(w, s, i);
+      out.push(...s.events);
+    }
+    return { lang: l, events: out };
+  });
+  /** Exit labels with markup characters, so candidate labels must appear literally. */
+  const labelFn = fc.constantFrom<(id: string) => string>(
+    (id) => `label<${id}>`,
+    (id) => `«${id}» & co`,
+    (id) => (id.length ? id.toUpperCase() : 'x'),
+  );
+  const ctxFor = (lang: Lang, exitLabel: (id: string) => string, nextStation: StationId): RouteCtx => ({
+    lang,
+    ui: UI[lang],
+    exitLabel,
+    nextStation,
+  });
+  const ctxArb = fc
+    .tuple(fc.constantFrom(...LANGS), labelFn, fc.constantFrom(...STATIONS))
+    .map(([lang, exitLabel, next]) => ctxFor(lang, exitLabel, next));
+
+  /** Oracle for one clarify candidate's label, written from the design rather than read from routing.ts. */
+  const oracleLabel = (c: string, ctx: RouteCtx): string =>
+    c.startsWith('go:') ? ctx.exitLabel(c.slice('go:'.length)) : c.startsWith('global:') ? c.slice('global:'.length) : c;
+
+  /** Checks the single live text of one text event against the locale and the event fields. */
+  function checkLive(e: TextEvent, live: string, ctx: RouteCtx): void {
+    expect(live.length, e.kind).toBeGreaterThan(0);
+    switch (e.kind) {
+      case 'announce':
+        expect(live).toBe(e.text);
+        break;
+      case 'reask':
+        expect(live).toBe(ctx.ui.reask);
+        break;
+      case 'show_menu':
+        expect(live).toBe(ctx.ui.menu);
+        break;
+      case 'clarify':
+        expect(live.startsWith(ctx.ui.clarify)).toBe(true);
+        for (const c of e.candidates) expect(live, JSON.stringify(c)).toContain(oracleLabel(c, ctx));
+        break;
+      case 'offer_options':
+        expect(live.startsWith(ctx.ui.optionsLive)).toBe(true);
+        break;
+    }
+    if (e.kind !== 'announce') expect(live.trim().length, e.kind).toBeGreaterThan(0);
+  }
+
+  it('each text event alone yields exactly one live effect with non-empty text in the locale', () => {
+    fc.assert(
+      fc.property(arbTextEvent, ctxArb, (e, ctx) => {
+        const lives = routeEvents([e], ctx).filter((x): x is Extract<UiEffect, { kind: 'live' }> => x.kind === 'live');
+        expect(lives, e.kind).toHaveLength(1);
+        checkLive(e, lives[0]!.text, ctx);
+      }),
+      RUNS,
+    );
+  });
+
+  it('in real Engine output, the k-th live effect belongs to the k-th text event', () => {
+    fc.assert(
+      fc.property(engineRun, labelFn, fc.constantFrom(...STATIONS), ({ lang, events }, exitLabel, next) => {
+        const ctx = ctxFor(lang, exitLabel, next);
+        const textEvents = events.filter(isTextEvent);
+        const lives = routeEvents(events, ctx).filter((x): x is Extract<UiEffect, { kind: 'live' }> => x.kind === 'live');
+        expect(lives).toHaveLength(textEvents.length);
+        textEvents.forEach((e, k) => checkLive(e, lives[k]!.text, ctx));
+      }),
+      RUNS,
+    );
+  });
+
+  it('examples: intensity, listen and menu on a real Station; clarify lists both labels', () => {
+    const w = parseWorld(readFileSync('story/tower.json', 'utf8'));
+    for (const lang of LANGS) {
+      const ctx = ctxFor(lang, (id) => `label<${id}>`, 'maze');
+      const s0 = initialState(w, lang, null);
+      const lives = (events: readonly EngineEvent[]) =>
+        routeEvents(events, ctx).flatMap((x) => (x.kind === 'live' ? [x.text] : []));
+
+      // R4.9: the intensity change is announced.
+      const s1 = step(w, s0, { type: 'set_intensity', level: 2 });
+      expect(lives(s1.events)).toContain(lang === 'es' ? 'Intensidad 2' : 'Intensity 2');
+      // R5.6: listen describes the exits as text.
+      const s2 = step(w, s0, { type: 'listen' });
+      const listenAnnounce = s2.events.find((x) => x.kind === 'announce');
+      expect(listenAnnounce).toBeDefined();
+      expect(lives(s2.events)).toContain((listenAnnounce as { text: string }).text);
+      // R2.10: show_menu puts the menu text in the Live_Region.
+      const s3 = step(w, s0, { type: 'menu' });
+      expect(lives(s3.events)).toEqual([UI[lang].menu]);
+      // R8.3: clarify names every candidate.
+      const clar = lives([{ kind: 'clarify', candidates: ['go:up', 'global:repeat'] }]);
+      expect(clar).toEqual([`${UI[lang].clarify} label<up> ${UI[lang].or} repeat`]);
+    }
+  });
+});
+
+// Feature: haunted-radio-ui, Property 3: Option numbering and number keys agree
+// **Validates: Requirements 8.4, 8.10, 8.11**
+describe('Property 3: Option numbering and number keys agree', () => {
+  type OptionsEffect = Extract<UiEffect, { kind: 'options' }>;
+  const STATIONS: readonly StationId[] = ['tower', 'maze', 'booth'];
+  const id = fc.oneof(fc.string({ maxLength: 8 }), fc.constantFrom('', 'up', 'down', '1', '10', '<b>x</b>', '&amp;'));
+  /** 0 to 20 exitIds: distinct ids as the Engine gives, or any ids with repeats; lengths above 9 are common. */
+  const exitIds = fc.oneof(
+    fc.uniqueArray(id, { maxLength: 20 }),
+    fc.array(id, { maxLength: 20 }),
+    fc.integer({ min: 10, max: 20 }).chain((n) => fc.array(id, { minLength: n, maxLength: n })),
+  );
+  const labelFn = fc.constantFrom<(exitId: string) => string>(
+    (x) => `label<${x}>`,
+    (x) => `«${x}» & co`,
+    (x) => (x.length ? x.toUpperCase() : 'x'),
+  );
+  const ctxArb = fc
+    .tuple(fc.constantFrom(...LANGS), labelFn, fc.constantFrom(...STATIONS))
+    .map(([lang, exitLabel, nextStation]): RouteCtx => ({ lang, ui: UI[lang], exitLabel, nextStation }));
+  /** Keys outside 1 to 9: zero, negatives, 10 and above, fractions and non-finite numbers. */
+  const otherKey = fc.oneof(
+    fc.integer({ min: -5, max: 0 }),
+    fc.integer({ min: 10, max: 25 }),
+    fc.constantFrom(0.5, 1.5, 9.01, Number.NaN, Infinity, -Infinity),
+  );
+
+  it('one numbered item per exitId in order; keys 1 to 9 go to that item; no key reaches items 10 and above', () => {
+    fc.assert(
+      fc.property(exitIds, ctxArb, fc.array(otherKey, { maxLength: 5 }), (ids, ctx, others) => {
+        const options = routeEvents([{ kind: 'offer_options', exitIds: ids }], ctx).filter(
+          (x): x is OptionsEffect => x.kind === 'options',
+        );
+        expect(options).toHaveLength(1);
+        const items = options[0]!.items;
+
+        // R8.4, R8.11: a button for every exitId, in order, numbered from 1, labeled with its number and exit name.
+        expect(items.map((it) => it.exitId)).toEqual(ids);
+        items.forEach((it, i) => {
+          expect(it.n).toBe(i + 1);
+          expect(it.label.startsWith(String(i + 1)), it.label).toBe(true);
+          expect(/\d/.test(it.label.charAt(String(i + 1).length)), it.label).toBe(false);
+          expect(it.label).toContain(ctx.exitLabel(it.exitId));
+        });
+
+        // R8.10: number key n sends the Intent of button n, and nothing when there is no button n.
+        const shown = items.map((it) => it.exitId);
+        for (let n = 1; n <= 9; n++) {
+          const item = items.find((it) => it.n === n);
+          expect(optionKeyIntent(shown, n), `key ${n}`).toEqual(item ? { type: 'go', exitId: item.exitId } : null);
+        }
+        // R8.11: items 10 and above exist but no key maps to them.
+        for (const k of others) expect(optionKeyIntent(shown, k), `key ${k}`).toBeNull();
+        for (const it of items) if (it.n >= 10) expect(optionKeyIntent(shown, it.n), `key ${it.n}`).toBeNull();
+      }),
+      RUNS,
+    );
+  });
+
+  it('examples: no options, exactly nine, and twelve options with keys 10 to 12 unmapped', () => {
+    const ctx: RouteCtx = { lang: 'en', ui: UI.en, exitLabel: (x) => `label<${x}>`, nextStation: 'maze' };
+    const itemsOf = (ids: string[]) =>
+      (routeEvents([{ kind: 'offer_options', exitIds: ids }], ctx).find((x) => x.kind === 'options') as OptionsEffect).items;
+
+    expect(itemsOf([])).toEqual([]);
+    expect(optionKeyIntent([], 1)).toBeNull();
+
+    const nine = Array.from({ length: 9 }, (_, i) => `e${i + 1}`);
+    expect(itemsOf(nine)[8]).toEqual({ n: 9, exitId: 'e9', label: '9. label<e9>' });
+    expect(optionKeyIntent(nine, 9)).toEqual({ type: 'go', exitId: 'e9' });
+
+    const twelve = Array.from({ length: 12 }, (_, i) => `e${i + 1}`);
+    const items = itemsOf(twelve);
+    expect(items).toHaveLength(12);
+    expect(items[11]).toEqual({ n: 12, exitId: 'e12', label: '12. label<e12>' });
+    expect(optionKeyIntent(twelve, 1)).toEqual({ type: 'go', exitId: 'e1' });
+    for (const k of [10, 11, 12, 0]) expect(optionKeyIntent(twelve, k)).toBeNull();
+  });
+});
+
+// Feature: haunted-radio-ui, Property 4: Identical live text is still announced again
+describe('Property 4: Identical live text is still announced again', () => {
+  /** **Validates: Requirements 8.12** */
+  const NBSP = '\u00A0';
+  const stripNbsp = (s: string): string => s.replace(/\u00A0+$/u, '');
+  // A small alphabet rich in U+00A0 and spaces, so equal texts and trailing U+00A0 runs come up often.
+  const text = fc.string({ unit: fc.constantFrom('a', 'b', ' ', NBSP, 'é', '?'), maxLength: 12 });
+  // A (previous, next) pair: unrelated, identical, or differing only by trailing U+00A0 characters.
+  const pair = fc.oneof(
+    fc.tuple(text, text),
+    text.map((t) => [t, t] as [string, string]),
+    fc.tuple(text, fc.nat({ max: 3 }), fc.nat({ max: 3 })).map(
+      ([t, a, b]) => [stripNbsp(t) + NBSP.repeat(a), stripNbsp(t) + NBSP.repeat(b)] as [string, string],
+    ),
+  );
+
+  it('liveText(p, t) differs from p and keeps t up to trailing U+00A0', () => {
+    fc.assert(
+      fc.property(pair, ([p, t]) => {
+        const out = liveText(p, t);
+        expect(out).not.toBe(p);
+        expect(stripNbsp(out)).toBe(stripNbsp(t));
+      }),
+      RUNS,
+    );
+  });
+
+  it('a run of writes through liveText changes the Live_Region text on every write', () => {
+    fc.assert(
+      fc.property(text, fc.array(fc.oneof(text, fc.constant('')), { maxLength: 8 }), fc.nat({ max: 6 }), (start, mixed, repeats) => {
+        // Up to six identical texts in a row (like repeated reask events), then mixed texts, written as
+        // main.ts's announce(text) does: through liveText, starting from an empty region.
+        const writes = [...Array.from({ length: repeats }, () => start), ...mixed];
+        let region = '';
+        for (const t of writes) {
+          const next = liveText(region, t);
+          expect(next).not.toBe(region);
+          expect(stripNbsp(next)).toBe(stripNbsp(t));
+          region = next;
+        }
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: haunted-radio-ui, Property 5: The tick gate
+// **Validates: Requirements 1.9, 1.10, 13.9, 13.13**
+describe('Property 5: The tick gate', () => {
+  /** The value each flag must have for a tick to be due, written from the design rather than read from routing.ts. */
+  const OPEN: Readonly<TickGate> = {
+    radioShown: true,
+    clipPlaying: false,
+    noticeOpen: false,
+    creditsOpen: false,
+    listening: false,
+    hasState: true,
+    ended: false,
+  };
+  const FLAGS = Object.keys(OPEN) as (keyof TickGate)[];
+  /** Oracle: a tick is due exactly when every flag has its open value. */
+  const expected = (g: TickGate): boolean => FLAGS.every((f) => g[f] === OPEN[f]);
+  /** Gate whose flag i is bit i of mask. */
+  const fromMask = (mask: number): TickGate =>
+    Object.fromEntries(FLAGS.map((f, i) => [f, (mask & (1 << i)) !== 0])) as unknown as TickGate;
+  const gateArb: fc.Arbitrary<TickGate> = fc.record({
+    radioShown: fc.boolean(),
+    clipPlaying: fc.boolean(),
+    noticeOpen: fc.boolean(),
+    creditsOpen: fc.boolean(),
+    listening: fc.boolean(),
+    hasState: fc.boolean(),
+    ended: fc.boolean(),
+  });
+
+  it('every one of the 2^7 flag combinations matches the oracle, and exactly one opens the gate', () => {
+    expect(FLAGS).toHaveLength(7);
+    let open = 0;
+    for (let mask = 0; mask < 1 << FLAGS.length; mask++) {
+      const g = fromMask(mask);
+      const got = shouldTick(g);
+      expect(got, JSON.stringify(g)).toBe(expected(g));
+      if (got) {
+        open++;
+        expect(g).toEqual(OPEN);
+      }
+    }
+    expect(open).toBe(1);
+  });
+
+  it('for any flags, shouldTick matches the oracle; flipping one flag of the open gate closes it', () => {
+    fc.assert(
+      fc.property(gateArb, fc.constantFrom(...FLAGS), (g, f) => {
+        const before = { ...g };
+        expect(shouldTick(g), JSON.stringify(g)).toBe(expected(g));
+        expect(g).toEqual(before);
+        // R1.10, R13.9: any single blocking condition (a clip, a recognition session, a screen, no state, ended) stops ticks.
+        expect(shouldTick({ ...OPEN, [f]: !OPEN[f] }), f).toBe(false);
+      }),
+      RUNS,
+    );
+  });
+
+  it('examples: ticks while idle on the radio; none while a clip plays, while listening, or with Credits open', () => {
+    expect(shouldTick(OPEN)).toBe(true);
+    expect(shouldTick({ ...OPEN, clipPlaying: true })).toBe(false);
+    expect(shouldTick({ ...OPEN, listening: true })).toBe(false);
+    expect(shouldTick({ ...OPEN, creditsOpen: true })).toBe(false);
+    // R13.13: closing the Credits_Screen with nothing else blocking resumes ticks.
+    expect(shouldTick({ ...OPEN, creditsOpen: false })).toBe(true);
+  });
+});
+
+// Feature: haunted-radio-ui, Property 25: Blank Say_Form text sends nothing
+// **Validates: Requirements 1.3, 1.2**
+describe('Property 25: Blank Say_Form text sends nothing', () => {
+  /** Every ECMAScript WhiteSpace and LineTerminator code point (the set String.prototype.trim removes), written out
+   *  so the oracle does not depend on trim. U+180E and U+200B are not in it. */
+  const WS = [
+    '\t', '\n', '\v', '\f', '\r', ' ', '\u00A0', '\u1680',
+    '\u2000', '\u2001', '\u2002', '\u2003', '\u2004', '\u2005', '\u2006', '\u2007', '\u2008', '\u2009', '\u200A',
+    '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF',
+  ];
+  const WS_SET = new Set(WS);
+  const ws = fc.constantFrom(...WS);
+  const blank = (maxLength: number) => fc.array(ws, { maxLength }).map((xs) => xs.join(''));
+  /** Oracle: strip whitespace code units from both ends, then cut to 120 UTF-16 units. */
+  const oracleTrim = (s: string): string => {
+    let a = 0;
+    let b = s.length;
+    while (a < b && WS_SET.has(s[a]!)) a++;
+    while (b > a && WS_SET.has(s[b - 1]!)) b--;
+    return s.slice(a, b);
+  };
+  const isBlank = (s: string) => oracleTrim(s) === '';
+  /** A visible (non-whitespace) character, including look-alikes that trim keeps and an astral character. */
+  const visible = fc.constantFrom('a', 'ñ', '<', '0', '\u200B', '\u180E', '\u{1F47B}', 'Z');
+  /** Mixed whitespace and other text with at least one visible character; long enough to cross the 120 cap often. */
+  const nonBlank = fc
+    .tuple(blank(8), fc.string({ maxLength: 160 }), blank(4), visible, fc.string({ maxLength: 160 }), blank(8))
+    .map((parts) => parts.join(''));
+  const anyText = fc.oneof(fc.string({ unit: 'binary', maxLength: 200 }), fc.string({ unit: 'grapheme', maxLength: 200 }), blank(12), nonBlank);
+
+  it('whitespace-only text, the empty string included, returns null', () => {
+    fc.assert(
+      fc.property(blank(40), (s) => {
+        expect(sayText(s), JSON.stringify(s)).toBeNull();
+      }),
+      RUNS,
+    );
+  });
+
+  it('text with a visible character returns the trimmed text cut to 120 characters', () => {
+    fc.assert(
+      fc.property(nonBlank, (s) => {
+        const got = sayText(s);
+        const trimmed = oracleTrim(s);
+        expect(got, JSON.stringify(s)).toBe(trimmed.slice(0, SAY_MAX));
+        expect(got!.length).toBeGreaterThan(0);
+        expect(got!.length).toBeLessThanOrEqual(120);
+        expect(WS_SET.has(got![0]!)).toBe(false);
+      }),
+      RUNS,
+    );
+  });
+
+  it('for any text, the result is null exactly when the text is blank; surrounding whitespace never changes it', () => {
+    fc.assert(
+      fc.property(anyText, blank(6), blank(6), (s, l, r) => {
+        const got = sayText(s);
+        expect(got, JSON.stringify(s)).toBe(isBlank(s) ? null : oracleTrim(s).slice(0, SAY_MAX));
+        expect(sayText(l + s + r), JSON.stringify([l, s, r])).toBe(got);
+      }),
+      RUNS,
+    );
+  });
+
+  it('examples: blank inputs send nothing; inner spaces are kept; the cap is 120', () => {
+    expect(SAY_MAX).toBe(120);
+    expect(sayText('')).toBeNull();
+    expect(sayText(' \t\n\u00A0\u3000\uFEFF')).toBeNull();
+    expect(sayText('  open the  door \n')).toBe('open the  door');
+    expect(sayText('\u200B')).toBe('\u200B');
+    expect(sayText(' ' + 'x'.repeat(130))).toBe('x'.repeat(120));
+  });
+});
+
+// Feature: haunted-radio-ui, Property 26: Focus returns to the Game_Surface
+// **Validates: Requirements 8.5**
+describe('Property 26: Focus returns to the Game_Surface', () => {
+  // A Record over Intent['type'] fails to compile when an Intent type is added or removed, so the list stays complete.
+  const INTENT_TYPES_SET: Record<Intent['type'], true> = {
+    turn: true, advance: true, go: true, act: true, listen: true, repeat: true, menu: true, help: true,
+    set_lang: true, set_intensity: true, ambiguous: true, none: true, tick: true, answer: true,
+  };
+  const INTENT_TYPES = Object.keys(INTENT_TYPES_SET) as Intent['type'][];
+  const HOLDERS_SET: Record<FocusHolder, true> = { surface: true, options: true, say: true, end: true, credits: true, other: true };
+  const HOLDERS = Object.keys(HOLDERS_SET) as FocusHolder[];
+  /** Holders that keep focus when the player put it there (R8.5). */
+  const KEEPERS: ReadonlySet<FocusHolder> = new Set<FocusHolder>(['options', 'say', 'end', 'credits']);
+  const oracle = (t: Intent['type'], h: FocusHolder, byPlayer: boolean): boolean =>
+    t !== 'tick' && !(KEEPERS.has(h) && byPlayer);
+
+  it('every Intent type, focus holder and byPlayer flag matches the rule', () => {
+    expect(INTENT_TYPES).toHaveLength(14);
+    expect(HOLDERS).toHaveLength(6);
+    let checked = 0;
+    for (const t of INTENT_TYPES) {
+      for (const h of HOLDERS) {
+        for (const byPlayer of [false, true]) {
+          expect(focusSurfaceAfter(t, h, byPlayer), JSON.stringify([t, h, byPlayer])).toBe(oracle(t, h, byPlayer));
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBe(14 * 6 * 2);
+  });
+
+  it('tick never moves focus; any other Intent moves it unless a kept holder has it by the player', () => {
+    fc.assert(
+      fc.property(fc.oneof(arbIntent, fc.constantFrom(...INTENT_TYPES).map((type) => ({ type }) as Intent)), fc.constantFrom(...HOLDERS), fc.boolean(), (intent, h, byPlayer) => {
+        const got = focusSurfaceAfter(intent.type, h, byPlayer);
+        expect(got, JSON.stringify([intent.type, h, byPlayer])).toBe(oracle(intent.type, h, byPlayer));
+        if (intent.type === 'tick') expect(got).toBe(false);
+        // The Game_Surface itself and other elements never keep focus; focus set by code never keeps it.
+        if (intent.type !== 'tick' && (!KEEPERS.has(h) || !byPlayer)) expect(got).toBe(true);
+        // The answer depends on the Intent only through "is it tick".
+        if (intent.type !== 'tick') expect(got).toBe(focusSurfaceAfter('none', h, byPlayer));
+      }),
+      RUNS,
+    );
+  });
+
+  it('examples: a go from the Option_List keeps focus there; a code-set focus returns to the Game_Surface', () => {
+    expect(focusSurfaceAfter('go', 'options', true)).toBe(false);
+    expect(focusSurfaceAfter('answer', 'say', true)).toBe(false);
+    expect(focusSurfaceAfter('menu', 'credits', true)).toBe(false);
+    expect(focusSurfaceAfter('advance', 'end', true)).toBe(false);
+    expect(focusSurfaceAfter('go', 'options', false)).toBe(true);
+    expect(focusSurfaceAfter('turn', 'other', true)).toBe(true);
+    expect(focusSurfaceAfter('listen', 'surface', true)).toBe(true);
+    expect(focusSurfaceAfter('tick', 'surface', false)).toBe(false);
   });
 });

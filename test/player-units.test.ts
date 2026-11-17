@@ -13,6 +13,7 @@ import { exitLabelKey, optionNumberKey } from '../src/engine/assets.ts';
 import { UI } from '../src/player/i18n.ts';
 import { INTENSITY_CEILING, clampLevel, intensityIntent, knobText } from '../src/player/intensity.ts';
 import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from '../src/player/loading.ts';
+import { focusSurfaceAfter, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type RouteCtx, type TickGate } from '../src/player/routing.ts';
 import type { Lang, World } from '../src/engine/types.ts';
 
 const worlds = ['tower', 'maze', 'booth'].map((w) => parseWorld(readFileSync(`story/${w}.json`, 'utf8')));
@@ -455,5 +456,90 @@ describe('markSentenceStarts (haunted-radio-ui task 4.2)', () => {
   it('returns an empty list for no groups or only empty groups', () => {
     expect(markSentenceStarts([])).toEqual([]);
     expect(markSentenceStarts([[], []])).toEqual([]);
+  });
+});
+
+describe('routeEvents (haunted-radio-ui task 5.1)', () => {
+  const labels: Record<string, string> = { stairs: 'the stairs', door: '<b>door</b> & "hall"' };
+  const ctx = (lang: Lang): RouteCtx => ({ lang, ui: UI[lang], nextStation: 'maze', exitLabel: (id) => labels[id] ?? id });
+
+  it('follows the routing table in event order and skips unknown values', () => {
+    const events: unknown[] = [
+      { kind: 'set_scene', nodeId: 'n1' },
+      { kind: 'play_narration', ref: 'r1' },
+      { kind: 'bogus' },
+      null,
+      { kind: 'announce', text: '<script>x</script>' },
+      { kind: 'reask' },
+      { kind: 'offer_options', exitIds: ['stairs', 'door'] },
+      { kind: 'play_cue', cue: 'bump' },
+      { kind: 'lock_open', lockId: 'l' },
+      { kind: 'show_menu' },
+      { kind: 'ending', endingId: 'e', escaped: true },
+    ];
+    const out = routeEvents(events, ctx('en'));
+    expect(out.map((e) => e.kind)).toEqual([
+      'sync_scene', 'speak', 'live', 'speak', 'live', 'speak', 'options', 'live', 'cue', 'flourish', 'live', 'show_menu', 'end',
+    ]);
+    expect(out[1]).toEqual({ kind: 'speak', event: events[1] });
+    expect(out[2]).toEqual({ kind: 'live', text: '<script>x</script>' });
+    expect(out[4]).toEqual({ kind: 'live', text: UI.en.reask });
+    expect(out[6]).toEqual({ kind: 'options', items: [
+      { n: 1, exitId: 'stairs', label: '1. the stairs' },
+      { n: 2, exitId: 'door', label: '2. <b>door</b> & "hall"' },
+    ] });
+    expect(out[7]).toEqual({ kind: 'live', text: `${UI.en.optionsLive} 1. the stairs, 2. <b>door</b> & "hall"` });
+    expect(out[10]).toEqual({ kind: 'live', text: UI.en.menu });
+    expect(out[12]).toEqual({ kind: 'end', endingId: 'e', escaped: true, next: 'maze' });
+  });
+
+  it('clarify lists every candidate label in the current locale', () => {
+    const out = routeEvents([{ kind: 'clarify', candidates: ['go:door', 'global:ayuda', 'advance'] }], ctx('es'));
+    expect(out[0]).toEqual({ kind: 'live', text: `${UI.es.clarify} <b>door</b> & "hall" o ayuda o advance` });
+    expect(out[1]?.kind).toBe('speak');
+  });
+});
+
+describe('routing gates (haunted-radio-ui task 5.2)', () => {
+  it('liveText re-announces an identical text by toggling a trailing U+00A0', () => {
+    expect(liveText('a', 'b')).toBe('b');
+    expect(liveText('a', 'a')).toBe('a\u00A0');
+    expect(liveText('a\u00A0', 'a')).toBe('a');
+    expect(liveText('a\u00A0', 'a\u00A0')).toBe('a');
+    expect(liveText('', '')).toBe('\u00A0');
+  });
+
+  it('shouldTick is true only with every gate open, and listening blocks it', () => {
+    const open: TickGate = { radioShown: true, clipPlaying: false, noticeOpen: false, creditsOpen: false, listening: false, hasState: true, ended: false };
+    expect(shouldTick(open)).toBe(true);
+    for (const k of Object.keys(open) as (keyof TickGate)[]) expect(shouldTick({ ...open, [k]: !open[k] })).toBe(false);
+  });
+
+  it('focusSurfaceAfter skips tick and player-held focus', () => {
+    expect(focusSurfaceAfter('tick', 'surface', false)).toBe(false);
+    expect(focusSurfaceAfter('go', 'surface', true)).toBe(true);
+    expect(focusSurfaceAfter('go', 'options', true)).toBe(false);
+    expect(focusSurfaceAfter('answer', 'say', true)).toBe(false);
+    expect(focusSurfaceAfter('repeat', 'end', true)).toBe(false);
+    expect(focusSurfaceAfter('menu', 'credits', true)).toBe(false);
+    expect(focusSurfaceAfter('go', 'options', false)).toBe(true);
+    expect(focusSurfaceAfter('advance', 'other', true)).toBe(true);
+  });
+
+  it('optionKeyIntent maps keys 1 to 9 only', () => {
+    const shown = Array.from({ length: 12 }, (_, i) => `x${i + 1}`);
+    expect(optionKeyIntent(shown, 1)).toEqual({ type: 'go', exitId: 'x1' });
+    expect(optionKeyIntent(shown, 9)).toEqual({ type: 'go', exitId: 'x9' });
+    expect(optionKeyIntent(shown, 10)).toBeNull();
+    expect(optionKeyIntent(shown, 0)).toBeNull();
+    expect(optionKeyIntent(['a', 'b'], 3)).toBeNull();
+    expect(optionKeyIntent([], 1)).toBeNull();
+  });
+
+  it('sayText trims, gives null when blank and caps at 120', () => {
+    expect(sayText('')).toBeNull();
+    expect(sayText(' \t\n\u00A0')).toBeNull();
+    expect(sayText('  open the door  ')).toBe('open the door');
+    expect(sayText(` ${'a'.repeat(130)} `)).toBe('a'.repeat(120));
   });
 });

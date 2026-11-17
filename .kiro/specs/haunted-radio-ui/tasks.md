@@ -151,8 +151,8 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - **Property 28: Only the first segment of each Narration_Sentence is watched**
     - **Validates: Requirements 3.1, 3.14**
 
-- [ ] 5. Event routing and gates (`src/player/routing.ts`)
-  - [ ] 5.1 Implement `routeEvents`
+- [x] 5. Event routing and gates (`src/player/routing.ts`)
+  - [x] 5.1 Implement `routeEvents`
     - Export `UiEffect`, `RouteCtx` and `routeEvents` following the routing table in the design: `set_scene` and
       `set_listener` to `sync_scene`; narration, hint and bulletin to `speak`; `announce`, `reask` and `clarify` to
       `live` then `speak`; `offer_options` to `options` then `live`; `play_cue`, `lock_open` (`flourish`), `show_menu`
@@ -162,46 +162,46 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 1.4, 1.12, 1.13, 2.10, 2.11, 4.9, 5.6, 7.5, 8.3, 8.4, 8.6, 12.6_
 
-  - [ ] 5.2 Implement the small gates in `routing.ts`
+  - [x] 5.2 Implement the small gates in `routing.ts`
     - Add `liveText` (toggle a trailing U+00A0 when the text repeats), `shouldTick` (`TickGate` including `listening`),
       `focusSurfaceAfter`, `optionKeyIntent` (keys 1 to 9 only) and `sayText` (trim, null when blank, cap at 120)
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 1.2, 1.3, 1.9, 1.10, 8.5, 8.10, 8.11, 8.12, 13.9, 13.13_
 
-  - [ ] 5.3 Write property test for event order and unknown events
+  - [x] 5.3 Write property test for event order and unknown events
     - Use the Engine_Event arbitraries in `test/arbitraries.ts` plus random unknown values
     - Append one line to `docs/kiro-journal.md`
     - **Property 1: Event routing keeps order and skips unknown events**
     - **Validates: Requirements 1.4, 1.12, 1.13**
 
-  - [ ] 5.4 Write property test for Live_Region text events
+  - [x] 5.4 Write property test for Live_Region text events
     - Append one line to `docs/kiro-journal.md`
     - **Property 2: Text events always reach the Live_Region**
     - **Validates: Requirements 8.3, 4.9, 5.6, 2.10**
 
-  - [ ] 5.5 Write property test for option numbering and number keys
+  - [x] 5.5 Write property test for option numbering and number keys
     - Lists of 0 to 20 exitIds
     - Append one line to `docs/kiro-journal.md`
     - **Property 3: Option numbering and number keys agree**
     - **Validates: Requirements 8.4, 8.10, 8.11**
 
-  - [ ] 5.6 Write property test for repeated live text
+  - [x] 5.6 Write property test for repeated live text
     - Append one line to `docs/kiro-journal.md`
     - **Property 4: Identical live text is still announced again**
     - **Validates: Requirements 8.12**
 
-  - [ ] 5.7 Write property test for the tick gate
+  - [x] 5.7 Write property test for the tick gate
     - Enumerate all flag combinations as well as the fast-check run
     - Append one line to `docs/kiro-journal.md`
     - **Property 5: The tick gate**
     - **Validates: Requirements 1.9, 1.10, 13.9, 13.13**
 
-  - [ ] 5.8 Write property test for blank Say_Form text
+  - [x] 5.8 Write property test for blank Say_Form text
     - Append one line to `docs/kiro-journal.md`
     - **Property 25: Blank Say_Form text sends nothing**
     - **Validates: Requirements 1.3, 1.2**
 
-  - [ ] 5.9 Write property test for the focus rule
+  - [x] 5.9 Write property test for the focus rule
     - Enumerate every Intent type and focus holder as well as the fast-check run
     - Append one line to `docs/kiro-journal.md`
     - **Property 26: Focus returns to the Game_Surface**
