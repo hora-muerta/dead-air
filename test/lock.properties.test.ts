@@ -101,4 +101,40 @@ describe('answer and name helpers', () => {
     expect(sanitizeName('')).toBeNull();
     expect(sanitizeName('x'.repeat(100))!.length).toBe(40);
   });
+  it('sanitizeName is idempotent on known edge cases', () => {
+    const cases = [
+      '가<ᆨ', // stripping leaves a syllable and a final jamo that NFC composes
+      'e\u0301', // decomposed accent keeps the accent
+      '\u0958', // NFC decomposes it into a letter and a mark
+      'x'.repeat(39) + '\u{1F600}', // emoji is stripped
+      'x'.repeat(39) + '\u{1D400}', // cut at 40 would split the astral letter
+      'x'.repeat(39) + ' y', // cut at 40 would end on a space
+    ];
+    for (const raw of cases) expect(sanitizeName(sanitizeName(raw))).toBe(sanitizeName(raw));
+    expect(sanitizeName('가<ᆨ')).toBe('\uAC01');
+    expect(sanitizeName('e\u0301')).toBe('\u00E9');
+    expect(sanitizeName('x'.repeat(39) + '\u{1D400}')).toBe('x'.repeat(39));
+    expect(sanitizeName('x'.repeat(39) + ' y')).toBe('x'.repeat(39));
+  });
+  it('sanitizeName is idempotent and keeps its output contract for any string', () => {
+    const tricky = fc.constantFrom('가', '\u1100', '\u1161', '\u11A8', '<', ' ', '\t', '\u00A0', 'e', '\u0301', '\u0958', '\u{1D400}', '\u{1F600}', '\uD835', '-', "'");
+    const arbRaw = fc.oneof(
+      fc.string({ unit: fc.oneof(tricky, fc.constantFrom('x', 'y')), maxLength: 60 }),
+      fc.string({ unit: 'binary', maxLength: 60 }),
+      fc.string({ unit: 'grapheme', maxLength: 60 }),
+      fc.string({ unit: fc.integer({ min: 0, max: 0xffff }).map((c) => String.fromCharCode(c)), maxLength: 60 }),
+    );
+    fc.assert(
+      fc.property(arbRaw, (raw) => {
+        const once = sanitizeName(raw);
+        expect(sanitizeName(once)).toBe(once);
+        if (once === null) return;
+        expect(once.length).toBeLessThanOrEqual(40);
+        expect(once).toMatch(/^[\p{L}\p{N}'-]([\p{L}\p{N}'-]| (?! ))*$/u);
+        expect(once).toBe(once.trim());
+        expect(once).toBe(once.normalize('NFC'));
+      }),
+      { numRuns: 500 },
+    );
+  });
 });

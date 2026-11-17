@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { UI } from '../src/player/i18n.ts';
-import { pickLang } from '../src/intent/matcher.ts';
+import { intentFromAllowed, pickLang } from '../src/intent/matcher.ts';
 import { noticeText, startState, stationLabel, stationOrder, stepStation, tunePlan, type StationId, type StationInfo } from '../src/player/dial.ts';
 import { initialState, step } from '../src/engine/step.ts';
 import { loadSave, parseWorld, serializeState } from '../src/engine/serialize.ts';
@@ -11,6 +11,14 @@ import { arbIntent, arbIntentSequence, arbValidWorld } from './arbitraries.ts';
 import { SAY_MAX, focusSurfaceAfter, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type FocusHolder, type RouteCtx, type TickGate, type UiEffect } from '../src/player/routing.ts';
 import { INTENSITY_CEILING, clampLevel, intensityIntent } from '../src/player/intensity.ts';
 import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from '../src/player/loading.ts';
+import { PROFILE_MAX, bulletinName, parseProfile, profileField, serializeProfile, type Profile } from '../src/player/profile.ts';
+import { sanitizeName } from '../src/intent/answer.ts';
+import { lineCatalog } from '../src/engine/assets.ts';
+import type { Node, SystemLinesFile } from '../src/engine/types.ts';
+import { segmentsFor } from '../src/player/segments.ts';
+import { playSentence, type SentenceDeps } from '../src/player/sentence.ts';
+import { LIVE_NAME, WebAudioSpatialMixer, type NarrationSource } from '../src/adapters/web-audio-mixer.ts';
+import { LiveLlmMapper } from '../src/adapters/live-llm-mapper.ts';
 
 const RUNS = { numRuns: 200 };
 const LANGS: readonly Lang[] = ['en', 'es'];
@@ -1304,5 +1312,460 @@ describe('Property 26: Focus returns to the Game_Surface', () => {
     expect(focusSurfaceAfter('turn', 'other', true)).toBe(true);
     expect(focusSurfaceAfter('listen', 'surface', true)).toBe(true);
     expect(focusSurfaceAfter('tick', 'surface', false)).toBe(false);
+  });
+});
+
+// Feature: haunted-radio-ui, Property 16: Profile parsing never fails and keeps fields independent
+// **Validates: Requirements 11.5, 11.7, 11.8, 11.9, 11.10**
+describe('Property 16: Profile parsing never fails and keeps fields independent', () => {
+  // Name-like characters plus markup, tab, NBSP, a combining mark and an astral emoji (two UTF-16 units).
+  const FIELD_CHARS = [...'aZñÁü09 \'-<>&".,', '\t', '\u00A0', '\u0301', '\u{1F600}'];
+  const arbText: fc.Arbitrary<string> = fc.oneof(
+    fc.string({ maxLength: 60 }),
+    fc.string({ unit: fc.constantFrom(...FIELD_CHARS), maxLength: 60 }),
+    fc.string({ unit: 'binary', maxLength: 60 }),
+    // Lengths around the 40-unit limit, one UTF-16 unit per character.
+    fc.integer({ min: PROFILE_MAX - 2, max: PROFILE_MAX + 2 }).chain((n) => fc.string({ unit: fc.constantFrom(...'abc -'), minLength: n, maxLength: n })),
+  );
+  const arbWrongType: fc.Arbitrary<unknown> = fc.oneof(
+    fc.integer(), fc.double(), fc.boolean(), fc.constant(null),
+    fc.array(arbText, { maxLength: 3 }), arbText.map((t) => ({ value: t })), fc.jsonValue({ maxDepth: 2 }).filter((j) => typeof j !== 'string'),
+  );
+  /** A field value as stored; undefined means the key is absent (JSON.stringify drops it). */
+  const arbSlot: fc.Arbitrary<unknown> = fc.option(fc.oneof(arbText, arbWrongType), { nil: undefined });
+  const arbExtra = fc.dictionary(fc.string({ maxLength: 8 }).filter((k) => k !== 'name' && k !== 'city'), fc.jsonValue({ maxDepth: 1 }), { maxKeys: 3 });
+  const stored = (name: unknown, city: unknown, extra: Record<string, unknown> = {}, cityFirst = false): string =>
+    JSON.stringify(cityFirst ? { city, ...extra, name } : { ...extra, name, city });
+  /** R11.5: a field that is not a string or is over 40 UTF-16 units is not given; a valid one is sanitized. */
+  const expectField = (v: unknown): string | null => (typeof v === 'string' && v.length <= PROFILE_MAX ? sanitizeName(v) : null);
+  const NONE: Profile = { name: null, city: null };
+  const parsesToObject = (t: string): boolean => {
+    try {
+      const d: unknown = JSON.parse(t);
+      return typeof d === 'object' && d !== null && !Array.isArray(d);
+    } catch { return false; }
+  };
+  const wellFormed = (p: Profile): void => {
+    expect(Object.keys(p).sort()).toEqual(['city', 'name']);
+    for (const f of [p.name, p.city]) {
+      if (f === null) continue;
+      expect(typeof f).toBe('string');
+      expect(f.length).toBeGreaterThanOrEqual(1);
+      expect(f.length).toBeLessThanOrEqual(PROFILE_MAX);
+      expect(f).toMatch(/^[\p{L}\p{N} '-]+$/u);
+    }
+  };
+
+  it('returns a well-formed Profile for any stored text or null, without throwing', () => {
+    const arbStored = fc.oneof(
+      fc.constant(null),
+      fc.string({ unit: 'binary', maxLength: 80 }),
+      fc.string({ unit: fc.constantFrom(...'{}[]":,nameciytrufls 0-9e.\\'), maxLength: 40 }),
+      fc.jsonValue().map((j) => JSON.stringify(j)),
+      fc.tuple(arbSlot, arbSlot, arbExtra, fc.boolean()).map(([n, c, e, f]) => stored(n, c, e, f)),
+    );
+    fc.assert(fc.property(arbStored, (text) => { wellFormed(parseProfile(text)); }), RUNS);
+  });
+
+  it('text that is not JSON, or JSON that is not a plain object, gives both fields null', () => {
+    const arbNotObject = fc.oneof(
+      fc.string({ unit: 'binary', maxLength: 80 }).filter((t) => !parsesToObject(t)),
+      fc.jsonValue().filter((j) => typeof j !== 'object' || j === null || Array.isArray(j)).map((j) => JSON.stringify(j)),
+      fc.tuple(arbText, arbText).map(([n, c]) => JSON.stringify([{ name: n, city: c }])),
+      fc.tuple(arbText, arbText).map(([n, c]) => stored(n, c).slice(0, -1)),
+    );
+    fc.assert(fc.property(arbNotObject, (text) => { expect(parseProfile(text)).toEqual(NONE); }), RUNS);
+    expect(parseProfile(null)).toEqual(NONE);
+  });
+
+  it('each stored field follows its own rule: wrong type or over 40 units is null, else sanitizeName', () => {
+    fc.assert(
+      fc.property(arbSlot, arbSlot, arbExtra, fc.boolean(), (name, city, extra, cityFirst) => {
+        const p = parseProfile(stored(name, city, extra, cityFirst));
+        expect(p).toEqual({ name: expectField(name), city: expectField(city) });
+        if (typeof name !== 'string' || name.length > PROFILE_MAX) expect(p.name).toBeNull();
+        if (typeof city !== 'string' || city.length > PROFILE_MAX) expect(p.city).toBeNull();
+      }),
+      RUNS,
+    );
+  });
+
+  it('a field gives the same value whatever the other field holds', () => {
+    fc.assert(
+      fc.property(arbSlot, arbSlot, arbSlot, arbExtra, (fixed, other1, other2, extra) => {
+        const nameAlone = parseProfile(JSON.stringify({ name: fixed })).name;
+        expect(parseProfile(stored(fixed, other1, extra, false)).name).toBe(nameAlone);
+        expect(parseProfile(stored(fixed, other2, extra, true)).name).toBe(nameAlone);
+        const cityAlone = parseProfile(JSON.stringify({ city: fixed })).city;
+        expect(parseProfile(stored(other1, fixed, extra, false)).city).toBe(cityAlone);
+        expect(parseProfile(stored(other2, fixed, extra, true)).city).toBe(cityAlone);
+      }),
+      RUNS,
+    );
+  });
+
+  it('a valid name survives an invalid city and a valid city survives an invalid name (R11.7 to R11.10)', () => {
+    const arbValid = fc.string({ unit: fc.constantFrom(...'abcñÁ09 -\''), minLength: 1, maxLength: PROFILE_MAX }).filter((s) => sanitizeName(s) !== null);
+    const arbInvalid: fc.Arbitrary<unknown> = fc.oneof(
+      arbWrongType,
+      fc.string({ unit: fc.constantFrom(...'abc -'), minLength: PROFILE_MAX + 1, maxLength: 60 }),
+    );
+    fc.assert(
+      fc.property(arbValid, arbInvalid, fc.boolean(), (valid, invalid, cityFirst) => {
+        expect(parseProfile(stored(valid, invalid, {}, cityFirst))).toEqual({ name: sanitizeName(valid), city: null });
+        expect(parseProfile(stored(invalid, valid, {}, cityFirst))).toEqual({ name: null, city: sanitizeName(valid) });
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: haunted-radio-ui, Property 17: Profile round trip
+// **Validates: Requirements 11.1, 10.8, 11.4**
+describe('Property 17: Profile round trip', () => {
+  // What a player can type or paste into a 40-unit field: name letters (composed and decomposed accents), digits,
+  // markup, punctuation, tab and Unicode spaces, an astral letter and emoji, CJK, Hangul jamo and a syllable,
+  // and a character that NFC decomposes (U+0958).
+  const TYPED = [
+    ...'aZñÁü09 \'-<>&".,夜가', 'e', '\u0301', '\t', '\u00A0', '\u2003', '\u3000',
+    '\u{1D400}', '\u{1F600}', '\u1100', '\u1161', '\u11A8', '\u0958',
+  ];
+  const WHITESPACE = [' ', '\t', '\n', '\r', '\u00A0', '\u2003', '\u3000', '\uFEFF', '\u2028'];
+  /** Raw field text as the Notice_Screen sees it: at most `maxlength="40"` UTF-16 units. */
+  const arbRaw: fc.Arbitrary<string> = fc.oneof(
+    fc.array(fc.constantFrom(...TYPED), { maxLength: PROFILE_MAX }).map((cs) => cs.join('')),
+    // Short runs where NFC composition meets characters the filter strips (jamo, combining accent, markup, NBSP).
+    fc.array(
+      fc.tuple(fc.constantFrom('\u1100', '\u1161', '\u11A8', '가', 'e', 'a'), fc.constantFrom('', '<', '.', '\u0301', '\u00A0', ' ')),
+      { maxLength: 6 },
+    ).map((ts) => ts.flat().join('')),
+    fc.string({ maxLength: PROFILE_MAX }),
+    fc.string({ unit: 'binary', maxLength: PROFILE_MAX }),
+    fc.string({ unit: fc.constantFrom(...WHITESPACE), maxLength: 6 }),
+  ).filter((s) => s.length <= PROFILE_MAX);
+  /** Design domain of a stored field: null, or 1 to 40 letters, digits, spaces, hyphens, apostrophes, trimmed. */
+  const inDomain = (f: string | null): void => {
+    if (f === null) return;
+    expect(f.length).toBeGreaterThanOrEqual(1);
+    expect(f.length).toBeLessThanOrEqual(PROFILE_MAX);
+    expect(f).toMatch(/^[\p{L}\p{N} '-]+$/u);
+    expect(f).toBe(f.trim());
+  };
+
+  it('what the Notice_Screen start stores is read back unchanged', () => {
+    fc.assert(
+      fc.property(arbRaw, arbRaw, (rawName, rawCity) => {
+        const p: Profile = { name: profileField(rawName), city: profileField(rawCity) };
+        inDomain(p.name);
+        inDomain(p.city);
+        expect(parseProfile(serializeProfile(p))).toEqual(p);
+      }),
+      RUNS,
+    );
+  });
+
+  it('whitespace-only field text gives null', () => {
+    const arbBlank = fc.string({ unit: fc.constantFrom(...WHITESPACE), maxLength: PROFILE_MAX });
+    fc.assert(fc.property(arbBlank, (raw) => { expect(profileField(raw)).toBeNull(); }), RUNS);
+  });
+});
+
+// Feature: haunted-radio-ui, Property 18: Bulletin name line
+// **Validates: Requirements 6.2, 11.4, 11.7, 11.8, 11.9**
+describe('Property 18: Bulletin name line', () => {
+  // Field text as typed on the Notice_Screen: letters with accents, digits, hyphen, apostrophe, markup, spaces.
+  const UNITS = [...'aZñÁü09 \'-<>&"夜가', 'e\u0301', '\t', '\u00A0', '\u{1D400}'];
+  const arbRaw: fc.Arbitrary<string> = fc.oneof(
+    fc.array(fc.constantFrom(...UNITS), { maxLength: PROFILE_MAX }).map((cs) => cs.join('')),
+    fc.string({ maxLength: PROFILE_MAX }),
+    fc.constantFrom('', ' ', '\t\u00A0'),
+  );
+  /** Profiles the Radio_UI can hold: from the Notice_Screen fields (R11.1, R11.4), or read back from storage. */
+  const arbProfile: fc.Arbitrary<Profile> = fc.oneof(
+    fc.record({ name: arbRaw.map(profileField), city: arbRaw.map(profileField) }),
+    fc.tuple(arbRaw, arbRaw).map(([n, c]) => parseProfile(JSON.stringify({ name: n, city: c }))),
+  );
+  const cityPhrase = (lang: Lang): string => `, ${UI[lang].from}`;
+  it('null exactly when the name is null; named lines hold the name and the city, or the name and no city', () => {
+    fc.assert(
+      fc.property(arbProfile, fc.constantFrom(...LANGS), (p, lang) => {
+        const line = bulletinName(p, UI[lang]);
+        expect(line === null).toBe(p.name === null);
+        if (line === null || p.name === null) return;
+        expect(line).toContain(p.name);
+        if (p.city !== null) {
+          expect(line).toContain(p.city);
+        } else {
+          // Sanitized names hold no comma, so the city phrase can only come from a city.
+          expect(line).not.toContain(cityPhrase(lang));
+        }
+      }),
+      RUNS,
+    );
+  });
+  it('an invalid stored field changes only its own part of the line (R11.7 to R11.9)', () => {
+    const arbValid = fc.array(fc.constantFrom(...'abcñÁ09 -\''), { minLength: 1, maxLength: PROFILE_MAX })
+      .map((cs) => cs.join(''))
+      .filter((s) => sanitizeName(s) !== null);
+    // Too long (no '.' so it cannot match the line's own full stop), or not a string.
+    const arbInvalid: fc.Arbitrary<unknown> = fc.oneof(
+      fc.array(fc.constantFrom(...'abc -'), { minLength: PROFILE_MAX + 1, maxLength: 60 }).map((cs) => cs.join('')),
+      fc.constantFrom<unknown>(42, true, null, [], {}),
+    );
+    fc.assert(
+      fc.property(arbValid, arbValid, arbInvalid, fc.constantFrom(...LANGS), (name, city, bad, lang) => {
+        const ui = UI[lang];
+        // Only the city is invalid: the named line uses the valid name and has no city (R11.7, R11.8).
+        const noCity = bulletinName(parseProfile(JSON.stringify({ name, city: bad })), ui);
+        expect(noCity).not.toBeNull();
+        expect(noCity).toContain(sanitizeName(name));
+        expect(noCity).not.toContain(cityPhrase(lang));
+        if (typeof bad === 'string') expect(noCity).not.toContain(bad);
+        // Only the name is invalid: no named line, so the no-name bulletin plays (R11.9).
+        expect(bulletinName(parseProfile(JSON.stringify({ name: bad, city })), ui)).toBeNull();
+        // Both valid: the line holds both, character for character.
+        const both = bulletinName(parseProfile(JSON.stringify({ name, city })), ui);
+        expect(both).toContain(sanitizeName(name));
+        expect(both).toContain(sanitizeName(city));
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: haunted-radio-ui, Property 19: The Profile never leaves the device
+// **Validates: Requirements 11.2, 11.3**
+describe('Property 19: The Profile never leaves the device', () => {
+  const WORLDS: World[] = ['tower', 'maze', 'booth'].map((id) => parseWorld(readFileSync(`story/${id}.json`, 'utf8')));
+  const SYSTEM = JSON.parse(readFileSync('story/system-lines.json', 'utf8')) as SystemLinesFile;
+  /** Line_Id -> text, built the same way main.ts builds its TEXTS map. */
+  const TEXTS: ReadonlyMap<string, string> = new Map(lineCatalog(WORLDS, SYSTEM).map((l) => [l.id, l.text] as [string, string]));
+  /** Player speech the authored matcher does not know, so the live guide is asked. It never holds the Profile. */
+  const MUMBLE = ['hmm', 'uh what was that', 'mmm static on the line'] as const;
+
+  /** One scripted move: an exit or authored intent of the current node, a lock answer, the player's own name, or any Intent. */
+  type Move = { kind: 'exit' | 'authored' | 'solve' | 'say_name'; pick: number } | { kind: 'random'; intent: Intent };
+  const arbMove: fc.Arbitrary<Move> = fc.oneof(
+    { weight: 4, arbitrary: fc.record({ kind: fc.constantFrom<'exit' | 'authored' | 'solve' | 'say_name'>('exit', 'authored', 'solve', 'say_name'), pick: fc.nat(20) }) },
+    { weight: 1, arbitrary: arbIntent.map((intent): Move => ({ kind: 'random', intent })) },
+  );
+  /** Unique markers that survive profileField unchanged and cannot occur in any authored ref or text. */
+  const arbCase = fc.record({
+    name: fc.stringMatching(/^[a-z0-9]{8,14}$/).map((x) => `Zqname${x}`),
+    city: fc.stringMatching(/^[a-z0-9]{8,14}$/).map((x) => `Zqcity${x}`),
+    withCity: fc.boolean(),
+    lang: fc.constantFrom(...LANGS),
+    available: fc.boolean(),
+    mumble: fc.constantFrom(...MUMBLE),
+    moves: fc.array(arbMove, { maxLength: 30 }),
+  });
+
+  function moveIntent(mv: Move, node: Node, s: GameState, profile: Profile): Intent {
+    switch (mv.kind) {
+      case 'random': return mv.intent;
+      case 'exit': return node.exits.length ? { type: 'go', exitId: node.exits[mv.pick % node.exits.length]!.id } : { type: 'none' };
+      case 'authored': return node.intents.length ? intentFromAllowed(node.intents[mv.pick % node.intents.length]!) : { type: 'none' };
+      case 'solve': {
+        const a = node.lock?.answers[s.lang] ?? [];
+        return a.length ? { type: 'answer', text: a[mv.pick % a.length]! } : { type: 'none' };
+      }
+      case 'say_name': return { type: 'answer', text: profile.name ?? '' };
+    }
+  }
+
+  /** The real mixer on a fake AudioContext (as makeMixer in player-units.test.ts); the narration source records every ref it is asked for. */
+  function recordingMixer(available: boolean) {
+    const loaded: string[] = [];
+    const param = { setTargetAtTime: () => {} };
+    const ctx = {
+      currentTime: 0,
+      createBufferSource() {
+        const src = {
+          buffer: null as unknown, onended: null as null | (() => void), connect: () => {}, stop: () => {},
+          start() { queueMicrotask(() => src.onended?.()); },
+        };
+        return src;
+      },
+    };
+    const source: NarrationSource = {
+      load: async (ref) => { loaded.push(ref); return available ? (ref as unknown as AudioBuffer) : null; },
+    };
+    const mixer = new WebAudioSpatialMixer(source);
+    Object.assign(mixer as unknown as Record<string, unknown>, {
+      ctx, narrIn: {}, ambBus: { gain: param }, staticGain: { gain: param }, style: 'behind',
+    });
+    return { mixer, loaded };
+  }
+
+  it('no requested clip ref, no loaded ref and no live guide request holds the name or city marker', async () => {
+    await fc.assert(
+      fc.asyncProperty(arbCase, async (c) => {
+        const markers = [c.name, c.city];
+        for (const m of markers) expect(profileField(m)).toBe(m);
+        const profile: Profile = { name: c.name, city: c.withCity ? c.city : null };
+        const leaks = (x: string): boolean => markers.some((m) => x.toLowerCase().includes(m.toLowerCase()));
+
+        const requests: { url: string; body: string; headers: string }[] = [];
+        const spy: typeof fetch = async (u, init) => {
+          requests.push({ url: String(u), body: String(init?.body ?? ''), headers: JSON.stringify(init?.headers ?? {}) });
+          return new Response('{"intent":"none"}');
+        };
+        const guide = new LiveLlmMapper('https://guide.test/guide', spy);
+
+        for (const w of WORLDS) {
+          const { mixer, loaded } = recordingMixer(c.available);
+          const requested: string[] = [];
+          const shown: string[] = [];
+          const deps: SentenceDeps = {
+            playNarration: (ref, l, text, onStart) => { requested.push(ref); return mixer.playNarration(ref, l, text, onStart); },
+            caption: {
+              get textContent(): string | null { return shown.at(-1) ?? ''; },
+              set textContent(v: string | null) { shown.push(v ?? ''); },
+            },
+            isCurrent: () => true,
+            onMissing: () => {},
+            pause: async () => {},
+          };
+          const speakEvents = async (s: GameState): Promise<void> => {
+            for (const ev of s.events) {
+              const liveName = bulletinName(profile, UI[s.lang]);
+              const segs = segmentsFor(ev, { world: w, node: w.nodes[s.nodeId]!, lang: s.lang, texts: TEXTS, liveName });
+              await playSentence(segs, s.lang, deps);
+            }
+          };
+          // As main.ts: the live guide is asked only at a node without a lock.
+          const askGuide = async (s: GameState): Promise<void> => {
+            const here = w.nodes[s.nodeId]!;
+            if (!here.lock) await guide.map(c.mumble, here, s.lang, new AbortController().signal);
+          };
+
+          let s = initialState(w, c.lang, profile.name);
+          await speakEvents(s);
+          await askGuide(s);
+          for (const mv of c.moves) {
+            s = step(w, s, moveIntent(mv, w.nodes[s.nodeId]!, s, profile));
+            await speakEvents(s);
+            await askGuide(s);
+          }
+
+          for (const r of requested) expect(leaks(r), `${w.id} requested ${r}`).toBe(false);
+          for (const r of loaded) expect(leaks(r), `${w.id} loaded ${r}`).toBe(false);
+          // The live:name Segment is spoken locally and never fetched.
+          expect(loaded).not.toContain(LIVE_NAME);
+          if (w.bulletinAtStart && w.bulletin) {
+            // The start bulletin carries the Profile only to local playback and the caption (R11.3).
+            expect(requested).toContain(LIVE_NAME);
+            expect(shown).toContain(bulletinName(profile, UI[c.lang]));
+          }
+        }
+
+        expect(requests.length, 'the live guide was asked at least once').toBeGreaterThan(0);
+        for (const r of requests) {
+          expect(leaks(r.url), r.url).toBe(false);
+          expect(leaks(r.headers), r.headers).toBe(false);
+          expect(leaks(r.body), r.body).toBe(false);
+        }
+      }),
+      { numRuns: 100 },
+    );
+  });
+});
+
+// Feature: haunted-radio-ui, Property 21: Game_Text is passed through literally
+// **Validates: Requirements 12.6, 12.1**
+describe('Property 21: Game_Text is passed through literally', () => {
+  /** Markup characters and fragments, including ones a browser would run if parsed as HTML. */
+  const fragment = fc.constantFrom(
+    '<', '>', '&', '"', "'", '<script>', '</script>', '<script>alert(1)</script>', '<img src=x onerror=alert(1)>',
+    '<img onerror=…>', '&amp;', '&lt;', '&#60;', '<!--', '-->', '<b>', '</p>', '<a href="javascript:x">', '${x}', '`',
+  );
+  /** Text that always holds at least one markup fragment, mixed with random text. */
+  const markupText = fc
+    .tuple(fc.array(fc.oneof(fragment, fc.string({ maxLength: 4 })), { maxLength: 6 }), fragment, fc.nat())
+    .map(([parts, f, at]) => {
+      const out = [...parts];
+      out.splice(at % (out.length + 1), 0, f);
+      return out.join('');
+    });
+  const lang = fc.constantFrom(...LANGS);
+
+  it('stationLabel keeps a markup world title character for character', () => {
+    fc.assert(
+      fc.property(markupText, markupText, fc.integer({ min: 875, max: 1080 }), lang, (en, es, tenths, l) => {
+        const st: StationInfo = { id: 'tower', dial: tenths / 10, title: { en, es } };
+        const label = stationLabel(st, l);
+        expect(label).toBe(`${st.dial.toFixed(1)} · ${st.title[l]}`);
+        expect(label).toContain(st.title[l]);
+      }),
+      RUNS,
+    );
+  });
+
+  it('routeEvents keeps markup announce text, exit labels and clarify labels unchanged', () => {
+    const labels = fc.array(markupText, { minLength: 1, maxLength: 5 });
+    fc.assert(
+      fc.property(markupText, labels, lang, (announce, ls, l) => {
+        const ids = ls.map((_, i) => `e${i}`);
+        const ctx: RouteCtx = { lang: l, ui: UI[l], exitLabel: (id) => ls[Number(id.slice(1))]!, nextStation: 'maze' };
+        const effects = routeEvents(
+          [
+            { kind: 'announce', text: announce },
+            { kind: 'offer_options', exitIds: ids },
+            { kind: 'clarify', candidates: ids.map((id) => `go:${id}`) },
+          ],
+          ctx,
+        );
+        const lives = effects.filter((e): e is Extract<UiEffect, { kind: 'live' }> => e.kind === 'live');
+        expect(lives).toHaveLength(3);
+        const [announceLive, optionsLive, clarifyLive] = lives;
+        expect(announceLive!.text).toBe(announce);
+        const spoken = effects.find((e) => e.kind === 'speak') as Extract<UiEffect, { kind: 'speak' }>;
+        expect(spoken.event).toEqual({ kind: 'announce', text: announce });
+
+        const options = effects.find((e) => e.kind === 'options') as Extract<UiEffect, { kind: 'options' }>;
+        expect(options.items.map((it) => it.label)).toEqual(ls.map((x, i) => `${i + 1}. ${x}`));
+        for (const x of ls) {
+          expect(optionsLive!.text).toContain(x);
+          expect(clarifyLive!.text).toContain(x);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('bulletinName keeps the name and city as given, and a name stored through profileField appears literally', () => {
+    fc.assert(
+      fc.property(markupText, fc.option(markupText, { nil: null }), lang, (raw, city, l) => {
+        // bulletinName itself never escapes or strips: a markup name in the Profile is written as is.
+        // markupText always holds a fragment, so the name is never empty here.
+        const direct = bulletinName({ name: raw, city }, UI[l]);
+        expect(direct).toContain(raw);
+        if (city) expect(direct).toContain(city);
+        // From the Notice_Screen the name passes through profileField/sanitizeName; whatever is stored is kept.
+        const stored: Profile = { name: profileField(raw), city: city === null ? null : profileField(city) };
+        const line = bulletinName(stored, UI[l]);
+        if (stored.name === null) {
+          expect(line).toBeNull();
+        } else {
+          expect(line).toContain(stored.name);
+          if (stored.city) expect(line).toContain(stored.city);
+          expect(bulletinName(parseProfile(serializeProfile(stored)), UI[l])).toBe(line);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('examples: script and img fragments pass through every function unchanged', () => {
+    const odd = '<img src=x onerror=alert(1)>&amp;"';
+    expect(stationLabel({ id: 'maze', dial: 94.7, title: { en: odd, es: odd } }, 'en')).toBe(`94.7 · ${odd}`);
+    const ctx: RouteCtx = { lang: 'en', ui: UI.en, exitLabel: () => '<script>x</script>', nextStation: 'maze' };
+    const got = routeEvents([{ kind: 'announce', text: odd }, { kind: 'offer_options', exitIds: ['a'] }], ctx);
+    expect(got[0]).toEqual({ kind: 'live', text: odd });
+    expect(got).toContainEqual({ kind: 'options', items: [{ n: 1, exitId: 'a', label: '1. <script>x</script>' }] });
+    expect(bulletinName({ name: '<b>Ana</b>', city: '"Lima"' }, UI.en)).toBe(`<b>Ana</b>, ${UI.en.from} "Lima".`);
+    const name = profileField('<b>Ana</b>');
+    expect(name).toBe('bAnab');
+    expect(bulletinName({ name, city: null }, UI.en)).toBe('bAnab.');
   });
 });

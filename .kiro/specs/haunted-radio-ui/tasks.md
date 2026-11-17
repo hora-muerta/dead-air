@@ -207,31 +207,31 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - **Property 26: Focus returns to the Game_Surface**
     - **Validates: Requirements 8.5**
 
-- [ ] 6. Profile logic (`src/player/profile.ts`)
-  - [ ] 6.1 Implement `src/player/profile.ts`
+- [x] 6. Profile logic (`src/player/profile.ts`)
+  - [x] 6.1 Implement `src/player/profile.ts`
     - Export `Profile`, `PROFILE_KEY`, `PROFILE_MAX = 40`, `profileField` (trim, empty to null, then `sanitizeName`),
       `parseProfile` (never throws; a non-string field or one over 40 characters is null, checked before
       `sanitizeName`; fields independent), `serializeProfile` and `bulletinName` (name and city, name only, or null)
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 6.2, 10.5, 10.8, 11.1, 11.4, 11.5, 11.7, 11.8, 11.9, 11.10_
 
-  - [ ] 6.2 Write property test for Profile parsing
+  - [x] 6.2 Write property test for Profile parsing
     - Random text, valid JSON, wrong types, fields of 0 to 60 characters
     - Append one line to `docs/kiro-journal.md`
     - **Property 16: Profile parsing never fails and keeps fields independent**
     - **Validates: Requirements 11.5, 11.7, 11.8, 11.9, 11.10**
 
-  - [ ] 6.3 Write property test for the Profile round trip
+  - [x] 6.3 Write property test for the Profile round trip
     - Append one line to `docs/kiro-journal.md`
     - **Property 17: Profile round trip**
     - **Validates: Requirements 11.1, 10.8, 11.4**
 
-  - [ ] 6.4 Write property test for the bulletin name line
+  - [x] 6.4 Write property test for the bulletin name line
     - Append one line to `docs/kiro-journal.md`
     - **Property 18: Bulletin name line**
     - **Validates: Requirements 6.2, 11.4, 11.7, 11.8, 11.9**
 
-  - [ ] 6.5 Write property test for Profile privacy
+  - [x] 6.5 Write property test for Profile privacy
     - Scripted play through each real Station; `segmentsFor` with `bulletinName` output and `playSentence` with a fake
       narration source that records requested refs (as `makeMixer` in `test/player-units.test.ts`); check no recorded
       ref and no live guide request body holds a marker
@@ -239,7 +239,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - **Property 19: The Profile never leaves the device**
     - **Validates: Requirements 11.2, 11.3**
 
-  - [ ] 6.6 Write property test for literal Game_Text
+  - [x] 6.6 Write property test for literal Game_Text
     - Markup-heavy strings as world title, exit label, `announce` text and Profile name through `stationLabel`,
       `routeEvents` and `bulletinName`
     - Append one line to `docs/kiro-journal.md`

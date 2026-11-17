@@ -71,6 +71,26 @@
     "5.9 Write property test for the focus rule": {
       "status": "passed",
       "lastRunTimestamp": 1794935429826
+    },
+    "6.2 Write property test for Profile parsing": {
+      "status": "passed",
+      "lastRunTimestamp": 1794935781409
+    },
+    "6.3 Write property test for the Profile round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1794936421360
+    },
+    "6.4 Write property test for the bulletin name line": {
+      "status": "passed",
+      "lastRunTimestamp": 1794936668381
+    },
+    "6.5 Write property test for Profile privacy": {
+      "status": "passed",
+      "lastRunTimestamp": 1794936952558
+    },
+    "6.6 Write property test for literal Game_Text": {
+      "status": "passed",
+      "lastRunTimestamp": 1794937122142
     }
   },
   "executionHistory": {
@@ -436,6 +456,95 @@
         "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1794935459348
+      }
+    ],
+    "6.1 Implement `src/player/profile.ts`": [
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794935498728
+      },
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794935639743
+      }
+    ],
+    "6.2 Write property test for Profile parsing": [
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794935640715
+      },
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794935824355
+      }
+    ],
+    "6.3 Write property test for the Profile round trip": [
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794935825212
+      },
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794936568563
+      }
+    ],
+    "6.4 Write property test for the bulletin name line": [
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794936569397
+      },
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794936684740
+      }
+    ],
+    "6.5 Write property test for Profile privacy": [
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794936685575
+      },
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794937029992
+      }
+    ],
+    "6.6 Write property test for literal Game_Text": [
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794937029159
+      },
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794937154470
+      },
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794945436708
+      },
+      {
+        "executionId": "89006d5e-a53b-4d9b-ad05-9941fbf9b469",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794946989477
+      }
+    ],
+    "6. Profile logic (`src/player/profile.ts`)": [
+      {
+        "executionId": "6f92455f-f6b7-4f36-a28e-e892b8f11802",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1794937154626
       }
     ]
   }
