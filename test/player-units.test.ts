@@ -11,6 +11,7 @@ import { createFailureNotice, playSentence, type SentenceDeps } from '../src/pla
 import { WebAudioSpatialMixer, type NarrationSource } from '../src/adapters/web-audio-mixer.ts';
 import { exitLabelKey, optionNumberKey } from '../src/engine/assets.ts';
 import { UI } from '../src/player/i18n.ts';
+import { INTENSITY_CEILING, clampLevel, intensityIntent, knobText } from '../src/player/intensity.ts';
 import type { Lang, World } from '../src/engine/types.ts';
 
 const worlds = ['tower', 'maze', 'booth'].map((w) => parseWorld(readFileSync(`story/${w}.json`, 'utf8')));
@@ -356,5 +357,23 @@ describe('createFailureNotice', () => {
     expect(retry.hidden).toBe(true);
     n.onMissing();
     expect(out).toEqual(['m', 'm']);
+  });
+});
+
+describe('intensity knob logic (haunted-radio-ui task 3.1)', () => {
+  it('clampLevel gives the nearest level, NaN to 1', () => {
+    expect(INTENSITY_CEILING).toBe(3);
+    expect([NaN, -Infinity, -2, 0, 1.4, 1.5, 2, 2.6, 3, 7, Infinity].map(clampLevel)).toEqual([1, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3]);
+  });
+
+  it('intensityIntent is null with no state or no change, else one set_intensity', () => {
+    expect(intensityIntent(2, null)).toBeNull();
+    expect(intensityIntent(2.2, { intensity: 2 })).toBeNull();
+    expect(intensityIntent(9, { intensity: 1 })).toEqual({ type: 'set_intensity', level: 3 });
+  });
+
+  it('knobText reads intensityText in the given locale', () => {
+    expect(knobText(1, 'en')).toBe(UI.en.intensityText[0]);
+    expect(knobText(3, 'es')).toBe(UI.es.intensityText[2]);
   });
 });

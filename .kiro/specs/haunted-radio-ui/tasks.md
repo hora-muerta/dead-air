@@ -95,20 +95,20 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - **Property 23: Content notice fallback**
     - **Validates: Requirements 10.2**
 
-- [ ] 3. Intensity logic (`src/player/intensity.ts`)
-  - [ ] 3.1 Implement `src/player/intensity.ts`
+- [x] 3. Intensity logic (`src/player/intensity.ts`)
+  - [x] 3.1 Implement `src/player/intensity.ts`
     - Export `INTENSITY_CEILING = 3`, `clampLevel` (nearest level, NaN to 1), `intensityIntent` (null with no state or no
       change) and `knobText` (the `intensityText` entry in `lang`)
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 4.1, 4.3, 4.4, 4.6, 4.10, 4.12_
 
-  - [ ] 3.2 Write property test for Intensity clamping
+  - [x] 3.2 Write property test for Intensity clamping
     - Include NaN, infinities, negatives and fractions
     - Append one line to `docs/kiro-journal.md`
     - **Property 10: Intensity clamping**
     - **Validates: Requirements 4.1, 4.4**
 
-  - [ ] 3.3 Write property test for the Intensity Intent
+  - [x] 3.3 Write property test for the Intensity Intent
     - Append one line to `docs/kiro-journal.md`
     - **Property 11: Intensity Intent only on a real change**
     - **Validates: Requirements 4.3, 4.4, 4.10**

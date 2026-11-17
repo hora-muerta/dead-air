@@ -6,8 +6,9 @@ import { pickLang } from '../src/intent/matcher.ts';
 import { noticeText, startState, stationLabel, stationOrder, stepStation, tunePlan, type StationId, type StationInfo } from '../src/player/dial.ts';
 import { initialState, step } from '../src/engine/step.ts';
 import { loadSave, parseWorld, serializeState } from '../src/engine/serialize.ts';
-import type { GameState, Lang, World } from '../src/engine/types.ts';
+import type { GameState, Lang, Level, World } from '../src/engine/types.ts';
 import { arbIntentSequence } from './arbitraries.ts';
+import { INTENSITY_CEILING, clampLevel, intensityIntent } from '../src/player/intensity.ts';
 
 const RUNS = { numRuns: 200 };
 const LANGS: readonly Lang[] = ['en', 'es'];
@@ -364,5 +365,93 @@ describe('Property 23: Content notice fallback', () => {
     expect(noticeText({ contentNotice: { en: 'Notice', es: ' \u00A0\n' } }, 'es')).toBe('Notice');
     expect(noticeText({ contentNotice: { en: 'Notice', es: ' Aviso ' } }, 'es')).toBe(' Aviso ');
     expect(noticeText({ contentNotice: { en: 'Notice', es: 'Aviso' } }, 'en')).toBe('Notice');
+  });
+});
+
+// Feature: haunted-radio-ui, Property 10: Intensity clamping
+// **Validates: Requirements 4.1, 4.4**
+describe('Property 10: Intensity clamping', () => {
+  const LEVELS = [1, 2, 3] as const;
+  /** Any double (NaN, ±Infinity, -0 included), plus values near the levels, half-way points and far out of range. */
+  const raw = fc.oneof(
+    fc.double(),
+    fc.constantFrom(Number.NaN, Infinity, -Infinity, -0, 0, 0.5, 1.5, 2.5, 3.5, -1, -2.5, Number.MAX_VALUE, -Number.MAX_VALUE, Number.MIN_VALUE),
+    fc.double({ min: -2, max: 6, noNaN: true }),
+    fc.integer({ min: -1000, max: 1000 }),
+  );
+
+  it('returns 1, 2 or 3; the nearest level for any non-NaN input; 1 for NaN; and is idempotent', () => {
+    fc.assert(
+      fc.property(raw, (x) => {
+        const got = clampLevel(x);
+        expect(LEVELS, String(x)).toContain(got);
+        expect(INTENSITY_CEILING).toBe(3);
+        if (Number.isNaN(x)) {
+          expect(got).toBe(1);
+        } else {
+          // No allowed level is strictly nearer to x than the returned one (ties may go either way).
+          for (const l of LEVELS) expect(Math.abs(x - got), `${x} vs ${l}`).toBeLessThanOrEqual(Math.abs(x - l));
+        }
+        expect(clampLevel(got)).toBe(got);
+      }),
+      { numRuns: 500 },
+    );
+  });
+
+  it('examples: NaN, infinities, negatives, fractions and the levels themselves', () => {
+    expect(clampLevel(Number.NaN)).toBe(1);
+    expect(clampLevel(Infinity)).toBe(3);
+    expect(clampLevel(-Infinity)).toBe(1);
+    expect(clampLevel(-5)).toBe(1);
+    expect(clampLevel(-0)).toBe(1);
+    expect(clampLevel(1.4)).toBe(1);
+    expect(clampLevel(1.6)).toBe(2);
+    expect(clampLevel(2.4)).toBe(2);
+    expect(clampLevel(7.9)).toBe(3);
+    for (const l of LEVELS) expect(clampLevel(l)).toBe(l);
+  });
+});
+
+// Feature: haunted-radio-ui, Property 11: Intensity Intent only on a real change
+// **Validates: Requirements 4.3, 4.4, 4.10**
+describe('Property 11: Intensity Intent only on a real change', () => {
+  const level = fc.constantFrom<Level>(1, 2, 3);
+  /** Any double, values near the levels, and out-of-range values, so both the null and the Intent branches run often. */
+  const knob = fc.oneof(
+    fc.double(),
+    fc.constantFrom(Number.NaN, Infinity, -Infinity, -0, 0, 0.5, 1.5, 2.5, 3.5, 4, 99, -7),
+    fc.double({ min: -2, max: 6, noNaN: true }),
+    level,
+  );
+  const state = fc.option(fc.record({ intensity: level }), { nil: null });
+
+  it('null with no state or no change; otherwise one set_intensity at clampLevel(knob), within 1..ceiling', () => {
+    fc.assert(
+      fc.property(knob, state, (x, s) => {
+        const before = s ? { ...s } : null;
+        const got = intensityIntent(x, s);
+        if (s === null || clampLevel(x) === s.intensity) {
+          expect(got, String(x)).toBeNull();
+        } else {
+          expect(got, String(x)).toEqual({ type: 'set_intensity', level: clampLevel(x) });
+          const lvl = (got as { level: number }).level;
+          expect(lvl).toBeGreaterThanOrEqual(1);
+          expect(lvl).toBeLessThanOrEqual(INTENSITY_CEILING);
+          expect(lvl).not.toBe(s.intensity);
+        }
+        expect(s).toEqual(before);
+      }),
+      { numRuns: 500 },
+    );
+  });
+
+  it('examples: no state, same level, a fraction rounding to the same level, and a real change above the ceiling', () => {
+    expect(intensityIntent(3, null)).toBeNull();
+    expect(intensityIntent(2, { intensity: 2 })).toBeNull();
+    expect(intensityIntent(2.4, { intensity: 2 })).toBeNull();
+    expect(intensityIntent(Number.NaN, { intensity: 1 })).toBeNull();
+    expect(intensityIntent(Number.NaN, { intensity: 3 })).toEqual({ type: 'set_intensity', level: 1 });
+    expect(intensityIntent(99, { intensity: 1 })).toEqual({ type: 'set_intensity', level: 3 });
+    expect(intensityIntent(99, { intensity: 3 })).toBeNull();
   });
 });
