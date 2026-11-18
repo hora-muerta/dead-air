@@ -122,9 +122,20 @@ const BUILD = join(REPO, 'tools/build-audio.ts');
 
 interface Run { code: number | null; stdout: string; stderr: string }
 
+/**
+ * Copy of `env` without the editor's debugger auto-attach variables. Under an editor terminal they make every child
+ * node process try to attach to the debugger, which can hang a test until its timeout.
+ */
+function withoutDebugEnv(env: NodeJS.ProcessEnv): Record<string, string | undefined> {
+  const copy: Record<string, string | undefined> = { ...env };
+  delete copy.NODE_OPTIONS;
+  delete copy.VSCODE_INSPECTOR_OPTIONS;
+  return copy;
+}
+
 function run(cwd: string, args: string[], env: Record<string, string> = {}, nodeArgs: string[] = []): Promise<Run> {
   return new Promise((done, fail) => {
-    const childEnv: Record<string, string | undefined> = { ...process.env, ZONOS3_ACCESS_TOKEN: '', ZONOS3_URL: 'http://127.0.0.1:9', ...env };
+    const childEnv: Record<string, string | undefined> = { ...withoutDebugEnv(process.env), ZONOS3_ACCESS_TOKEN: '', ZONOS3_URL: 'http://127.0.0.1:9', ...env };
     if (!('BUILD_AUDIO_FAIL_AT' in env)) delete childEnv.BUILD_AUDIO_FAIL_AT; // an empty value would count as step 0
     const child = spawn(process.execPath, [...nodeArgs, BUILD, ...args], {
       cwd,
@@ -464,7 +475,7 @@ const callTool = (id: number, name: string, args: unknown): string => rpc(id, 't
 function session(cwd: string, input: (string | Buffer)[], serverFile: string = SERVER): Promise<{ replies: Reply[]; stdout: string; ms: number }> {
   return new Promise((done, fail) => {
     const t0 = Date.now();
-    const child = spawn(process.execPath, [serverFile], { cwd, env: { PATH: process.env.PATH ?? '' }, stdio: ['pipe', 'pipe', 'ignore'] });
+    const child = spawn(process.execPath, [serverFile], { cwd, env: withoutDebugEnv({ PATH: process.env.PATH ?? '' }), stdio: ['pipe', 'pipe', 'ignore'] });
     let stdout = '';
     child.stdout.on('data', (d: Buffer) => { stdout += d.toString(); });
     child.on('error', fail);
