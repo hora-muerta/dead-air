@@ -300,20 +300,20 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     `npm.cmd run check:content`; all must pass. Ensure all tests pass, ask the user if questions arise.
   - Append one line to `docs/kiro-journal.md`
 
-- [ ] 10. Approved Mixer changes (backend owner approval 2026-11-16)
-  - [ ] 10.1 Make `playCue('ui/static')` replace the previous static
+- [x] 10. Approved Mixer changes (backend owner approval 2026-11-16)
+  - [x] 10.1 Make `playCue('ui/static')` replace the previous static
     - In `src/adapters/web-audio-mixer.ts`, keep a reference to the last `ui/static` buffer source and stop it (inside
       `try`) before starting a new one; other cues stay fire-and-forget; `dispose()` also stops it
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 3.13_
 
-  - [ ] 10.2 Add `SpatialMixer.resume()`
+  - [x] 10.2 Add `SpatialMixer.resume()`
     - Add `resume(): void` next to `suspend()` in `src/adapters/mixer.ts` and implement it in `WebAudioSpatialMixer`
       as `void this.ctx?.resume()`; update any fake or contract test in `test/contract/` that implements the interface
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 13.9, 13.11_
 
-  - [ ] 10.3 Write unit tests for the Mixer changes
+  - [x] 10.3 Write unit tests for the Mixer changes
     - In `test/radio-ui.units.test.ts`, with a fake AudioContext as in `test/player-units.test.ts`: two
       `playCue('ui/static')` calls leave one static source playing; another cue does not stop the static;
       `suspend()` then `resume()` calls the context's `suspend` and `resume`

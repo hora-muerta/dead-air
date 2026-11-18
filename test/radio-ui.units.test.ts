@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyrightLine, creditLine, voiceRows } from '../src/player/credits.ts';
+import { WebAudioSpatialMixer } from '../src/adapters/web-audio-mixer.ts';
+import { installFakeAudio, type FakeContext, type FakeSource } from './contract/fake-audio.ts';
 
 describe('credits parsers (examples)', () => {
   const notice = [
@@ -37,5 +39,89 @@ describe('credits parsers (examples)', () => {
       { asset: 'Host EN', voiceId: 'host-en = ZONOS3-Mini', license: 'Apache-2.0' },
       { asset: 'Narrator ES', voiceId: 'narrator-es = es_MX-ald-medium', license: 'Unlicense' },
     ]);
+  });
+});
+
+describe('WebAudioSpatialMixer static cue and resume (haunted-radio-ui task 10.3)', () => {
+  // The shared fake records only a stopped flag; here each buffer source also counts its start() and stop() calls.
+  type CountedSource = FakeSource & { starts: number; stops: number };
+  const g = globalThis as Record<string, unknown>;
+  const saved = { AudioContext: g.AudioContext, PannerNode: g.PannerNode };
+  let ctx: FakeContext;
+
+  beforeEach(() => {
+    ctx = installFakeAudio();
+    const make = ctx.createBufferSource.bind(ctx);
+    ctx.createBufferSource = () => {
+      const s = make() as CountedSource;
+      const start = s.start.bind(s);
+      const stop = s.stop.bind(s);
+      s.starts = 0; s.stops = 0;
+      s.start = () => { s.starts++; start(); };
+      s.stop = () => { s.stops++; stop(); };
+      return s;
+    };
+  });
+  afterEach(() => {
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete g[k]; else g[k] = v; }
+  });
+
+  const ready = async () => {
+    const m = new WebAudioSpatialMixer();
+    await m.init({ reverbRef: 'ir/stairwell', wetGain: 0.4 });
+    return m;
+  };
+  /** Plays one cue and returns the buffer source it created. */
+  const cue = (m: WebAudioSpatialMixer, name: string): CountedSource => {
+    const n = ctx.created.length;
+    m.playCue(name);
+    const made = ctx.created.slice(n);
+    expect(made).toHaveLength(1);
+    return made[0] as CountedSource;
+  };
+  const playing = (s: CountedSource) => s.starts === 1 && s.stops === 0;
+
+  it('two ui/static cues leave one static playing: the first was stopped (R3.13)', async () => {
+    const m = await ready();
+    const first = cue(m, 'ui/static');
+    const second = cue(m, 'ui/static');
+    expect(first.starts).toBe(1);
+    expect(first.stops).toBe(1);
+    expect(playing(second)).toBe(true);
+  });
+
+  it('another cue does not stop the static (R3.13)', async () => {
+    const m = await ready();
+    const stat = cue(m, 'ui/static');
+    const bump = cue(m, 'bump');
+    expect(playing(stat)).toBe(true);
+    expect(playing(bump)).toBe(true);
+  });
+
+  it('a static that has ended is not stopped again by the next static (R3.13)', async () => {
+    const m = await ready();
+    const first = cue(m, 'ui/static');
+    first.onended?.();
+    const second = cue(m, 'ui/static');
+    expect(first.stops).toBe(0);
+    expect(playing(second)).toBe(true);
+  });
+
+  it('dispose() stops the current static (R3.13)', async () => {
+    const m = await ready();
+    const stat = cue(m, 'ui/static');
+    m.dispose();
+    expect(stat.stops).toBe(1);
+  });
+
+  it('suspend() then resume() call the context suspend and resume, in that order (R13.9, R13.11)', async () => {
+    const m = await ready();
+    const suspend = vi.spyOn(ctx, 'suspend');
+    const resume = vi.spyOn(ctx, 'resume');
+    m.suspend();
+    m.resume();
+    expect(suspend).toHaveBeenCalledTimes(1);
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(suspend.mock.invocationCallOrder[0]!).toBeLessThan(resume.mock.invocationCallOrder[0]!);
   });
 });

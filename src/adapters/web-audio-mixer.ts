@@ -39,6 +39,8 @@ export class WebAudioSpatialMixer implements SpatialMixer {
   private style: 'radio' | 'behind' = 'radio';
   private staticBed: AudioBufferSourceNode | null = null;
   private staticGain!: GainNode;
+  /** The last `ui/static` cue source, so the next one can replace it (R3.13). */
+  private staticCue: AudioBufferSourceNode | null = null;
   private raf = 0;
   private narrationDone: (() => void) | null = null;
   private narrationGen = 0;
@@ -283,6 +285,12 @@ export class WebAudioSpatialMixer implements SpatialMixer {
     const src = ctx.createBufferSource();
     src.buffer = b;
     src.connect(this.master);
+    if (cue === 'ui/static') {
+      // At most one Static_Cue at a time (R3.13): the new static replaces the previous one.
+      try { this.staticCue?.stop(); } catch { /* already stopped */ }
+      this.staticCue = src;
+      src.onended = () => { if (this.staticCue === src) this.staticCue = null; };
+    }
     src.start();
   }
 
@@ -299,10 +307,14 @@ export class WebAudioSpatialMixer implements SpatialMixer {
 
   suspend(): void { void this.ctx?.suspend(); }
 
+  resume(): void { void this.ctx?.resume(); }
+
   dispose(): void {
     if (this.raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.raf);
     try { this.staticBed?.stop(); } catch { /* noop */ }
     this.staticBed = null;
+    try { this.staticCue?.stop(); } catch { /* noop */ }
+    this.staticCue = null;
     this.stopNarration();
     for (const v of this.voices) { try { v.src.stop(); } catch { /* noop */ } }
     this.voices = [];

@@ -696,6 +696,49 @@
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795028677969
       }
+    ],
+    "10.1 Make `playCue('ui/static')` replace the previous static": [
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795028774049
+      },
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795028839166
+      }
+    ],
+    "10.2 Add `SpatialMixer.resume()`": [
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795028840119
+      },
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795028908884
+      }
+    ],
+    "10.3 Write unit tests for the Mixer changes": [
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795028909525
+      },
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795029011383
+      }
+    ],
+    "10. Approved Mixer changes (backend owner approval 2026-11-16)": [
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795029011476
+      }
     ]
   }
 }

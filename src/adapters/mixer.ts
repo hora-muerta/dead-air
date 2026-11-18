@@ -14,5 +14,7 @@ export interface SpatialMixer {
   /** 'radio': band-limited 300-3400 Hz with static (the host inside the radio); 'behind': the voice sits behind your head. */
   setNarrationStyle(style: 'radio' | 'behind'): void;
   suspend(): void;
+  /** Undoes suspend(); playback continues from where it stopped (Req 13.11). */
+  resume(): void;
   dispose(): void;
 }
