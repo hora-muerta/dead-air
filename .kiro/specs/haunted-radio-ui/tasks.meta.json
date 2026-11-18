@@ -825,6 +825,18 @@
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795031396780
       }
+    ],
+    "13. Checkpoint: backend changes, credits and markup": [
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795031417236
+      },
+      {
+        "executionId": "8adc4d2f-be5f-4a20-b3d4-4f663f10c539",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795042871545
+      }
     ]
   }
 }
