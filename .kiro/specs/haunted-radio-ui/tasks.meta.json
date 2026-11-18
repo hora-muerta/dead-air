@@ -739,6 +739,37 @@
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795029011476
       }
+    ],
+    "11.1 Write `tools/gen-credits.ts` and commit `src/player/credits.generated.ts`": [
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795029030335
+      },
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795029123984
+      }
+    ],
+    "11.2 Write unit tests for credits freshness": [
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795029124828
+      },
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795029201184
+      }
+    ],
+    "11. Generated credits": [
+      {
+        "executionId": "f596bcde-67bb-46a2-a8f2-9a1a2c632d33",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795029201228
+      }
     ]
   }
 }

@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyrightLine, creditLine, voiceRows } from '../src/player/credits.ts';
+import { CREDITS } from '../src/player/credits.generated.ts';
+import { renderCredits } from '../tools/gen-credits.ts';
 import { WebAudioSpatialMixer } from '../src/adapters/web-audio-mixer.ts';
 import { installFakeAudio, type FakeContext, type FakeSource } from './contract/fake-audio.ts';
 
@@ -39,6 +42,31 @@ describe('credits parsers (examples)', () => {
       { asset: 'Host EN', voiceId: 'host-en = ZONOS3-Mini', license: 'Apache-2.0' },
       { asset: 'Narrator ES', voiceId: 'narrator-es = es_MX-ald-medium', license: 'Unlicense' },
     ]);
+  });
+});
+
+describe('credits freshness (haunted-radio-ui task 11.2; R13.3, R13.5, R13.6)', () => {
+  // Paths are relative to the repository root, where Vitest runs. A Windows checkout may turn LF into CRLF.
+  const read = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+  const notice = read('NOTICE');
+  const thirdParty = read('THIRD_PARTY.md');
+
+  it('the committed credits.generated.ts matches renderCredits of the real NOTICE and THIRD_PARTY.md', () => {
+    expect(read('src/player/credits.generated.ts'), 'credits.generated.ts is stale: run `npm run gen:credits`').toBe(
+      renderCredits(notice, thirdParty),
+    );
+  });
+
+  it('CREDITS.repositoryUrl is the Repository_Link', () => {
+    expect(CREDITS.repositoryUrl).toBe('https://github.com/hora-muerta/dead-air');
+  });
+
+  it('CREDITS.voices equals voiceRows of THIRD_PARTY.md (R13.6)', () => {
+    expect(CREDITS.voices).toEqual(voiceRows(thirdParty));
+  });
+
+  it('CREDITS.creditLine is the NOTICE credit line (R13.3)', () => {
+    expect(CREDITS.creditLine).toBe('Based on Dead Air (La Hora Muerta) by the Dead Air team');
   });
 });
 

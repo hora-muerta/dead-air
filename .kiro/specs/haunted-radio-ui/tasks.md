@@ -320,8 +320,8 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 3.13, 13.9, 13.11_
 
-- [ ] 11. Generated credits
-  - [ ] 11.1 Write `tools/gen-credits.ts` and commit `src/player/credits.generated.ts`
+- [x] 11. Generated credits
+  - [x] 11.1 Write `tools/gen-credits.ts` and commit `src/player/credits.generated.ts`
     - Export a pure `renderCredits(notice, thirdPartyMd): string` that uses the parsers in `src/player/credits.ts` and
       returns the module text of the design (header comment, `CREDITS` with `creditLine`, `copyright`, `license`
       `GNU Affero General Public License v3.0 or later`, `repositoryUrl` from the constant
@@ -331,7 +331,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 13.3, 13.4, 13.5, 13.6, 12.3_
 
-  - [ ] 11.2 Write unit tests for credits freshness
+  - [x] 11.2 Write unit tests for credits freshness
     - In `test/radio-ui.units.test.ts`: `renderCredits` of the real files equals the committed
       `src/player/credits.generated.ts`; `CREDITS.repositoryUrl` is exactly `https://github.com/hora-muerta/dead-air`;
       `CREDITS.voices` equals `voiceRows` of `THIRD_PARTY.md`
