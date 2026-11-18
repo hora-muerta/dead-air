@@ -14,6 +14,8 @@ import { UI } from '../src/player/i18n.ts';
 import { INTENSITY_CEILING, clampLevel, intensityIntent, knobText } from '../src/player/intensity.ts';
 import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from '../src/player/loading.ts';
 import { focusSurfaceAfter, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type RouteCtx, type TickGate } from '../src/player/routing.ts';
+import { FADE_MS, MARK_COLOUR, MAX_DISTANCE_M, RING_COLOUR, blipMarks, fadeMarks, paintRadar, type Mark, type RadarContext } from '../src/player/visualizer.ts';
+import type { RadarBlip } from '../src/engine/radar.ts';
 import type { Lang, World } from '../src/engine/types.ts';
 
 const worlds = ['tower', 'maze', 'booth'].map((w) => parseWorld(readFileSync(`story/${w}.json`, 'utf8')));
@@ -541,5 +543,102 @@ describe('routing gates (haunted-radio-ui task 5.2)', () => {
     expect(sayText(' \t\n\u00A0')).toBeNull();
     expect(sayText('  open the door  ')).toBe('open the door');
     expect(sayText(` ${'a'.repeat(130)} `)).toBe('a'.repeat(120));
+  });
+});
+
+describe('Visualizer core (haunted-radio-ui task 7.1)', () => {
+  const blip = (id: string, azimuthDeg: number, distance: number, gain: number): RadarBlip =>
+    ({ id, soundRef: 's', azimuthDeg, elevationDeg: 30, distance, gain, moving: false });
+
+  it('blipMarks places ahead at top, right at +x, behind at bottom, and clamps radius and gain', () => {
+    expect(MAX_DISTANCE_M).toBe(12);
+    const [ahead, right, behind, far] = blipMarks([blip('a', 0, 6, 0), blip('r', 90, 12, 1), blip('b', 180, 3, 0.5), blip('f', -90, 50, 7)]);
+    expect(ahead!.x).toBeCloseTo(0); expect(ahead!.y).toBeCloseTo(-0.5); expect(ahead!.alpha).toBeCloseTo(0.25);
+    expect(right!.x).toBeCloseTo(1); expect(right!.y).toBeCloseTo(0); expect(right!.alpha).toBeCloseTo(0.85);
+    expect(behind!.x).toBeCloseTo(0); expect(behind!.y).toBeCloseTo(0.25); expect(behind!.alpha).toBeCloseTo(0.55);
+    expect(far!.x).toBeCloseTo(-1); expect(far!.alpha).toBeCloseTo(0.85);
+    expect(blipMarks([])).toEqual([]);
+  });
+
+  it('fadeMarks steps alpha by at most dtMs / FADE_MS, fades absent marks out and drops them at 0', () => {
+    expect(FADE_MS).toBe(400);
+    const target: Mark[] = [{ id: 'a', x: 0.1, y: 0.2, alpha: 0.85 }];
+    const f1 = fadeMarks([], target, 100, false);
+    expect(f1).toEqual([{ id: 'a', x: 0.1, y: 0.2, alpha: 0.25 }]);
+    const f2 = fadeMarks(f1, target, 1000, false);
+    expect(f2[0]!.alpha).toBeCloseTo(0.85);
+    const gone1 = fadeMarks(f2, [], 200, false);
+    expect(gone1).toHaveLength(1); expect(gone1[0]!.alpha).toBeCloseTo(0.35); expect(gone1[0]!.x).toBe(0.1);
+    expect(fadeMarks(gone1, [], 200, false)).toEqual([]);
+    expect(fadeMarks(f1, target, -5, false)).toEqual(f1);
+  });
+
+  it('fadeMarks with reduced motion returns the target as is', () => {
+    const prev: Mark[] = [{ id: 'old', x: 0, y: 0, alpha: 0.5 }];
+    const target: Mark[] = [{ id: 'a', x: 0.3, y: -0.4, alpha: 0.85 }];
+    expect(fadeMarks(prev, target, 16, true)).toEqual(target);
+  });
+});
+
+describe('paintRadar (haunted-radio-ui task 7.2)', () => {
+  type Draw = { op: 'stroke' | 'fill'; x: number; y: number; r: number; alpha: number; colour: string };
+  const fakeContext = () => {
+    const draws: Draw[] = [];
+    let clears = 0;
+    let path: { x: number; y: number; r: number } | null = null;
+    const g: RadarContext = {
+      fillStyle: '', strokeStyle: '', lineWidth: 0, globalAlpha: 1,
+      clearRect: () => { clears++; },
+      beginPath: () => { path = null; },
+      arc: (x, y, r) => { path = { x, y, r }; },
+      fill: () => { draws.push({ op: 'fill', ...path!, alpha: g.globalAlpha, colour: String(g.fillStyle) }); },
+      stroke: () => { draws.push({ op: 'stroke', ...path!, alpha: g.globalAlpha, colour: String(g.strokeStyle) }); },
+    };
+    return { g, draws, clears: () => clears };
+  };
+  // A real 2D context satisfies the minimal interface (compile-time check only).
+  const asRadar = (c: CanvasRenderingContext2D): RadarContext => c;
+  void asRadar;
+
+  it('an empty list clears and draws only the ring, in the fixed ring colour', () => {
+    const f = fakeContext();
+    paintRadar(f.g, 200, 100, []);
+    expect(f.clears()).toBe(1);
+    expect(f.draws).toHaveLength(1);
+    const ring = f.draws[0]!;
+    expect(ring.op).toBe('stroke'); expect(ring.colour).toBe(RING_COLOUR);
+    expect(ring.x).toBe(100); expect(ring.y).toBe(50); expect(ring.r).toBeGreaterThan(0); expect(ring.r).toBeLessThan(50);
+    expect(ring.alpha).toBeLessThan(1);
+  });
+
+  it('draws one glow and one dot per mark at its position and alpha, glow dimmer than the dot', () => {
+    const f = fakeContext();
+    paintRadar(f.g, 100, 100, [{ id: 'a', x: 1, y: 0, alpha: 0.85 }, { id: 'b', x: 0, y: -0.5, alpha: 0.3 }]);
+    const fills = f.draws.filter((d) => d.op === 'fill');
+    expect(fills).toHaveLength(4);
+    const ringR = f.draws[0]!.r;
+    const [glowA, dotA, glowB, dotB] = fills;
+    expect(dotA!.x).toBeCloseTo(50 + ringR); expect(dotA!.y).toBeCloseTo(50); expect(dotA!.alpha).toBeCloseTo(0.85);
+    expect(dotB!.x).toBeCloseTo(50); expect(dotB!.y).toBeCloseTo(50 - ringR / 2); expect(dotB!.alpha).toBeCloseTo(0.3);
+    expect(glowA!.alpha).toBeLessThan(dotA!.alpha); expect(glowA!.r).toBeGreaterThan(dotA!.r);
+    expect(glowB!.alpha).toBeLessThan(dotB!.alpha);
+    for (const d of fills) expect(d.colour).toBe(MARK_COLOUR);
+    expect(f.g.globalAlpha).toBe(1);
+  });
+
+  it('is deterministic: the same marks give the same calls', () => {
+    const marks: Mark[] = [{ id: 'a', x: 0.2, y: 0.4, alpha: 0.5 }];
+    const f1 = fakeContext(); const f2 = fakeContext();
+    paintRadar(f1.g, 120, 80, marks); paintRadar(f2.g, 120, 80, marks);
+    expect(f2.draws).toEqual(f1.draws);
+  });
+
+  it('skips zero-alpha and non-finite marks, and draws nothing but a clear on a zero-size canvas', () => {
+    const f = fakeContext();
+    paintRadar(f.g, 100, 100, [{ id: 'z', x: 0, y: 0, alpha: 0 }, { id: 'n', x: Number.NaN, y: 0, alpha: 0.5 }]);
+    expect(f.draws).toHaveLength(1);
+    const e = fakeContext();
+    paintRadar(e.g, 0, 100, [{ id: 'a', x: 0, y: 0, alpha: 0.5 }]);
+    expect(e.clears()).toBe(1); expect(e.draws).toEqual([]);
   });
 });

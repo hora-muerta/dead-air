@@ -19,6 +19,8 @@ import { segmentsFor } from '../src/player/segments.ts';
 import { playSentence, type SentenceDeps } from '../src/player/sentence.ts';
 import { LIVE_NAME, WebAudioSpatialMixer, type NarrationSource } from '../src/adapters/web-audio-mixer.ts';
 import { LiveLlmMapper } from '../src/adapters/live-llm-mapper.ts';
+import { FADE_MS, blipMarks, fadeMarks, type Mark } from '../src/player/visualizer.ts';
+import type { RadarBlip } from '../src/engine/radar.ts';
 
 const RUNS = { numRuns: 200 };
 const LANGS: readonly Lang[] = ['en', 'es'];
@@ -1767,5 +1769,169 @@ describe('Property 21: Game_Text is passed through literally', () => {
     const name = profileField('<b>Ana</b>');
     expect(name).toBe('bAnab');
     expect(bulletinName({ name, city: null }, UI.en)).toBe('bAnab.');
+  });
+});
+
+// Feature: haunted-radio-ui, Property 14: Radar geometry
+// **Validates: Requirements 5.1, 5.2, 5.3, 5.8**
+describe('Property 14: Radar geometry', () => {
+  /** Azimuth in (-180, 180]: any double in range, -180 itself excluded, plus the compass points and values near the ends. */
+  const azimuth = fc.oneof(
+    fc.double({ min: -180, max: 180, noNaN: true }).filter((a) => a > -180),
+    fc.constantFrom(0, -0, 90, -90, 180, 179.999999, -179.999999, 45, -135, 1e-9, -1e-9),
+  );
+  /** Distances in metres: the centre, near the listener, around MAX_DISTANCE_M and past the rim. */
+  const positiveDistance = fc.oneof(
+    fc.double({ min: 1e-3, max: 50, noNaN: true }),
+    fc.constantFrom(1e-3, 0.5, 6, 11.999, 12, 12.001, 50),
+  );
+  const distance = fc.oneof(positiveDistance, fc.constant(0));
+  /** Authored gain is 0..1; values outside it check that the mapping stays monotone at the clamp. */
+  const gain = fc.oneof(fc.double({ min: -1, max: 2, noNaN: true }), fc.constantFrom(0, 0.5, 1));
+  const blipArb: fc.Arbitrary<RadarBlip> = fc.record({
+    id: fc.oneof(fc.string({ maxLength: 6 }), fc.constantFrom('a', 'b', 'drip')),
+    soundRef: fc.string({ maxLength: 6 }),
+    azimuthDeg: azimuth,
+    elevationDeg: fc.double({ min: -90, max: 90, noNaN: true }),
+    distance,
+    gain,
+    moving: fc.boolean(),
+  });
+  const blips = fc.oneof(fc.constant<RadarBlip[]>([]), fc.array(blipArb, { maxLength: 12 }));
+
+  const EPS = 1e-12;
+  const radius = (m: { x: number; y: number }): number => Math.hypot(m.x, m.y);
+  /** Signed difference a - b folded into [-180, 180). */
+  const angleDiff = (a: number, b: number): number => ((((a - b) % 360) + 540) % 360) - 180;
+
+  it('one mark per Blip with the same ids and order; angle equals azimuthDeg mod 360; radius at most 1', () => {
+    fc.assert(
+      fc.property(blips, (list) => {
+        const before = structuredClone(list);
+        const marks = blipMarks(list);
+        expect(list).toEqual(before);
+        // R5.1, R5.8: exactly one mark per Blip, none for an empty list.
+        expect(marks).toHaveLength(list.length);
+        if (list.length === 0) expect(marks).toEqual([]);
+        marks.forEach((m, i) => {
+          const b = list[i]!;
+          expect(m.id).toBe(b.id);
+          expect(radius(m), JSON.stringify(b)).toBeLessThanOrEqual(1 + EPS);
+          // R5.2: 0 at the top (-y), +90 to the right (+x), 180 at the bottom.
+          if (b.distance > 0) {
+            const deg = (Math.atan2(m.x, -m.y) * 180) / Math.PI;
+            expect(Math.abs(angleDiff(deg, b.azimuthDeg)), JSON.stringify(b)).toBeLessThanOrEqual(1e-6);
+          }
+        });
+      }),
+      RUNS,
+    );
+  });
+
+  it('of two Blips that differ only in distance, the nearer one has a radius no greater than the farther one', () => {
+    fc.assert(
+      fc.property(blipArb, distance, distance, (base, d1, d2) => {
+        const [near, far] = d1 <= d2 ? [d1, d2] : [d2, d1];
+        const [mNear, mFar] = blipMarks([{ ...base, distance: near }, { ...base, distance: far }]);
+        expect(radius(mNear!), `${near} vs ${far}`).toBeLessThanOrEqual(radius(mFar!) + EPS);
+        expect(mNear!.alpha).toBe(mFar!.alpha);
+      }),
+      RUNS,
+    );
+  });
+
+  it('of two Blips that differ only in gain, the higher gain has an alpha no lower than the other', () => {
+    fc.assert(
+      fc.property(blipArb, gain, gain, (base, g1, g2) => {
+        const [low, high] = g1 <= g2 ? [g1, g2] : [g2, g1];
+        const [mLow, mHigh] = blipMarks([{ ...base, gain: low }, { ...base, gain: high }]);
+        expect(mHigh!.alpha, `${low} vs ${high}`).toBeGreaterThanOrEqual(mLow!.alpha);
+        expect(mHigh!.x).toBe(mLow!.x);
+        expect(mHigh!.y).toBe(mLow!.y);
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: haunted-radio-ui, Property 15: No Flash from the Visualizer
+// **Validates: Requirements 7.4, 5.7, 5.10**
+describe('Property 15: No Flash from the Visualizer', () => {
+  /** A small id pool so the same marks stay, leave and come back across frames. */
+  const markId = fc.constantFrom('a', 'b', 'c', 'd', 'e', 'f');
+  /** blipMarks gives alphas in 0.25..0.85; wider and odd values check the clamp. */
+  const alpha = fc.oneof(
+    fc.double({ min: 0, max: 1, noNaN: true }),
+    fc.double({ min: -0.5, max: 1.5, noNaN: true }),
+    fc.constantFrom(0, 0.25, 0.85, 1, Number.NaN),
+  );
+  const markArb: fc.Arbitrary<Mark> = fc.record({
+    id: markId,
+    x: fc.double({ min: -1, max: 1, noNaN: true }),
+    y: fc.double({ min: -1, max: 1, noNaN: true }),
+    alpha,
+  });
+  /** One target list per frame. Blip ids are unique at a node, so ids are unique within a list. */
+  const targetArb = fc.uniqueArray(markArb, { selector: (m) => m.id, maxLength: 6 });
+  /** Frame intervals from 1 to 100 ms, with the common 60 Hz and 30 Hz intervals and both ends. */
+  const dtArb = fc.oneof(fc.double({ min: 1, max: 100, noNaN: true }), fc.constantFrom(1, 1000 / 60, 1000 / 30, 100));
+  /** About one frame in eight is a Station change: main.ts then passes an empty `prev` (R5.10). */
+  const stationChange = fc.oneof({ arbitrary: fc.constant(false), weight: 7 }, { arbitrary: fc.constant(true), weight: 1 });
+  const frameArb = fc.record({ target: targetArb, dtMs: dtArb, stationChange });
+  const framesArb = fc.array(frameArb, { minLength: 1, maxLength: 60 });
+
+  const EPS = 1e-12;
+
+  it('between consecutive outputs no alpha changes by more than dtMs / FADE_MS, and every alpha stays in 0 to 1', () => {
+    fc.assert(
+      fc.property(framesArb, (frames) => {
+        let shown: Mark[] = [];
+        frames.forEach(({ target, dtMs, stationChange: change }, i) => {
+          const prev = change ? [] : shown;
+          const out = fadeMarks(prev, target, dtMs, false);
+          const maxStep = dtMs / FADE_MS;
+          const where = `frame ${i}, dt ${dtMs}, prev ${JSON.stringify(prev)}, target ${JSON.stringify(target)}, out ${JSON.stringify(out)}`;
+          const before = new Map(prev.map((m) => [m.id, m.alpha]));
+          expect(new Set(out.map((m) => m.id)).size, where).toBe(out.length);
+          for (const m of out) {
+            expect(Number.isFinite(m.alpha), where).toBe(true);
+            expect(m.alpha, where).toBeGreaterThanOrEqual(0);
+            expect(m.alpha, where).toBeLessThanOrEqual(1);
+            // A mark new in this frame starts from alpha 0.
+            expect(Math.abs(m.alpha - (before.get(m.id) ?? 0)), where).toBeLessThanOrEqual(maxStep + EPS);
+          }
+          // A mark that is no longer drawn went from its last alpha to 0 in this frame.
+          const drawn = new Set(out.map((m) => m.id));
+          for (const p of prev) {
+            if (!drawn.has(p.id)) expect(p.alpha, where).toBeLessThanOrEqual(maxStep + EPS);
+          }
+          if (change) {
+            const ids = new Set(target.map((t) => t.id));
+            for (const m of out) expect(ids.has(m.id), where).toBe(true);
+          }
+          shown = out;
+        });
+      }),
+      RUNS,
+    );
+  });
+
+  it('with an empty prev (a Station change) the output holds only ids from the new target, each fading in from 0', () => {
+    fc.assert(
+      fc.property(framesArb, targetArb, dtArb, (history, target, dtMs) => {
+        // Marks drawn on the previous Station, built by running the fade over a history of frames.
+        let old: Mark[] = [];
+        for (const f of history) old = fadeMarks(old, f.target, f.dtMs, false);
+        const out = fadeMarks([], target, dtMs, false);
+        const ids = new Set(target.map((t) => t.id));
+        const where = `old ${JSON.stringify(old)}, target ${JSON.stringify(target)}, dt ${dtMs}, out ${JSON.stringify(out)}`;
+        for (const m of out) {
+          expect(ids.has(m.id), where).toBe(true);
+          expect(m.alpha, where).toBeGreaterThanOrEqual(0);
+          expect(m.alpha, where).toBeLessThanOrEqual(dtMs / FADE_MS + EPS);
+        }
+      }),
+      RUNS,
+    );
   });
 });

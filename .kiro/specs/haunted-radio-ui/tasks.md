@@ -246,15 +246,15 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - **Property 21: Game_Text is passed through literally**
     - **Validates: Requirements 12.6, 12.1**
 
-- [ ] 7. Visualizer (`src/player/visualizer.ts`)
-  - [ ] 7.1 Implement the Visualizer core
+- [x] 7. Visualizer (`src/player/visualizer.ts`)
+  - [x] 7.1 Implement the Visualizer core
     - Export `Mark`, `MAX_DISTANCE_M = 12`, `FADE_MS = 400`, `blipMarks` (`x = r·sin(az)`, `y = -r·cos(az)`,
       `r = min(distance, 12) / 12`, `alpha = 0.25 + 0.6·clamp(gain, 0, 1)`) and `fadeMarks` (alpha step at most
       `dtMs / FADE_MS`, absent marks fade out and drop at 0, reduced motion returns the target)
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 5.1, 5.2, 5.3, 5.7, 5.8, 5.10, 7.4_
 
-  - [ ] 7.2 Add the thin canvas painter
+  - [x] 7.2 Add the thin canvas painter
     - Add `paintRadar(g, width, height, marks)` to `src/player/visualizer.ts`, typed against a minimal 2D-context
       interface so the module still imports in the Node test environment
     - Draw a faint ring, the tube glow and one dot per mark at its alpha; an empty list draws only the ring; no colour
@@ -262,13 +262,13 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 5.1, 5.7, 5.8, 7.4_
 
-  - [ ] 7.3 Write property test for radar geometry
+  - [x] 7.3 Write property test for radar geometry
     - Blip lists with azimuth in (-180, 180], including the empty list
     - Append one line to `docs/kiro-journal.md`
     - **Property 14: Radar geometry**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.8**
 
-  - [ ] 7.4 Write property test for no Flash
+  - [x] 7.4 Write property test for no Flash
     - Sequences of target lists and frame intervals of 1 to 100 ms; empty `prev` for a Station change
     - Append one line to `docs/kiro-journal.md`
     - **Property 15: No Flash from the Visualizer**
