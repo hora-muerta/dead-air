@@ -294,7 +294,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 13.3, 13.5_
 
-- [ ] 9. Checkpoint: pure modules
+- [x] 9. Checkpoint: pure modules
   - Depends on task 0 (the Windows test fixes must be done first)
   - Run `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run validate:world` and
     `npm.cmd run check:content`; all must pass. Ensure all tests pass, ask the user if questions arise.
