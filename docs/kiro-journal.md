@@ -111,3 +111,4 @@ Done in Kiro on 12 November 2026:
 - 2026-11-16 | task 0 follow-up | Kiro (Claude Opus 5.5) | test/voice-mcp.test.ts: 30 s timeout on child-process describe blocks, rmSync maxRetries 5/retryDelay 200; no tools/voice-mcp change.
 - 2026-11-17 | task 0 follow-up 2 | Kiro (Claude Opus 5.5) | test/voice-mcp.test.ts: run() and session() drop NODE_OPTIONS and VSCODE_INSPECTOR_OPTIONS from the child env (editor debugger auto-attach hang); no tools change.
 - 2026-11-17 | task 6.5 follow-up | Kiro (Claude Opus 5.5) | test/lock.properties.test.ts Property 21 privacy check parses the body and checks only string values, names prefixed "zq" so key names cannot match; numRuns 60; no src change.
+- 2026-11-17 | task 0 follow-up 3 | Kiro (Claude Opus 5.5) | vitest.config.ts: testTimeout and hookTimeout 30000 globally (git/node child-process tests timed out under load); no other change.
