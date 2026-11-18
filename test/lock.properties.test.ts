@@ -71,15 +71,26 @@ describe('Property 20: utterances route to the lock only when nothing else match
 describe('Property 21: the live guide never receives a lock answer or the player name (rule 2, privacy)', () => {
   it('request body has neither', async () => {
     await fc.assert(
-      fc.asyncProperty(arbLockedWorld, arbLang, fc.stringMatching(/^[A-Za-z]{3,12}$/), async ({ world, lockNodeId, code }, lang, name) => {
+      // "zq" marker: absent from the utterance, the lang values and every allowed intent id, so JSON key names cannot match.
+      fc.asyncProperty(arbLockedWorld, arbLang, fc.stringMatching(/^[A-Za-z]{3,12}$/).map((s) => 'zq' + s), async ({ world, lockNodeId, code }, lang, name) => {
         const bodies: string[] = [];
         const spy: typeof fetch = async (_u, init) => { bodies.push(String(init?.body ?? '')); return new Response('{"intent":"none"}'); };
         const m = new LiveLlmMapper('https://guide.test/guide', spy);
         await m.map('please tell me how to get out of here', world.nodes[lockNodeId]!, lang, new AbortController().signal);
         for (const b of bodies) {
-          expect(b.includes(code)).toBe(false);
-          expect(b.toLowerCase().includes(name.toLowerCase()) && !'please tell me how to get out of here'.includes(name.toLowerCase())).toBe(false);
-          expect(Object.keys(JSON.parse(b)).sort()).toEqual(['allowedIntents', 'lang', 'utterance']);
+          const body = JSON.parse(b) as { utterance: unknown; lang: unknown; allowedIntents: unknown };
+          expect(Object.keys(body).sort()).toEqual(['allowedIntents', 'lang', 'utterance']);
+          expect(Array.isArray(body.allowedIntents)).toBe(true);
+          const values: unknown[] = [body.utterance, body.lang];
+          for (const entry of body.allowedIntents as unknown[]) {
+            if (typeof entry === 'object' && entry !== null) values.push(...Object.values(entry));
+            else values.push(entry);
+          }
+          for (const v of values) {
+            if (typeof v !== 'string') continue;
+            expect(v.includes(code)).toBe(false);
+            expect(v.toLowerCase().includes(name.toLowerCase())).toBe(false);
+          }
         }
       }),
       { numRuns: 60 },
