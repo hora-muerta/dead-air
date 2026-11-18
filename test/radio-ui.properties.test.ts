@@ -21,6 +21,7 @@ import { LIVE_NAME, WebAudioSpatialMixer, type NarrationSource } from '../src/ad
 import { LiveLlmMapper } from '../src/adapters/live-llm-mapper.ts';
 import { FADE_MS, blipMarks, fadeMarks, type Mark } from '../src/player/visualizer.ts';
 import type { RadarBlip } from '../src/engine/radar.ts';
+import { voiceRows, type VoiceRow } from '../src/player/credits.ts';
 
 const RUNS = { numRuns: 200 };
 const LANGS: readonly Lang[] = ['en', 'es'];
@@ -1930,6 +1931,103 @@ describe('Property 15: No Flash from the Visualizer', () => {
           expect(m.alpha, where).toBeGreaterThanOrEqual(0);
           expect(m.alpha, where).toBeLessThanOrEqual(dtMs / FADE_MS + EPS);
         }
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: haunted-radio-ui, Property 24: Credits list exactly the recorded voices
+// **Validates: Requirements 13.6**
+describe('Property 24: Credits list exactly the recorded voices', () => {
+  // The THIRD_PARTY.md columns; each generated table puts them in a random order.
+  const COLUMNS = ['Asset', 'Source', 'Version', 'License', 'Voice or model id', 'Date checked', 'Verified by'] as const;
+  type Column = (typeof COLUMNS)[number];
+  const OTHER_COLUMNS = COLUMNS.filter((c) => c !== 'Voice or model id');
+  const LOWER = [...'abcdefghijklmnopqrstuvwxyz'];
+  const DIGITS = [...'0123456789'];
+  // Cell text: letters, digits, spaces, markdown and HTML markup, non-ASCII, and `|` (written escaped as `\|`).
+  // No backslash and no newline, so `\|` is the only escape in a row.
+  const TEXT_CHARS = [...LOWER, ...'ABCXYZ', ...DIGITS, ' ', ' ', ...'*_`[]()<>#&!~:-.,/=+@é…', '|'];
+  const textArb = fc.array(fc.constantFrom(...TEXT_CHARS), { maxLength: 24 }).map((cs) => cs.join('').trim());
+  const roleArb = fc.oneof(
+    fc.constantFrom('host', 'narrator'),
+    fc.tuple(fc.constantFrom(...LOWER), fc.array(fc.constantFrom(...LOWER, ...DIGITS), { maxLength: 7 })).map(([h, t]) => h + t.join('')),
+  );
+  const langArb = fc.oneof(
+    fc.constantFrom('en', 'es'),
+    fc.array(fc.constantFrom(...LOWER), { minLength: 2, maxLength: 3 }).map((cs) => cs.join('')),
+  );
+  /** A voice id cell: `<role>-<lang> =` then any text. */
+  const voiceIdArb = fc
+    .tuple(roleArb, langArb, fc.constantFrom('', ' ', '  '), textArb)
+    .map(([r, l, sp, t]) => `${r}-${l}${sp}=${t === '' ? '' : ' ' + t}`);
+  /** An id cell that does not start with `<role>-<lang> =`. */
+  const otherIdArb = fc.oneof(
+    fc.constant(''),
+    // Free text whose first character is not a lowercase letter (a runtime, a dataset, markup).
+    fc.tuple(fc.constantFrom(...'ABZ019*_`[(<#&!~:-.,/=|é'), textArb).map(([c, t]) => (c + t).trim()),
+    // `<role>-<lang>` with no `=` after it.
+    fc.tuple(roleArb, langArb, textArb.filter((t) => !t.startsWith('='))).map(([r, l, t]) => `${r}-${l} ${t}`.trim()),
+    // Underscore in place of the hyphen.
+    fc.tuple(roleArb, langArb, textArb).map(([r, l, t]) => `${r}_${l} = ${t}`.trim()),
+    // A voice id wrapped in markup.
+    fc.tuple(fc.constantFrom(['*', '*'], ['**', '**'], ['`', '`'], ['[', ']'], ['<b>', '</b>']), roleArb, langArb, textArb)
+      .map(([[open, close], r, l, t]) => `${open}${r}-${l}${close} = ${t}`.trim()),
+  );
+  const restArb = fc.array(textArb, { minLength: OTHER_COLUMNS.length, maxLength: OTHER_COLUMNS.length });
+  const rowArb = fc.oneof(
+    fc.record({ voice: fc.constant(true), id: voiceIdArb, rest: restArb }),
+    fc.record({ voice: fc.constant(false), id: otherIdArb, rest: restArb }),
+  );
+  type Row = { voice: boolean; id: string; rest: string[] };
+  const cellsOf = (row: Row): Record<Column, string> => {
+    const out = { 'Voice or model id': row.id } as Record<Column, string>;
+    OTHER_COLUMNS.forEach((c, i) => {
+      out[c] = row.rest[i] ?? '';
+    });
+    return out;
+  };
+  const esc = (s: string) => s.replaceAll('|', '\\|');
+  const tableLine = (cs: readonly string[]) => `| ${cs.map(esc).join(' | ')} |`;
+
+  const docArb = fc.record({
+    order: fc.shuffledSubarray([...COLUMNS], { minLength: COLUMNS.length, maxLength: COLUMNS.length }),
+    rows: fc.array(rowArb, { maxLength: 12 }),
+    // A table without a "Voice or model id" column, holding voice-like cells, before or after the voice table.
+    otherTable: fc.constantFrom('none', 'before', 'after'),
+    otherRows: fc.array(fc.tuple(voiceIdArb, textArb), { maxLength: 4 }),
+    eol: fc.constantFrom('\n', '\r\n'),
+  });
+
+  it('voiceRows returns exactly the voice rows, in table order, with their Asset and License cells', () => {
+    fc.assert(
+      fc.property(docArb, ({ order, rows, otherTable, otherRows, eol }) => {
+        const voiceTable = [
+          tableLine(order),
+          `|${order.map(() => '---').join('|')}|`,
+          ...rows.map((r) => {
+            const cs = cellsOf(r);
+            return tableLine(order.map((c) => cs[c]));
+          }),
+        ];
+        const other = [tableLine(['Advisory', 'License', 'Decision']), '|---|---|---|', ...otherRows.map(([id, t]) => tableLine([id, 'MIT', t]))];
+        const doc = [
+          '# Third-party assets',
+          'Every voice is synthetic.',
+          '',
+          ...(otherTable === 'before' ? [...other, ''] : []),
+          ...voiceTable,
+          ...(otherTable === 'after' ? ['', ...other] : []),
+          '',
+        ].join(eol);
+        const expected: VoiceRow[] = rows
+          .filter((r) => r.voice)
+          .map((r) => {
+            const cs = cellsOf(r);
+            return { asset: cs.Asset, voiceId: cs['Voice or model id'], license: cs.License };
+          });
+        expect(voiceRows(doc), `doc ${JSON.stringify(doc)}`).toEqual(expected);
       }),
       RUNS,
     );

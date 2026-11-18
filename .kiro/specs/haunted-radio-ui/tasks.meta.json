@@ -99,6 +99,10 @@
     "7.4 Write property test for no Flash": {
       "status": "passed",
       "lastRunTimestamp": 1795026799487
+    },
+    "8.2 Write property test for the voice list": {
+      "status": "passed",
+      "lastRunTimestamp": 1795027101453
     }
   },
   "executionHistory": {
@@ -648,6 +652,37 @@
         "executionId": "7a284e79-55f4-4e2c-8c00-50ffbd9639d2",
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795026820340
+      }
+    ],
+    "8.1 Implement `src/player/credits.ts`": [
+      {
+        "executionId": "7a284e79-55f4-4e2c-8c00-50ffbd9639d2",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795026839128
+      },
+      {
+        "executionId": "7a284e79-55f4-4e2c-8c00-50ffbd9639d2",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795026985222
+      }
+    ],
+    "8.2 Write property test for the voice list": [
+      {
+        "executionId": "7a284e79-55f4-4e2c-8c00-50ffbd9639d2",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795026986064
+      },
+      {
+        "executionId": "7a284e79-55f4-4e2c-8c00-50ffbd9639d2",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795028266468
+      }
+    ],
+    "8. Credits parsing (`src/player/credits.ts`)": [
+      {
+        "executionId": "7a284e79-55f4-4e2c-8c00-50ffbd9639d2",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795028266509
       }
     ]
   }

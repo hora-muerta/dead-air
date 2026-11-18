@@ -274,15 +274,15 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - **Property 15: No Flash from the Visualizer**
     - **Validates: Requirements 7.4, 5.7, 5.10**
 
-- [ ] 8. Credits parsing (`src/player/credits.ts`)
-  - [ ] 8.1 Implement `src/player/credits.ts`
+- [x] 8. Credits parsing (`src/player/credits.ts`)
+  - [x] 8.1 Implement `src/player/credits.ts`
     - Export `creditLine` (the quoted line in `NOTICE`, throws when absent), `copyrightLine` (first line of `NOTICE`) and
       `voiceRows` (rows of `THIRD_PARTY.md` whose "Voice or model id" cell starts with `<role>-<lang> =`, with Asset and
       License cells)
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 13.3, 13.5, 13.6_
 
-  - [ ] 8.2 Write property test for the voice list
+  - [x] 8.2 Write property test for the voice list
     - Generated markdown tables mixing voice rows and other rows in any order
     - Append one line to `docs/kiro-journal.md`
     - **Property 24: Credits list exactly the recorded voices**
