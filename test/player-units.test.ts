@@ -94,19 +94,113 @@ describe('keyboard and gestures (Req 3.2, 13.1)', () => {
   });
 });
 
-// WCAG relative luminance contrast (Req 5.2). Palette from src/player/style.css.
+// WCAG relative luminance contrast (Req 5.2; haunted-radio-ui R6.4, R8.1, R8.9). Every colour comes from src/player/style.css.
 function lum(hex: string): number {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 }
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
 
-describe('palette contrast >= 4.5:1 (Req 5.2)', () => {
-  const css = readFileSync('src/player/style.css', 'utf8');
-  const v = (name: string) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))![1]!;
-  for (const fg of ['ink', 'dim', 'amber', 'focus']) {
-    it(`${fg} on bg`, () => { expect(ratio(v(fg), v('bg'))).toBeGreaterThanOrEqual(4.5); });
-    it(`${fg} on button bg`, () => { expect(ratio(v(fg), '#14100b')).toBeGreaterThanOrEqual(4.5); });
+/** style.css as selector -> declarations. Comments stripped; rules inside @media or @keyframes are read as plain rules. */
+function cssRules(css: string): Map<string, Record<string, string>> {
+  const rules = new Map<string, Record<string, string>>();
+  for (const [, sel = '', body = ''] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const key = sel.trim().replace(/\s+/g, ' ');
+    const decls = rules.get(key) ?? {};
+    for (const d of body.split(';')) {
+      const i = d.indexOf(':');
+      if (i > 0) decls[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+    }
+    rules.set(key, decls);
+  }
+  return rules;
+}
+
+describe('palette contrast from style.css (Req 5.2, R6.4, R8.1, R8.9)', () => {
+  const rules = cssRules(readFileSync('src/player/style.css', 'utf8'));
+  const decl = (sel: string, prop: string): string => {
+    const v = rules.get(sel)?.[prop];
+    if (v === undefined) throw new Error(`style.css has no "${sel} { ${prop} }"`);
+    return v;
+  };
+  const solid = (token: string): string => {
+    const m = /^var\((--[\w-]+)\)$/.exec(token);
+    if (m) return solid(decl(':root', m[1]!));
+    if (/^#[0-9a-f]{3}$/i.test(token)) return `#${[...token.slice(1)].map((c) => c + c).join('')}`.toLowerCase();
+    if (/^#[0-9a-f]{6}$/i.test(token)) return token.toLowerCase();
+    throw new Error(`not a solid colour: ${token}`);
+  };
+  /** The colours a value paints: one for a solid colour, every stop for a gradient (its darkest and lightest points). */
+  const colours = (value: string): string[] => {
+    const found = value.match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|var\(--[\w-]+\)/g) ?? [];
+    if (found.length === 0) throw new Error(`no colour in "${value}"`);
+    return found.map(solid);
+  };
+
+  // Text surfaces, each read from the rule that paints it.
+  const BG: Record<string, string> = {
+    page: 'html, body', // body, Notice_Screen, Caption_Area, Option_List area, say form
+    skip: '.skip:focus, .skip:focus-visible',
+    button: 'button', // every button, including the Option_List and credits close button
+    textInput: 'input[type=text]',
+    cabinet: '.cabinet', // radial gradient behind the Dial legend and the knob labels
+    dialTile: '.dial label',
+    surface: '#surface',
+    credits: '#credits',
+  };
+  const bg = (key: string): string[] => colours(decl(BG[key]!, 'background'));
+
+  // Every rule in style.css that sets a text colour, with the surface it sits on.
+  const TEXT: [selector: string, bgKey: string][] = [
+    ['html, body', 'page'], ['h1', 'page'], ['#notice p', 'page'], ['details', 'page'], ['summary', 'page'],
+    ['legend', 'page'], ['label', 'page'], ['.status', 'page'], ['#caption', 'page'],
+    ['.skip:focus, .skip:focus-visible', 'skip'],
+    ['button', 'button'], ['button.primary', 'button'], ['button[aria-pressed=true], button[aria-checked=true]', 'button'],
+    ['button[aria-disabled=true]', 'button'],
+    ['input[type=text]', 'textInput'],
+    ['.dial legend', 'cabinet'], ['.knobs label', 'cabinet'],
+    ['.dial label', 'dialTile'], ['.dial label:has(input:checked)', 'dialTile'],
+    ['#credits', 'credits'], ['#credits h2', 'credits'], ['#credits h3', 'credits'], ['#credits p, #credits li', 'credits'],
+    ['#credits-copyright, #credits-license', 'credits'], ['#credits a', 'credits'],
+    ['#credits a:hover, #credits a:focus-visible', 'credits'],
+  ];
+  const lowest = (fgs: string[], bgs: string[]) => Math.min(...fgs.flatMap((f) => bgs.map((b) => ratio(f, b))));
+  const label = (fgs: () => string[], bgs: () => string[]) => {
+    try { return `${fgs().join('/')} on ${bgs().join('/')} = ${lowest(fgs(), bgs()).toFixed(2)}:1`; } catch (e) { return (e as Error).message; }
+  };
+  const assertAtLeast = (fgs: string[], bgs: string[], min: number, what: string) => {
+    for (const f of fgs) for (const b of bgs) expect(ratio(f, b), `${what}: ${f} on ${b}`).toBeGreaterThanOrEqual(min);
+  };
+
+  for (const fg of ['--ink', '--dim', '--amber', '--focus']) {
+    for (const key of ['page', 'button']) {
+      it(`${fg} on ${key}: ${label(() => [solid(`var(${fg})`)], () => bg(key))}`, () => {
+        assertAtLeast([solid(`var(${fg})`)], bg(key), 4.5, fg);
+      });
+    }
+  }
+
+  for (const [sel, key] of TEXT) {
+    it(`text "${sel}" on ${key}: ${label(() => colours(decl(sel, 'color')), () => bg(key))}`, () => {
+      assertAtLeast(colours(decl(sel, 'color')), bg(key), 4.5, sel);
+    });
+  }
+
+  it('every rule in style.css that sets a text colour is in the checked list', () => {
+    const listed = new Set(TEXT.map(([sel]) => sel));
+    const unlisted = [...rules].filter(([sel, d]) => d.color !== undefined && !listed.has(sel)).map(([sel]) => sel);
+    expect(unlisted).toEqual([]);
+  });
+
+  const outlines = [...rules].filter(([, d]) => d.outline !== undefined && /#|var\(/.test(d.outline)).map(([sel, d]) => [sel, colours(d.outline!)] as const);
+  it('the global :focus-visible outline is drawn in --focus', () => {
+    expect(colours(decl(':focus-visible', 'outline'))).toEqual([solid('var(--focus)')]);
+    expect(outlines.length).toBeGreaterThan(0);
+  });
+  for (const key of Object.keys(BG)) {
+    it(`focus outline on ${key}: ${label(() => [...new Set(outlines.flatMap(([, c]) => c))], () => bg(key))}`, () => {
+      for (const [sel, c] of outlines) assertAtLeast(c, bg(key), 3, `${sel} outline`);
+    });
   }
 });
 

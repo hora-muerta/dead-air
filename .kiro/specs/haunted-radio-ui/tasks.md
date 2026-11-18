@@ -338,8 +338,8 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 13.3, 13.5, 13.6_
 
-- [ ] 12. Markup and styles
-  - [ ] 12.1 Update `index.html`
+- [x] 12. Markup and styles
+  - [x] 12.1 Update `index.html`
     - `#status` stays the only `aria-live="polite"` element; remove `aria-live` and `aria-atomic` from `#caption`;
       `#surface` keeps `aria-describedby="caption"`; no `role="alert"` or `aria-live="assertive"`
     - Skip link stays the first focusable element, with an id for its UI_String text
@@ -356,7 +356,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 2.1, 2.2, 2.14, 5.4, 5.5, 8.1, 8.2, 8.6, 8.7, 10.3, 10.4, 10.5, 12.4, 13.1, 13.3, 13.4, 13.5, 13.6, 13.7, 13.12_
 
-  - [ ] 12.2 Update `src/player/style.css`
+  - [x] 12.2 Update `src/player/style.css`
     - Replace the per-element reduced-motion rules with one block:
       `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0s !important; } }`
     - Needle positions per `.dial[data-station="…"] .needle` (drop the `--needle` custom property); Dial radio styling
@@ -367,7 +367,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 2.14, 3.2, 5.5, 6.3, 6.4, 7.1, 7.4, 7.5, 7.6, 8.1, 8.7, 8.9_
 
-  - [ ] 12.3 Write markup and CSS example tests
+  - [x] 12.3 Write markup and CSS example tests
     - Create `test/radio-ui.hygiene.test.ts` reading `index.html` and `style.css` as text: skip link is the first
       focusable element; Dial is a `fieldset` with a `legend` and three radio inputs; Needle and canvas are
       `aria-hidden`; privacy line before both start buttons; exactly two text fields with `maxlength="40"`; credits
@@ -376,7 +376,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 2.1, 2.2, 2.14, 5.4, 7.1, 7.5, 7.6, 8.7, 10.4, 10.5, 13.4, 13.7, 13.12_
 
-  - [ ] 12.4 Extend the contrast test
+  - [x] 12.4 Extend the contrast test
     - In `test/player-units.test.ts`, add every new text colour variable to the 4.5:1 checks against `--bg` and the
       button background, and check `--focus` at 3:1 or more against each adjacent background
     - Required, not optional: R6.4 and R8.9 name this test

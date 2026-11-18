@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/src/player/style.css" />
   </head>
   <body>
-    <a class="skip" href="#surface">Skip to the game</a>
+    <a id="skip" class="skip" href="#surface">Skip to the game</a>
     <main id="app">
       <section id="notice" aria-labelledby="notice-title">
         <h1 id="notice-title"><span lang="en">Dead Air</span> · <span lang="es">La Hora Muerta</span></h1>
@@ -37,17 +37,18 @@
           <summary id="controls-title"></summary>
           <ul id="controls-list"></ul>
         </details>
+        <button id="btn-credits-notice" type="button"></button>
       </section>
 
       <section id="radio" hidden aria-label="Radio">
         <div class="cabinet">
-          <div class="dial" role="radiogroup" aria-labelledby="dial-label">
-            <span id="dial-label" class="label"></span>
-            <button type="button" role="radio" aria-checked="true" data-world="tower" id="st-tower"></button>
-            <button type="button" role="radio" aria-checked="false" data-world="maze" id="st-maze"></button>
-            <button type="button" role="radio" aria-checked="false" data-world="booth" id="st-booth"></button>
+          <fieldset class="dial" data-station="tower">
+            <legend id="dial-label"></legend>
+            <label><input id="dial-tower" type="radio" name="station" value="tower" checked /><span id="dial-tower-text"></span></label>
+            <label><input id="dial-maze" type="radio" name="station" value="maze" /><span id="dial-maze-text"></span></label>
+            <label><input id="dial-booth" type="radio" name="station" value="booth" /><span id="dial-booth-text"></span></label>
             <div class="needle" aria-hidden="true"></div>
-          </div>
+          </fieldset>
           <div class="knobs">
             <label for="intensity" id="intensity-label"></label>
             <input id="intensity" type="range" min="1" max="3" step="1" value="1" />
@@ -55,11 +56,13 @@
             <button id="btn-talk" type="button" aria-pressed="false"></button>
             <button id="btn-help" type="button"></button>
             <button id="btn-repeat" type="button"></button>
+            <button id="btn-credits-radio" type="button"></button>
           </div>
         </div>
 
         <div id="surface" tabindex="0" role="application" aria-roledescription="game" aria-describedby="caption">
           <div class="glow" aria-hidden="true"></div>
+          <canvas class="radar" aria-hidden="true" tabindex="-1"></canvas>
         </div>
         <div id="options" role="group" hidden></div>
         <form id="say-form" class="row" autocomplete="off">
@@ -67,9 +70,20 @@
           <input id="say-input" type="text" maxlength="120" spellcheck="false" />
           <button id="say-send" type="submit"></button>
         </form>
-        <p id="caption" aria-live="polite" aria-atomic="true"></p>
+        <p id="caption"></p>
         <p id="status" class="status" aria-live="polite"></p>
         <button id="btn-retry" type="button" hidden></button>
+      </section>
+
+      <section id="credits" role="dialog" aria-modal="false" aria-labelledby="credits-title" hidden>
+        <h2 id="credits-title" tabindex="-1"></h2>
+        <p id="credits-line" lang="en"></p>
+        <a id="credits-repo" rel="noopener"></a>
+        <p id="credits-copyright" lang="en"></p>
+        <p id="credits-license"><span id="credits-license-label"></span> <span id="credits-license-name" lang="en"></span></p>
+        <h3 id="credits-voices-title"></h3>
+        <ul id="credits-voices" aria-labelledby="credits-voices-title"></ul>
+        <button id="credits-close" type="button"></button>
       </section>
     </main>
     <script type="module" src="/src/player/main.ts"></script>
