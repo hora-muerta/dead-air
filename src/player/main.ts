@@ -4,21 +4,29 @@ import mazeJson from '../../story/maze.json';
 import boothJson from '../../story/booth.json';
 import { lineCatalog } from '../engine/assets.ts';
 import systemLinesJson from '../../story/system-lines.json';
-import { sanitizeName } from '../intent/answer.ts';
 import { parseWorld, loadSave, serializeState } from '../engine/serialize.ts';
 import { formatErrors, validateWorld } from '../engine/validate.ts';
 import { initialState, resolveUtterance, step } from '../engine/step.ts';
 import { availableExits } from '../engine/graph.ts';
-import type { EngineEvent, GameState, Intent, Lang, Level, SystemLinesFile, World } from '../engine/types.ts';
+import type { EngineEvent, GameState, Intent, Lang, SystemLinesFile, World } from '../engine/types.ts';
 import { matchUtterance, phraseTable, pickLang } from '../intent/matcher.ts';
 import { feed, initialSupervisor } from '../intent/supervisor.ts';
 import { ManifestNarration, WebAudioSpatialMixer } from '../adapters/web-audio-mixer.ts';
 import { classifyStroke, keyToAction, LONG_PRESS_MS, tapsToAction, TAP_MAX_MOVE, type Action } from '../adapters/touch-keyboard.ts';
 import { WebSpeechRecognizer } from '../adapters/web-speech.ts';
+import type { RecognizeResult } from '../adapters/recognizer.ts';
 import { LiveLlmMapper, liveGuideUrl } from '../adapters/live-llm-mapper.ts';
 import { UI } from './i18n.ts';
 import { segmentsFor, type Segment, type SegmentEvent } from './segments.ts';
 import { createFailureNotice, playSentence } from './sentence.ts';
+import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from './loading.ts';
+import { noticeText, startState, stationLabel, stationOrder, stepStation, tunePlan, type StationId } from './dial.ts';
+import { clampLevel, intensityIntent, knobText } from './intensity.ts';
+import { focusSurfaceAfter, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type FocusHolder, type RouteCtx, type UiEffect } from './routing.ts';
+import { bulletinName, parseProfile, PROFILE_KEY, profileField, serializeProfile, type Profile } from './profile.ts';
+import { CREDITS } from './credits.generated.ts';
+import { soundRadar } from '../engine/radar.ts';
+import { blipMarks, fadeMarks, paintRadar, type Mark } from './visualizer.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -26,23 +34,43 @@ const WORLDS: Record<string, World> = Object.fromEntries(
   [towerJson, mazeJson, boothJson].map((j) => { const w = parseWorld(JSON.stringify(j)); return [w.id, w]; }),
 );
 const worldErrors = Object.values(WORLDS).flatMap((w) => validateWorld(w));
+/** The Stations in Dial order (ascending frequency, R2.1). */
+const DIAL = stationOrder(Object.values(WORLDS));
 let world: World = WORLDS.tower!;
-const saveKey = () => `deadair.save.${world.id}`;
-const PROFILE_KEY = 'deadair.profile';
-interface Profile { name: string | null; city: string | null }
-// Privacy: the profile lives only in localStorage. It is never put in a request (test/lock.properties.test.ts, Property 21).
-function loadProfile(): Profile {
-  try { const p = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') as Partial<Profile>; return { name: sanitizeName(p.name), city: sanitizeName(p.city) }; } catch { return { name: null, city: null }; }
+const saveKey = (w: World = world) => `deadair.save.${w.id}`;
+// Save-state storage. A missing or throwing localStorage never stops a start or a step: the game then runs without
+// a save (R11.6, design error table). When storage works, these behave exactly like the plain calls.
+function readSave(w: World): GameState | null {
+  try { return loadSave(localStorage.getItem(saveKey(w)), w); } catch { return null; }
 }
-let profile: Profile = loadProfile();
+function writeSave(): void {
+  try { localStorage.setItem(saveKey(), serializeState(s)); } catch { /* no save this session */ }
+}
+function dropSave(): void {
+  try { localStorage.removeItem(saveKey()); } catch { /* nothing stored */ }
+}
+// Privacy: the Profile lives only in localStorage under PROFILE_KEY (R11.1). It is used only for the bulletin live line
+// (local playback and the Caption_Area through textContent) and as initialState's playerName; it never goes into a
+// URL, a request, the console, the document title or the live guide (R11.2, R11.3).
+let profile: Profile = { name: null, city: null };
+// A missing, throwing or unreadable localStorage, or bad stored data, leaves the field(s) not given (R11.5, R11.7-R11.10).
+try { profile = parseProfile(localStorage.getItem(PROFILE_KEY)); } catch { profile = { name: null, city: null }; }
 
 let lang: Lang = pickLang(navigator.language);
 let s: GameState;
 let supervisor = initialSupervisor;
+/** True while a sentence plays, or while a new game's first sentence is queued (beginGame): the tick gate's
+ *  `clipPlaying` (R1.9, R1.10). speak() sets it; stopSentence() clears it. */
 let narrating = false;
 let speechToken = 0;
+/** The active speech recognition session, or null. At most one at a time (R9.1, R9.2). */
 let listening: AbortController | null = null;
 let voiceDisabled = false;
+/** True while the Credits_Screen is open; it closes the tick gate (R13.9, R13.13). Set by openCredits, cleared by
+ *  closeCredits. */
+let creditsOpen = false;
+/** The one tick interval of the session; 0 until the first start(). */
+let tickTimer = 0;
 
 const mixer = new WebAudioSpatialMixer();
 const narration = new ManifestNarration(() => mixer.audioContext);
@@ -54,9 +82,12 @@ const liveGuide = guideUrl ? new LiveLlmMapper(guideUrl) : null;
 // ---------- text ----------
 function ui() { return UI[lang]; }
 
+/** Every locale-dependent text and state on the page (R8.8, R14.7). Synchronous: setLang calls it before the
+ *  `set_lang` step, so the updates finish before the next Engine_Event (R14.8). Text only through textContent. */
 function renderTexts(): void {
   document.documentElement.lang = lang;
-  $('notice-text').textContent = world.contentNotice[lang];
+  $('skip').textContent = ui().skip;
+  $('notice-text').textContent = noticeText(world, lang);
   $('notice-headphones').textContent = ui().headphones;
   $('notice-voice').textContent = ui().voicePrivacy;
   $('start-binaural').textContent = ui().startBinaural;
@@ -66,10 +97,11 @@ function renderTexts(): void {
   $('lang-en').setAttribute('aria-pressed', String(lang === 'en'));
   $('lang-es').setAttribute('aria-pressed', String(lang === 'es'));
   $('dial-label').textContent = ui().dial;
-  $('st-tower').textContent = ui().tower;
-  $('st-maze').textContent = ui().maze;
-  $('st-booth').textContent = ui().booth;
-  for (const id of ['tower', 'maze', 'booth']) $(`st-${id}`).setAttribute('aria-checked', String(world.id === id));
+  for (const st of DIAL) {
+    $(`dial-${st.id}-text`).textContent = stationLabel(st, lang); // frequency and title (R2.1, R2.9)
+    $<HTMLInputElement>(`dial-${st.id}`).checked = st.id === world.id;
+  }
+  document.querySelector<HTMLElement>('fieldset.dial')!.dataset.station = world.id; // Needle position (CSS)
   $('profile-legend').textContent = ui().profileLegend;
   $('profile-help').textContent = ui().profileHelp;
   $('p-name-label').textContent = ui().nameLabel;
@@ -78,16 +110,40 @@ function renderTexts(): void {
   $('say-send').textContent = ui().saySend;
   $('intensity-label').textContent = ui().intensity;
   const knob = $<HTMLInputElement>('intensity');
-  knob.setAttribute('aria-valuetext', ui().intensityText[Number(knob.value) - 1] ?? '');
+  knob.setAttribute('aria-valuetext', knobText(clampLevel(Number(knob.value)), lang)); // level kept (R4.6, R4.12)
   $('btn-lang').textContent = ui().lang;
   $('btn-talk').textContent = ui().talk;
   $('btn-help').textContent = ui().help;
   $('btn-repeat').textContent = ui().repeat;
+  $('btn-credits-radio').textContent = ui().credits;
+  $('btn-credits-notice').textContent = ui().credits;
   $('btn-retry').textContent = ui().retry;
   $('surface').setAttribute('aria-label', ui().surface);
+  // Credits_Screen: the Credit_Line, copyright, license name and voice rows stay as written in NOTICE and
+  // THIRD_PARTY.md (English, R13.10); the labels follow the locale.
+  $('credits-title').textContent = ui().creditsTitle;
+  $('credits-line').textContent = CREDITS.creditLine;
+  const repo = $<HTMLAnchorElement>('credits-repo');
+  repo.textContent = ui().creditsRepo;
+  repo.href = CREDITS.repositoryUrl; // the only URL main.ts writes; a constant, never Game_Text (R12.1, R12.8)
+  $('credits-copyright').textContent = CREDITS.copyright;
+  $('credits-license-label').textContent = ui().creditsLicense;
+  $('credits-license-name').textContent = CREDITS.license;
+  $('credits-voices-title').textContent = ui().creditsVoices;
+  $('credits-voices').replaceChildren(
+    ...CREDITS.voices.map((v) => Object.assign(document.createElement('li'), { textContent: `${v.asset}: ${v.license}`, lang: 'en' })),
+  );
+  $('credits-close').textContent = ui().close;
 }
 
-function status(text: string): void { $('status').textContent = text; }
+// ---------- Live_Region ----------
+/** Last text written to #status, so an identical text is still announced again (R8.12). */
+let liveLast = '';
+/** The only writer of #status, the single polite Live_Region (R8.2, R8.12). */
+function announce(text: string): void {
+  liveLast = liveText(liveLast, text);
+  $('status').textContent = liveLast;
+}
 
 // ---------- speech queue ----------
 // Line_Id -> text for every clip the game can speak: world clips, system lines and exit labels.
@@ -97,17 +153,50 @@ const TEXTS: ReadonlyMap<string, string> = new Map(
 
 /** Segments of one engine event (or the touch-choices notice) in the current state. */
 function segmentsOf(e: SegmentEvent): Segment[] {
-  const who = profile.name ? (profile.city ? `${profile.name}, ${ui().from} ${profile.city}.` : `${profile.name}.`) : null;
-  return segmentsFor(e, { world, node: world.nodes[s.nodeId]!, lang: s.lang, texts: TEXTS, liveName: who });
+  return segmentsFor(e, { world, node: world.nodes[s.nodeId]!, lang: s.lang, texts: TEXTS, liveName: bulletinName(profile, ui()) });
 }
 
-let lastSentence: Segment[] = [];
+/** The segment groups of the last speak() call, one per Narration_Sentence; Retry replays them (R3.10). */
+let lastSentence: readonly (readonly Segment[])[] = [];
 // R13.7: announce once from the first missing clip until Retry.
 const failure = createFailureNotice({
-  announce: status,
+  announce,
   message: () => ui().audioFailed,
   get retry() { return $('btn-retry'); },
 });
+/** True from a Retry click until the next clip starts; that clip's onStart hides the Retry button (R3.10). */
+let retryPending = false;
+
+// ---------- Loading_State ----------
+let loading: LoadingModel = initialLoading;
+/** The watched playNarration call that is still loading: its id and its sentence's speechToken. Cleared when the
+ *  call starts or returns. A call that was stopped (a newer sentence, push-to-talk, a Station switch) is no longer
+ *  waited on, so its timer plays no static (R3.1 (d)). */
+let waiting: { id: number; token: number } | null = null;
+
+/** Sends one input to loading.ts and runs its effects. This is the only path to the Static_Cue (R3.1, R3.13) and to
+ *  the loading text (R3.3 to R3.6). `label` is the selected Station's label: on a Station switch it goes in front of
+ *  the loading text, so the single Live_Region carries both (R2.9, R3.3). Returns the `watch_id`, or 0 when none. */
+function feedLoading(input: LoadingInput, label: string | null = null): number {
+  const r = loadingStep(loading, input);
+  loading = r.model;
+  let watchId = 0;
+  for (const fx of r.effects) {
+    switch (fx.kind) {
+      case 'play_static': mixer.playCue('ui/static'); break;
+      case 'loading_text': announce(label === null ? ui().tuning : `${label}. ${ui().tuning}`); break;
+      case 'arm_timer': {
+        const id = fx.id;
+        window.setTimeout(() => {
+          if (waiting !== null && waiting.id === id && waiting.token === speechToken) feedLoading({ kind: 'delay500', id });
+        }, fx.ms);
+        break;
+      }
+      case 'watch_id': watchId = fx.id; break;
+    }
+  }
+  return watchId;
+}
 /** Waits `ms`, ending early when a newer sentence starts. Gives a caption without audio time to be read. */
 function readPause(ms: number, token: number): Promise<void> {
   return new Promise((resolve) => {
@@ -117,14 +206,46 @@ function readPause(ms: number, token: number): Promise<void> {
   });
 }
 
-/** Plays the Segments one after another (see sentence.ts). Returns false when cut short. */
-async function speak(segments: Segment[]): Promise<boolean> {
+/** onStart for every clip: the first clip that starts after Retry hides the Retry button (R3.10). */
+function clipStarted(onStart: () => void): () => void {
+  return () => {
+    if (retryPending) { retryPending = false; failure.reset(); }
+    onStart();
+  };
+}
+
+/** The first playNarration call of a Narration_Sentence, watched by loading.ts: `sentence_start` arms the 500 ms
+ *  timer, then `started` on onStart or `missing` on a missing result ends the Loading_State (R3.1 (d), R3.4, R3.7).
+ *  A missing result goes to loading.ts and the failure notice only; it never calls step (R3.9). */
+async function playWatched(ref: string, l: Lang, text: string, onStart: () => void, token: number): Promise<'played' | 'missing'> {
+  const id = feedLoading({ kind: 'sentence_start' });
+  waiting = { id, token };
+  const settle = (): void => { if (waiting?.id === id) waiting = null; };
+  const result = await mixer.playNarration(ref, l, text, clipStarted(() => {
+    settle();
+    feedLoading({ kind: 'started', id });
+    onStart();
+  }));
+  settle();
+  if (result === 'missing') feedLoading({ kind: 'missing', id });
+  return result;
+}
+
+/** Plays one segment group per Narration_Sentence (one per `speak` effect), in order (see sentence.ts). Only the
+ *  first segment of each group is watched by loading.ts; later segments go straight to the Mixer, so nothing starts
+ *  a Loading_State or a Static_Cue between segments of one sentence (R3.14). Returns false when cut short. */
+async function speak(groups: readonly (readonly Segment[])[]): Promise<boolean> {
   const token = ++speechToken;
   mixer.stopNarration();
-  lastSentence = segments;
-  narrating = segments.length > 0;
-  const done = await playSentence(segments, s.lang, {
-    playNarration: (ref, l, text, onStart) => mixer.playNarration(ref, l, text, onStart),
+  lastSentence = groups;
+  const marked = markSentenceStarts(groups);
+  narrating = marked.length > 0;
+  let call = 0; // playSentence calls playNarration once per segment, in order, so call k is segment k
+  const done = await playSentence(marked.map((m) => m.item), s.lang, {
+    playNarration: (ref, l, text, onStart) =>
+      marked[call++]?.first === true
+        ? playWatched(ref, l, text, onStart, token)
+        : mixer.playNarration(ref, l, text, clipStarted(onStart)),
     caption: $('caption'),
     isCurrent: () => token === speechToken,
     onMissing: failure.onMissing,
@@ -134,9 +255,22 @@ async function speak(segments: Segment[]): Promise<boolean> {
   return done;
 }
 
+/** Stops the playing clip and its sentence when no new sentence follows at once (push-to-talk, a Station switch).
+ *  No clip plays afterwards, so the tick gate opens again instead of waiting for a sentence that was cut short
+ *  (R1.9, R1.10, R9.11). */
+function stopSentence(): void {
+  mixer.stopNarration();
+  speechToken++;
+  narrating = false;
+}
+
+/** Retry (R3.1 (c), R3.10): reload the Manifest, start the Retry Loading_State with its static, then replay the
+ *  last sentence in the current locale. The Retry button stays shown until a clip starts (clipStarted). */
 async function retryAudio(): Promise<void> {
-  await narration.reload();
-  failure.reset();
+  const reloaded = narration.reload();
+  feedLoading({ kind: 'trigger', reason: 'retry' });
+  retryPending = true;
+  await reloaded;
   $('surface').focus({ preventScroll: true });
   void speak(lastSentence);
 }
@@ -147,18 +281,84 @@ function exitLabel(exitId: string): string {
   return e?.phrases[s.lang][0] ?? exitId;
 }
 
-function showOptions(exitIds: string[]): void {
+/** exitIds of the visible Option_List, in button order (number keys, R8.10). Empty when no Option_List is shown. */
+let shownOptions: string[] = [];
+/** True while #options holds the end screen instead of an Option_List. */
+let endShown = false;
+
+function hideOptions(): void {
+  $('options').hidden = true;
+  shownOptions = [];
+  endShown = false;
+}
+
+/** One native numbered button per item, in order; labels come from routing.ts and are written with textContent
+ *  (R8.4, R8.11, R12.6). */
+function showOptions(items: Extract<UiEffect, { kind: 'options' }>['items']): void {
   const box = $('options');
   box.replaceChildren(
-    ...exitIds.map((id, i) => {
+    ...items.map((it) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = `${i + 1}. ${exitLabel(id)}`;
-      b.addEventListener('click', () => apply({ type: 'go', exitId: id }));
+      b.textContent = it.label;
+      b.addEventListener('click', () => apply({ type: 'go', exitId: it.exitId }));
       return b;
     }),
   );
-  box.hidden = exitIds.length === 0;
+  shownOptions = items.map((it) => it.exitId);
+  endShown = false;
+  box.hidden = items.length === 0;
+}
+
+/** End screen in #options (R2.11): "Tune to <next Station>" and "Play again", both native buttons. Removes the save.
+ *  Focus stays where it is (provisional, Open Question 13). */
+function showEnd(next: StationId): void {
+  dropSave();
+  const st = DIAL.find((x) => x.id === next);
+  const tuneBtn = document.createElement('button');
+  tuneBtn.type = 'button';
+  tuneBtn.textContent = `${ui().nextStation} ${st ? stationLabel(st, lang) : next}`;
+  tuneBtn.addEventListener('click', () => void tune(next));
+  const again = document.createElement('button');
+  again.type = 'button';
+  again.textContent = ui().again;
+  again.addEventListener('click', restart);
+  const box = $('options');
+  box.replaceChildren(tuneBtn, again);
+  shownOptions = [];
+  endShown = true;
+  box.hidden = false;
+}
+
+/** Cleanup of the running lock_open flourish, or null when none runs. */
+let endFlourish: (() => void) | null = null;
+/** lock_open (R7.5): the CSS `.flourish` keyframe on the tube glow, one rise and one return in 800 ms. The class is
+ *  removed on animationend, or after 1 s when no animation runs (Reduced_Motion). A flourish that is still running
+ *  is not restarted, so two lock_open events never give a second rise. */
+function flourish(): void {
+  const glow = document.querySelector<HTMLElement>('#surface .glow');
+  if (!glow || endFlourish) return;
+  let timer = 0;
+  const done = (): void => {
+    window.clearTimeout(timer);
+    glow.removeEventListener('animationend', done);
+    glow.classList.remove('flourish');
+    endFlourish = null;
+  };
+  glow.addEventListener('animationend', done);
+  timer = window.setTimeout(done, 1000);
+  endFlourish = done;
+  glow.classList.add('flourish');
+}
+
+/** show_menu (R2.10): show the Dial and focus the checked Station radio. Returns true when focus moved there. */
+function showMenu(): boolean {
+  const dial = document.querySelector<HTMLFieldSetElement>('fieldset.dial');
+  if (!dial) return false;
+  dial.hidden = false;
+  const radio = dial.querySelector<HTMLInputElement>('input[name="station"]:checked') ?? document.getElementById(`dial-${world.id}`);
+  radio?.focus();
+  return radio !== null && document.activeElement === radio;
 }
 
 function syncScene(): void {
@@ -170,72 +370,234 @@ function syncScene(): void {
   mixer.setSources([...bed, ...node.sources]);
 }
 
-function run(events: EngineEvent[]): void {
-  const segments: Segment[] = [];
-  let endCaption: string | null = null;
-  $('options').hidden = true;
-  for (const e of events) {
-    switch (e.kind) {
-      case 'set_scene':
-      case 'set_listener':
-        syncScene();
-        break;
-      case 'play_narration':
-      case 'play_hint':
-      case 'announce':
-      case 'reask':
-      case 'clarify':
-      case 'bulletin':
-        segments.push(...segmentsOf(e));
-        break;
-      case 'play_cue':
-        mixer.playCue(e.cue);
-        break;
-      case 'offer_options':
-        showOptions(e.exitIds);
-        break;
-      case 'lock_open':
-        break;
-      case 'show_menu':
-        status(ui().menu);
-        $('st-tower').focus();
-        break;
-      case 'ending': {
-        localStorage.removeItem(saveKey());
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = ui().again;
-        b.addEventListener('click', restart);
-        $('options').replaceChildren(b);
-        $('options').hidden = false;
-        endCaption = ui().ending;
-        break;
-      }
+/** Context for routeEvents: texts in the state's locale, the next Station on the Dial for the end screen (R2.11). */
+function routeCtx(): RouteCtx {
+  return { lang: s.lang, ui: UI[s.lang], exitLabel, nextStation: stepStation(DIAL, world.id, 1) };
+}
+
+/** Interprets the effects in order (R1.4, R1.12). Returns one segment group per `speak` effect and whether a
+ *  `show_menu` effect put focus on the Dial. Decides nothing about the game. */
+function interpret(effects: readonly UiEffect[]): { groups: Segment[][]; menuFocused: boolean } {
+  const groups: Segment[][] = [];
+  let menuFocused = false;
+  for (const fx of effects) {
+    switch (fx.kind) {
+      case 'sync_scene': syncScene(); break; // before the next effect (R1.12)
+      case 'speak': groups.push(segmentsOf(fx.event)); break;
+      case 'live': announce(fx.text); break;
+      case 'cue': mixer.playCue(fx.cue); break;
+      case 'options': showOptions(fx.items); break;
+      case 'flourish': flourish(); break;
+      case 'show_menu': menuFocused = showMenu(); break;
+      case 'end': showEnd(fx.next); break;
     }
   }
-  void speak(segments).then((done) => {
+  return { groups, menuFocused };
+}
+
+/** Engine_Events through routeEvents (unknown kinds skipped, R1.13), then the sentence. Returns true when a
+ *  show_menu effect moved focus to the Dial, so apply() leaves it there (R2.10). */
+function run(events: readonly EngineEvent[]): boolean {
+  hideOptions();
+  const effects = routeEvents(events, routeCtx());
+  const { groups, menuFocused } = interpret(effects);
+  const endCaption = effects.some((fx) => fx.kind === 'end') ? ui().ending : null;
+  void speak(groups).then((done) => {
     if (done && endCaption) $('caption').textContent = endCaption;
+  });
+  return menuFocused;
+}
+
+/** Where keyboard focus is now, for the focus rule (R8.5). An element that is hidden or no longer in the document
+ *  holds no focus (for example an Option_List button that the step just replaced). */
+function focusHolder(): FocusHolder {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement) || !el.isConnected || el.closest('[hidden]')) return 'other';
+  if (el.closest('#surface')) return 'surface';
+  if (el.closest('#credits')) return 'credits';
+  if (el.closest('#say-form')) return 'say';
+  if (el.closest('#options')) return endShown ? 'end' : 'options';
+  return 'other';
+}
+
+/** How apply() treats focus. `byPlayer` is false only for the timer's tick. `moveFocus` is false for a step the
+ *  Radio_UI sends itself after a Station switch, so focus stays where it is (on the Dial, R2.3, R2.4). */
+interface ApplyOptions { byPlayer?: boolean; moveFocus?: boolean }
+
+/** One Intent, one step (R1.1, R1.4). Player actions move focus by the focus rule (R8.5). */
+function apply(intent: Intent, { byPlayer = true, moveFocus = true }: ApplyOptions = {}): void {
+  if (intent.type !== 'tick') mixer.stopNarration();
+  s = step(world, s, intent);
+  // A step that changed the locale (for example the player said "español") updates every locale text before its
+  // events are interpreted (R14.7, R14.8). setLang already did this for its own set_lang step.
+  if (s.lang !== lang) { lang = s.lang; renderTexts(); }
+  if (!s.ended) writeSave();
+  // Reduced_Motion on: one still Visualizer frame for the new state. Off: the frame loop reads `s` by itself (R7.2).
+  if (intent.type !== 'tick') syncRadar();
+  // A tick with no Engine_Events leaves the page as it is: the Option_List stays shown for its number keys, and
+  // the last sentence stays the one Retry replays. Ticks never move focus (R8.5).
+  if (intent.type === 'tick' && s.events.length === 0) return;
+  const menuFocused = run(s.events);
+  if (moveFocus && !menuFocused && focusSurfaceAfter(intent.type, focusHolder(), byPlayer)) $('surface').focus({ preventScroll: true });
+}
+
+/** Bumped by every game start, Station selection and restart. A delayed first step or a tune that a newer
+ *  selection replaced checks it and does nothing. */
+let gameToken = 0;
+
+/** Starts a Station's game (R1.5, R1.7, R2.7): `s` from startState, then the knob from `s.intensity` before any
+ *  narration (R4.2, R4.5, R4.10). Used by start() and tune(); the knob level is never copied into this state (R4.11). */
+function beginGame(w: World, saved: GameState | null): void {
+  world = w;
+  s = startState(w, saved, lang, profile.name);
+  $<HTMLInputElement>('intensity').value = String(s.intensity);
+  // start() and tune() play the first sentence after a short delay. Until speak() takes over, the tick gate treats
+  // it as playing: a tick now would replace s.events before the player hears them (R1.9, R1.10).
+  narrating = true;
+}
+
+/** The tick gate inputs right now (R1.9, R1.10, R13.9, R13.13). */
+function tickDue(): boolean {
+  const hasState = Boolean(s);
+  return shouldTick({
+    radioShown: !$('radio').hidden,
+    clipPlaying: narrating,
+    noticeOpen: !$('notice').hidden,
+    creditsOpen,
+    listening: listening !== null,
+    hasState,
+    ended: hasState && s.ended !== null,
   });
 }
 
-function apply(intent: Intent): void {
-  if (intent.type !== 'tick') mixer.stopNarration();
-  s = step(world, s, intent);
-  if (!s.ended) localStorage.setItem(saveKey(), serializeState(s));
-  run(s.events);
-  if (intent.type !== 'tick') $('surface').focus({ preventScroll: true });
-}
-
+/** The only path that copies the knob level into a starting state (R1.6, R4.11). */
 function restart(): void {
-  localStorage.removeItem(saveKey());
-  const level = Number($<HTMLInputElement>('intensity').value) as Level;
+  dropSave();
+  gameToken++;
+  const level = clampLevel(Number($<HTMLInputElement>('intensity').value));
   s = { ...initialState(world, lang, profile.name), intensity: level };
+  syncRadar(); // Reduced_Motion: the still frame shows the new game's first scene
   run(s.events);
   $('surface').focus();
 }
 
+// ---------- Visualizer ----------
+/** Largest frame interval given to fadeMarks. After a long gap (a background tab, a slow frame) a mark's brightness
+ *  still changes by at most MAX_FRAME_MS / FADE_MS in one frame, so nothing jumps (R5.7, R7.4). */
+const MAX_FRAME_MS = 100;
+/** Reduced_Motion as the browser reports it. Off where matchMedia is missing (the CSS media query still applies). */
+let reducedMotion = false;
+/** The last drawn Visualizer marks, fadeMarks' `prev`. Emptied on a Station change (R5.10) and when the canvas is
+ *  cleared, so marks fade in again from 0. */
+let marks: Mark[] = [];
+/** The pending animation frame, or 0 while the loop is stopped. At most one is pending at a time, so soundRadar runs
+ *  at most once per frame (R5.1). */
+let radarFrameId = 0;
+/** Timestamp of the previous animated frame, or null on the first frame after the loop starts. */
+let radarLastMs: number | null = null;
+interface RadarSurface { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D }
+/** The radar canvas and its 2D context, looked up once; null when either is missing (then nothing is drawn). */
+let radarGfx: RadarSurface | null | undefined;
+
+function radarSurface(): RadarSurface | null {
+  if (radarGfx === undefined) {
+    const canvas = document.querySelector<HTMLCanvasElement>('#surface canvas.radar');
+    let g: CanvasRenderingContext2D | null = null;
+    try { g = canvas?.getContext('2d') ?? null; } catch { g = null; }
+    radarGfx = canvas && g ? { canvas, g } : null;
+  }
+  return radarGfx;
+}
+
+/** True while the Visualizer may call soundRadar: a game state exists, the radio is shown, and the Notice_Screen and
+ *  the Credits_Screen are closed (R5.1, R5.9). */
+function radarLive(): boolean {
+  return Boolean(s) && !$('radio').hidden && $('notice').hidden && !creditsOpen;
+}
+
+/** Sets the canvas backing store to its shown size in device pixels, through the `width` and `height` properties only:
+ *  no style attribute, which the CSP forbids (R12.4). Setting them clears the canvas, so only a real change sets them. */
+function sizeRadar(canvas: HTMLCanvasElement): void {
+  const ratio = window.devicePixelRatio;
+  const dpr = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  const w = Math.round(canvas.clientWidth * dpr);
+  const h = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+}
+
+/** One Visualizer frame: one soundRadar call with the selected Station's `world`, the latest `s` and the audio clock,
+ *  one mark per Blip through fadeMarks, then the painter (R5.1 to R5.3, R5.8). Draws nothing and returns false when the
+ *  radar is not live or the canvas, its 2D context or the AudioContext is missing. */
+function drawRadar(dtMs: number, still: boolean): boolean {
+  const gfx = radarSurface();
+  const ctx = mixer.audioContext;
+  if (!gfx || !ctx || !radarLive()) return false;
+  sizeRadar(gfx.canvas);
+  marks = fadeMarks(marks, blipMarks(soundRadar(world, s, ctx.currentTime)), dtMs, still);
+  paintRadar(gfx.g, gfx.canvas.width, gfx.canvas.height, marks);
+  return true;
+}
+
+/** Draws no marks and no ring (R5.9). */
+function clearRadar(): void {
+  marks = [];
+  const gfx = radarSurface();
+  if (gfx) gfx.g.clearRect(0, 0, gfx.canvas.width, gfx.canvas.height);
+}
+
+function stopRadarLoop(): void {
+  if (radarFrameId !== 0) cancelAnimationFrame(radarFrameId);
+  radarFrameId = 0;
+  radarLastMs = null;
+}
+
+/** The animation-frame loop, Reduced_Motion off (R5.1, R5.2). When the radar is no longer live it clears the canvas and
+ *  stops, so no soundRadar call is made while the radar is hidden (R5.9); syncRadar starts it again. */
+function radarFrame(now: number): void {
+  radarFrameId = 0;
+  if (reducedMotion) { radarLastMs = null; return; } // the still frame stays as painted (R7.2)
+  const dtMs = radarLastMs === null ? 0 : Math.min(MAX_FRAME_MS, Math.max(0, now - radarLastMs));
+  if (!drawRadar(dtMs, false)) { radarLastMs = null; clearRadar(); return; }
+  radarLastMs = now;
+  radarFrameId = requestAnimationFrame(radarFrame);
+}
+
+/** Brings the Visualizer in line with the screen and the Reduced_Motion mode. Called after the first start, a Station
+ *  change (`fresh`: an empty `prev`, so no mark from the previous Station is drawn after the next frame, R5.10), each
+ *  non-tick step, a restart, the Credits_Screen opening or closing, and a Reduced_Motion change.
+ *  Radar not live: the loop stops and the canvas is cleared (R5.9). Reduced_Motion off: the frame loop runs (R5.1).
+ *  On: the loop stops and one still frame is painted (R7.2). It reads `world`, `s` and the audio clock only; it changes
+ *  no game state, Station, knob, locale, Mixer setting, text or focus (R7.3). */
+function syncRadar(fresh = false): void {
+  if (fresh) marks = [];
+  if (!radarLive()) { stopRadarLoop(); clearRadar(); return; }
+  if (reducedMotion) {
+    stopRadarLoop();
+    if (!drawRadar(0, true)) clearRadar();
+    return;
+  }
+  if (radarFrameId === 0) { radarLastMs = null; radarFrameId = requestAnimationFrame(radarFrame); }
+}
+
+/** Reduced_Motion from the browser and its changes during play, applied at once with no reload (R7.2, R7.3). The
+ *  listener only switches the Visualizer mode. Without matchMedia, Reduced_Motion counts as off. */
+function wireReducedMotion(): void {
+  if (typeof window.matchMedia !== 'function') return;
+  const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+  reducedMotion = query.matches;
+  if (typeof query.addEventListener !== 'function') return;
+  query.addEventListener('change', (e) => {
+    reducedMotion = e.matches;
+    syncRadar();
+  });
+}
+
 // ---------- actions ----------
 function doAction(a: Action): void {
+  // The Credits_Screen is not modal, so a player can still reach the Game_Surface while it is open. Game keys,
+  // gestures and the radio buttons then do nothing: no Intent, and the paused clip stays paused (R13.9).
+  if (creditsOpen) return;
   const node = world.nodes[s.nodeId]!;
   switch (a.kind) {
     case 'turn_left': return apply({ type: 'turn', deltaDeg: -90 });
@@ -254,6 +616,13 @@ function doAction(a: Action): void {
     case 'menu': return apply({ type: 'menu' });
     case 'toggle_lang': return setLang(s.lang === 'en' ? 'es' : 'en', true);
     case 'option': {
+      // While the Option_List is shown, key n sends what button n sends, and nothing without a button (R8.10, R8.11).
+      if (!$('options').hidden && shownOptions.length > 0) {
+        const intent = optionKeyIntent(shownOptions, a.n);
+        if (intent) apply(intent);
+        else mixer.playCue('gesture_fail');
+        return;
+      }
       const ex = availableExits(world, node, s.intensity)[a.n - 1];
       if (ex) apply({ type: 'go', exitId: ex.id });
       else mixer.playCue('gesture_fail');
@@ -271,54 +640,76 @@ function setLang(l: Lang, inGame: boolean): void {
 }
 
 // ---------- voice ----------
+/** Starts one push-to-talk session. Called only from the player actions of R9.1 (Talk_Button pointer or Space/Enter,
+ *  Space on the Game_Surface, the long press there); never from a timer, an Engine_Event or page load (R9.7). The
+ *  recognizer asks for audio only, never the camera (R9.8). */
 function startTalking(): void {
-  if (listening) return;
+  if (listening) return; // one session at a time (R9.1, R9.2)
+  if (creditsOpen) return; // no session while the Credits_Screen is open: it would stop the paused clip (R13.9)
   if (voiceDisabled || !recognizer.available) {
-    status(recognizer.available ? ui().micDenied : ui().noVoice);
+    // Voice-off path (R9.9, R9.10): no session and no mic_on; the Talk_Button stays not pressed; the text again
+    // on every press (liveText re-announces an identical text, R8.12).
+    $('btn-talk').setAttribute('aria-pressed', 'false');
+    announce(recognizer.available ? ui().micDenied : ui().noVoice);
     mixer.playCue('gesture_fail');
     return;
   }
-  mixer.stopNarration();
-  speechToken++;
-  listening = new AbortController();
+  stopSentence(); // R9.11: the playing clip stops before listening
+  const session = new AbortController();
+  listening = session;
   document.body.classList.add('listening');
-  $('btn-talk').setAttribute('aria-pressed', 'true');
-  mixer.playCue('mic_on');
-  status(ui().micOn);
+  $('btn-talk').setAttribute('aria-pressed', 'true'); // true only while this session is active (R9.6)
+  mixer.playCue('mic_on'); // once per session (R9.4)
+  announce(ui().micOn);
   const node = world.nodes[s.nodeId]!;
   const phrases = phraseTable(node, s.lang).map((p) => p.phrase);
-  void recognizer.listen({ lang: s.lang, phrases }, listening.signal).then(async (res) => {
+  // A recognizer that throws (for example its constructor) ends the session as an error, so the session always
+  // ends: aria-pressed goes back to false and the tick gate opens again (R9.5, R9.6, R1.9).
+  void recognizer.listen({ lang: s.lang, phrases }, session.signal).catch((): RecognizeResult => ({ ok: false, reason: 'error' })).then(async (res) => {
     listening = null;
     document.body.classList.remove('listening');
     $('btn-talk').setAttribute('aria-pressed', 'false');
-    mixer.playCue('mic_off');
-    status(ui().micOff);
-    if (!res.ok) {
-      if (res.reason === 'not-allowed' || res.reason === 'unsupported') {
-        voiceDisabled = true;
-        status(ui().micDenied);
-        return;
-      }
-      if (res.reason === 'aborted') return;
+    mixer.playCue('mic_off'); // once per session (R9.5)
+    // Speech counts only when an alternative holds more than white space (R9.12).
+    const heard = res.ok ? res.alternatives.filter((t) => t.trim() !== '') : [];
+    if (!res.ok && (res.reason === 'not-allowed' || res.reason === 'unsupported')) {
+      voiceDisabled = true;
+      // The stopped text and the voice-off text in one Live_Region write, each once (R9.5, R9.9).
+      announce(`${ui().micOff} ${ui().micDenied}`);
+      return;
+    }
+    announce(ui().micOff);
+    // Opening the Credits_Screen stops the session; a result that arrives while it is open sends no Intent and
+    // starts no sentence (R13.9).
+    if (creditsOpen) return;
+    if (heard.length === 0) {
+      // R9.12: no recognized speech, an error, or a release before any result sends no Intent; s stays as it was.
+      if (!res.ok && res.reason === 'aborted') return;
       supervisor = feed(supervisor, 'failure');
     } else {
       const here = world.nodes[s.nodeId]!;
-      const intents = res.alternatives.map((t) => resolveUtterance(world, s, t, matchUtterance));
+      const transcript = heard[0]!;
+      const intents = heard.map((t) => resolveUtterance(world, s, t, matchUtterance));
       let intent = intents.find((i) => i.type !== 'none' && i.type !== 'ambiguous') ?? intents.find((i) => i.type !== 'none') ?? ({ type: 'none' } as Intent);
-      if ((intent.type === 'none' || intent.type === 'answer') && liveGuide && !here.lock) intent = await liveGuide.map(res.transcript, here, s.lang, new AbortController().signal);
+      if ((intent.type === 'none' || intent.type === 'answer') && liveGuide && !here.lock) intent = await liveGuide.map(transcript, here, s.lang, new AbortController().signal);
       supervisor = feed(supervisor, intent.type === 'none' ? 'nomatch' : 'match');
-      $('caption').textContent = `“${res.transcript}”`;
+      $('caption').textContent = `“${transcript}”`;
       if (intent.type !== 'none' || !supervisor.offerTouchChoices) apply(intent);
     }
     if (supervisor.offerTouchChoices) {
-      showOptions(availableExits(world, world.nodes[s.nodeId]!, s.intensity).map((e) => e.id));
-      void speak(segmentsOf({ kind: 'touch_choices' }));
+      // The same numbered buttons and Live_Region list as an offer_options Engine_Event (R8.3, R8.4, R8.6).
+      const exitIds = availableExits(world, world.nodes[s.nodeId]!, s.intensity).map((e) => e.id);
+      interpret(routeEvents([{ kind: 'offer_options', exitIds }], routeCtx()));
+      void speak([segmentsOf({ kind: 'touch_choices' })]);
     }
   });
 }
 
+/** Stops the active session (R9.3). With no active session, or one already stopping, it does nothing and plays no
+ *  cue: the session's own end plays mic_off and the stopped text once (R9.5). */
 function stopTalking(): void {
-  listening?.abort();
+  if (!listening || listening.signal.aborted) return;
+  listening.abort();
 }
 
 // ---------- gestures ----------
@@ -390,21 +781,108 @@ function wireSurface(): void {
 }
 
 // ---------- stations ----------
+/** R2.13: the previous Station stays selected and its game unchanged; the Dial stays operable. */
+function tuneFailed(): void {
+  const radio = document.getElementById(`dial-${world.id}`);
+  if (radio instanceof HTMLInputElement) radio.checked = true;
+  document.querySelector<HTMLElement>('fieldset.dial')!.dataset.station = world.id;
+  announce(ui().tuneFailed);
+}
+
+/** A Dial selection, as tunePlan decides (R2.5 to R2.8). `world` and `s` change only after `init` resolves. */
 async function tune(id: string): Promise<void> {
+  if (!s) return; // the radio is shown only once a game state exists
   const next = WORLDS[id];
-  if (!next || !s) return;
-  if (next.id === world.id) { $('surface').focus(); return; }
-  mixer.stopNarration();
-  speechToken++;
-  mixer.playCue('ui/static'); // static between stations
-  world = next;
-  await mixer.init(world.acoustics);
-  mixer.setNarrationStyle(world.narrationStyle);
-  const saved = loadSave(localStorage.getItem(saveKey()), world);
-  s = saved ? { ...saved, lang, playerName: profile.name, events: [] } : initialState(world, lang, profile.name);
+  if (!next) { tuneFailed(); return; }
+  const saved = readSave(next);
+  const plan = tunePlan(world.id, next.id, narrating, saved !== null);
+  if (plan.kind === 'noop') { $('surface').focus(); return; } // no Mixer call (R2.5)
+  const token = ++gameToken;
+  if (plan.stopNarrationFirst) stopSentence(); // before init (R2.6)
+  // R3.1 (b), R3.3, R2.9: one Static_Cue and one Live_Region text with the Station label and the loading text.
+  feedLoading({ kind: 'trigger', reason: 'station' }, stationLabel(next, lang));
+  try {
+    await mixer.init(next.acoustics);
+  } catch {
+    if (token === gameToken) tuneFailed();
+    return;
+  }
+  if (token !== gameToken) return; // a newer selection replaced this one
+  mixer.setNarrationStyle(next.narrationStyle);
+  beginGame(next, saved); // no Intent for the switch itself (R2.7)
   renderTexts();
-  window.setTimeout(() => (saved ? apply({ type: 'repeat' }) : run(s.events)), 700);
-  $('surface').focus();
+  syncRadar(true); // an empty `prev`: no mark from the previous Station after the next frame (R5.10)
+  window.setTimeout(() => {
+    if (token !== gameToken) return;
+    // Restored save: the current line again (R2.8). The Radio_UI sends this step itself, so it moves no focus and
+    // a Dial selection keeps focus on the Dial (R2.3, R2.4). run() moves focus only for show_menu.
+    if (plan.sendRepeat) apply({ type: 'repeat' }, { moveFocus: false });
+    else run(s.events);
+  }, 700);
+  // A selection made on the Dial keeps focus there, so the arrow keys keep tuning (R2.3, R2.4); any other
+  // selection (the end screen button) moves focus to the Game_Surface as before.
+  if (!document.activeElement?.closest('fieldset.dial')) $('surface').focus();
+}
+
+// ---------- Credits_Screen ----------
+/** The button that opened the Credits_Screen; focus goes back to it on close (R13.8). */
+let creditsOpener: HTMLElement | null = null;
+/** What this opening paused, so closing resumes only that and never a context suspended for another reason (R13.11). */
+let creditsPaused = { audio: false, speech: false };
+
+/** The Browser_Voice, or null where the browser has none. */
+function browserVoice(): SpeechSynthesis | null {
+  return typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
+}
+
+/** Opens the Credits_Screen from one of its two buttons (R13.1). Pauses playback, closes the tick gate, shows the
+ *  section and focuses its heading in the same task (R13.2, R13.9). Sends no Intent (Open Question 11). The texts
+ *  and the Repository_Link href were already set by renderTexts with textContent (R13.3 to R13.6, R13.10, R12.8). */
+function openCredits(opener: HTMLElement): void {
+  if (creditsOpen) return;
+  stopTalking(); // an active push-to-talk session ends first; its late result sends no Intent (startTalking)
+  creditsOpener = opener;
+  creditsOpen = true;
+  const ctx = mixer.audioContext; // null before the first mixer.init: nothing plays, nothing to pause
+  const audio = ctx !== null && ctx.state === 'running';
+  if (audio) mixer.suspend(); // keeps the clip's position (R13.9, R13.11)
+  const voice = browserVoice();
+  const speech = voice !== null && (voice.speaking || voice.pending) && !voice.paused;
+  if (speech) voice.pause(); // the live name line, if it is being spoken
+  creditsPaused = { audio, speech };
+  syncRadar(); // no soundRadar call and no marks while the Credits_Screen is open (R5.9)
+  $('credits').hidden = false;
+  $('credits-title').focus();
+}
+
+/** Closes the Credits_Screen (close button or Escape inside it, R13.8): hides it, resumes what openCredits paused
+ *  (R13.11), then opens the tick gate again (R13.13) and returns focus to the opener. */
+function closeCredits(): void {
+  if (!creditsOpen) return;
+  $('credits').hidden = true;
+  if (creditsPaused.audio) mixer.resume();
+  if (creditsPaused.speech) browserVoice()?.resume();
+  creditsPaused = { audio: false, speech: false };
+  creditsOpen = false;
+  syncRadar(); // the frame loop again, or one still frame with Reduced_Motion (R5.1, R7.2)
+  const opener = creditsOpener;
+  creditsOpener = null;
+  // The opener can be hidden by now (the game started while the screen was open): then the Game_Surface takes focus.
+  if (opener && opener.isConnected && !opener.closest('[hidden]')) opener.focus();
+  else if (!$('radio').hidden) $('surface').focus({ preventScroll: true });
+}
+
+function wireCredits(): void {
+  for (const id of ['btn-credits-notice', 'btn-credits-radio']) {
+    const btn = $(id);
+    btn.addEventListener('click', () => openCredits(btn));
+  }
+  $('credits-close').addEventListener('click', closeCredits);
+  $('credits').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    closeCredits();
+  });
 }
 
 // ---------- boot ----------
@@ -413,22 +891,31 @@ async function start(mode: 'binaural' | 'stereo'): Promise<void> {
   await mixer.init(world.acoustics);
   $('notice').hidden = true;
   $('radio').hidden = false;
-  mixer.playCue('ui/static'); // static is the loading state (Req 4.2)
-  profile = { name: sanitizeName($<HTMLInputElement>('p-name').value), city: sanitizeName($<HTMLInputElement>('p-city').value) };
-  localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  // R3.1 (a), R10.6: the first-start Loading_State with its one Static_Cue. After init, so the cue can sound.
+  feedLoading({ kind: 'trigger', reason: 'first_start' });
+  // R10.8, R11.1, R11.4: trimmed fields, blank -> not given; stored only in localStorage. A failed write starts the
+  // game with no Profile and writes it nowhere else (R11.6).
+  const given: Profile = { name: profileField($<HTMLInputElement>('p-name').value), city: profileField($<HTMLInputElement>('p-city').value) };
+  try { localStorage.setItem(PROFILE_KEY, serializeProfile(given)); profile = given; } catch { profile = { name: null, city: null }; }
   mixer.setNarrationStyle(world.narrationStyle);
-  const saved = loadSave(localStorage.getItem(saveKey()), world);
-  s = saved ? { ...saved, lang, playerName: profile.name, events: [] } : initialState(world, lang, profile.name);
-  $<HTMLInputElement>('intensity').value = String(s.intensity);
+  const saved = readSave(world);
+  beginGame(world, saved);
   renderTexts();
+  syncRadar(true); // the radio is shown now: the frame loop, or one still frame with Reduced_Motion
+  const token = ++gameToken;
   window.setTimeout(() => {
+    if (token !== gameToken) return; // a Station switch or restart came first
     if (saved) apply({ type: 'repeat' });
     else run(s.events);
   }, 900);
   $('surface').focus();
-  window.setInterval(() => {
-    if (!narrating && !listening && s && !s.ended) apply({ type: 'tick', dtSec: 1 });
-  }, 1000);
+  // One interval for the session, even when start() runs twice. Each call sends at most one tick, so seconds that
+  // were not ticked are never made up (R1.9). A function callback, never a string (R12.2). Ticks move no focus.
+  if (tickTimer === 0) {
+    tickTimer = window.setInterval(() => {
+      if (tickDue()) apply({ type: 'tick', dtSec: 1 }, { byPlayer: false });
+    }, 1000);
+  }
 }
 
 function boot(): void {
@@ -451,23 +938,58 @@ function boot(): void {
   talk.addEventListener('pointerleave', () => stopTalking());
   talk.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); startTalking(); } });
   talk.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stopTalking(); } });
+  // R9.3: the session also stops when the page loses focus or becomes hidden.
+  window.addEventListener('blur', () => stopTalking());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stopTalking(); });
   const knob = $<HTMLInputElement>('intensity');
   knob.addEventListener('change', () => {
-    renderTexts();
-    if (s) apply({ type: 'set_intensity', level: Number(knob.value) as Level });
+    const level = clampLevel(Number(knob.value));
+    knob.value = String(level); // the clamped level is what the knob shows (R4.4)
+    // One set_intensity Intent on a real change; none before a game state exists (R4.3, R4.10).
+    const intent = intensityIntent(level, s ? s : null);
+    if (intent) apply(intent);
+    if (s) knob.value = String(s.intensity); // the returned state's level (R4.9)
+    renderTexts(); // aria-valuetext for the shown level
   });
-  for (const id of ['tower', 'maze', 'booth']) $(`st-${id}`).addEventListener('click', () => void tune(id));
-  $('p-name').setAttribute('value', profile.name ?? '');
-  $('p-city').setAttribute('value', profile.city ?? '');
+  // The Dial: one handler for keyboard, pointer and touch, active in every play state (R2.12).
+  const dial = document.querySelector<HTMLFieldSetElement>('fieldset.dial')!;
+  dial.addEventListener('change', (e) => {
+    const radio = e.target;
+    if (radio instanceof HTMLInputElement && radio.name === 'station' && radio.checked) void tune(radio.value);
+  });
+  // Wrap fallback (R2.3, R2.4): inside the list the browser moves the selection and fires `change`; at the two ends
+  // this handler wraps, so the result is the same in a browser that does not wrap natively.
+  dial.addEventListener('keydown', (e) => {
+    const radio = e.target;
+    if (!(radio instanceof HTMLInputElement) || radio.name !== 'station' || e.altKey || e.ctrlKey || e.metaKey) return;
+    const i = DIAL.findIndex((st) => st.id === radio.value);
+    const here = DIAL[i];
+    if (!here) return;
+    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+    const fwd = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+    const dir = i === 0 && back ? -1 : i === DIAL.length - 1 && fwd ? 1 : 0;
+    if (dir === 0) return;
+    e.preventDefault();
+    const id = stepStation(DIAL, here.id, dir);
+    const target = document.getElementById(`dial-${id}`);
+    if (target instanceof HTMLInputElement) { target.checked = true; target.focus(); }
+    void tune(id);
+  });
+  $<HTMLInputElement>('p-name').value = profile.name ?? '';
+  $<HTMLInputElement>('p-city').value = profile.city ?? '';
   $('say-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const box = $<HTMLInputElement>('say-input');
-    const text = box.value.trim().slice(0, 120);
+    const text = sayText(box.value);
+    // R1.3: blank text sends no Intent, leaves s as it is and keeps focus in the field.
+    if (text === null || !s) { box.focus(); return; }
     box.value = '';
-    if (!text || !s) return;
+    // R1.2: the Intent from resolveUtterance goes to step unchanged. Focus stays in the Say_Form (R8.5).
     apply(resolveUtterance(world, s, text, matchUtterance));
   });
   wireSurface();
+  wireCredits();
+  wireReducedMotion();
 }
 
 boot();

@@ -389,8 +389,8 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     `npm.cmd run check:content`; all must pass. Ensure all tests pass, ask the user if questions arise.
   - Append one line to `docs/kiro-journal.md`
 
-- [ ] 14. Wire the Radio_UI in `src/player/main.ts`
-  - [ ] 14.1 Single Live_Region and locale texts
+- [x] 14. Wire the Radio_UI in `src/player/main.ts`
+  - [x] 14.1 Single Live_Region and locale texts
     - Replace `status()` with `announce(text)`, the only writer of `#status`, through `liveText` and `textContent`
     - `renderTexts()` also sets the skip link text, the Dial labels from `stationLabel`, the checked radio and
       `data-station`, the credits labels and `CREDITS` texts, `aria-valuetext` from `knobText`, the notice from
@@ -400,7 +400,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 2.1, 2.9, 4.6, 4.12, 8.2, 8.8, 8.12, 10.2, 10.9, 13.10, 14.1, 14.5, 14.7, 14.8_
 
-  - [ ] 14.2 Profile wiring
+  - [x] 14.2 Profile wiring
     - Replace `loadProfile` with `parseProfile` (inside `try`); in `start()` build the Profile with `profileField` and
       write `serializeProfile` inside `try`, falling back to `{ name: null, city: null }` on failure
     - Fill the fields with the `value` property instead of `setAttribute('value', …)`; build the live bulletin line with
@@ -408,7 +408,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 6.2, 10.8, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 12.1_
 
-  - [ ] 14.3 Route Engine_Events through `routeEvents`
+  - [x] 14.3 Route Engine_Events through `routeEvents`
     - `run(events)` calls `routeEvents` and interprets each `UiEffect` in order: `sync_scene`, `speak` (one segment
       group per effect), `live` through `announce`, `cue`, `options` (buttons, `shownOptions`), `flourish` (add and
       remove the `.flourish` class), `show_menu` (focus the checked radio), `end`
@@ -419,7 +419,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.8, 1.12, 1.13, 2.10, 2.11, 7.5, 8.3, 8.4, 8.5, 8.10, 8.11_
 
-  - [ ] 14.4 Shared `beginGame`, the Dial and the knob
+  - [x] 14.4 Shared `beginGame`, the Dial and the knob
     - Add `beginGame(world, saved)` that builds `s` with `startState` and sets the knob from `s.intensity`; use it in
       `start()` and `tune()`
     - `tune(id)` follows `tunePlan`: noop for the same Station; else stop narration first when a clip plays, `await
@@ -432,7 +432,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 1.5, 1.6, 1.7, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.12, 2.13, 4.2, 4.3, 4.4, 4.5, 4.7, 4.8, 4.9, 4.10, 4.11_
 
-  - [ ] 14.5 Loading wiring and Retry
+  - [x] 14.5 Loading wiring and Retry
     - Keep a `LoadingModel` and one effect runner: `play_static` calls `mixer.playCue('ui/static')`, `loading_text`
       announces `tuning`, `arm_timer` starts a 500 ms `setTimeout` with a function callback
     - Send `trigger` `first_start` from the start buttons, `station` from `tune()`, `retry` from Retry; remove the old
@@ -445,7 +445,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 10.6_
 
-  - [ ] 14.6 Tick gate and push-to-talk hardening
+  - [x] 14.6 Tick gate and push-to-talk hardening
     - The 1 s `setInterval` (function callback) sends `tick` only when `shouldTick` is true, with `listening`,
       `creditsOpen`, notice and ended state in the gate; missed seconds are never made up
     - Call `stopTalking()` on window `blur` and on `visibilitychange` to hidden; keep the `mic_on`/`mic_off` cues and
@@ -453,7 +453,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 1.9, 1.10, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12_
 
-  - [ ] 14.7 Credits_Screen open and close
+  - [x] 14.7 Credits_Screen open and close
     - Fill `#credits` from `CREDITS` with `textContent`; set `#credits-repo` `href` from `CREDITS.repositoryUrl` only
     - Open from `#btn-credits-notice` or `#btn-credits-radio`: remember the opener, set `creditsOpen`, `mixer.suspend()`
       and `speechSynthesis.pause()`, show the section and focus `#credits-title` in the same task; send no Intent
@@ -462,7 +462,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 12.8, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 13.12, 13.13_
 
-  - [ ] 14.8 Visualizer wiring and reduced motion
+  - [x] 14.8 Visualizer wiring and reduced motion
     - With reduced motion off, a `requestAnimationFrame` loop calls `soundRadar(world, s, mixer.audioContext.currentTime)`
       once per frame only while the radio is shown and the notice and credits are closed, then `fadeMarks` and
       `paintRadar`

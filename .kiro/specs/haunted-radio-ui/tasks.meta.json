@@ -837,6 +837,109 @@
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795042871545
       }
+    ],
+    "14.1 Single Live_Region and locale texts": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795132924364
+      },
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795133251144
+      }
+    ],
+    "14.2 Profile wiring": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795133251810
+      },
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795135257179
+      }
+    ],
+    "14.3 Route Engine_Events through `routeEvents`": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795135257241
+      },
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795135785238
+      }
+    ],
+    "14.4 Shared `beginGame`, the Dial and the knob": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795135785424
+      },
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795136273670
+      }
+    ],
+    "14.5 Loading wiring and Retry": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795136275813
+      },
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795136689666
+      }
+    ],
+    "14.6 Tick gate and push-to-talk hardening": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795136690435
+      },
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795137154188
+      }
+    ],
+    "14.7 Credits_Screen open and close": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795137154414
+      },
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795137410063
+      }
+    ],
+    "14.8 Visualizer wiring and reduced motion": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795137410396
+      },
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795137785693
+      }
+    ],
+    "14. Wire the Radio_UI in `src/player/main.ts`": [
+      {
+        "executionId": "845e0218-cd59-4b1d-b239-ca6895958502",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795137786059
+      }
     ]
   }
 }
