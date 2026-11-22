@@ -502,7 +502,7 @@ let radarGfx: RadarSurface | null | undefined;
 function radarSurface(): RadarSurface | null {
   if (radarGfx === undefined) {
     const canvas = document.querySelector<HTMLCanvasElement>('#surface canvas.radar');
-    let g: CanvasRenderingContext2D | null = null;
+    let g: CanvasRenderingContext2D | null;
     try { g = canvas?.getContext('2d') ?? null; } catch { g = null; }
     radarGfx = canvas && g ? { canvas, g } : null;
   }
@@ -830,11 +830,6 @@ let creditsOpener: HTMLElement | null = null;
 /** What this opening paused, so closing resumes only that and never a context suspended for another reason (R13.11). */
 let creditsPaused = { audio: false, speech: false };
 
-/** The Browser_Voice, or null where the browser has none. */
-function browserVoice(): SpeechSynthesis | null {
-  return typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
-}
-
 /** Opens the Credits_Screen from one of its two buttons (R13.1). Pauses playback, closes the tick gate, shows the
  *  section and focuses its heading in the same task (R13.2, R13.9). Sends no Intent (Open Question 11). The texts
  *  and the Repository_Link href were already set by renderTexts with textContent (R13.3 to R13.6, R13.10, R12.8). */
@@ -846,9 +841,7 @@ function openCredits(opener: HTMLElement): void {
   const ctx = mixer.audioContext; // null before the first mixer.init: nothing plays, nothing to pause
   const audio = ctx !== null && ctx.state === 'running';
   if (audio) mixer.suspend(); // keeps the clip's position (R13.9, R13.11)
-  const voice = browserVoice();
-  const speech = voice !== null && (voice.speaking || voice.pending) && !voice.paused;
-  if (speech) voice.pause(); // the live name line, if it is being spoken
+  const speech = mixer.pauseVoice(); // the live name line, if it is being spoken; true only when this call paused it
   creditsPaused = { audio, speech };
   syncRadar(); // no soundRadar call and no marks while the Credits_Screen is open (R5.9)
   $('credits').hidden = false;
@@ -861,7 +854,7 @@ function closeCredits(): void {
   if (!creditsOpen) return;
   $('credits').hidden = true;
   if (creditsPaused.audio) mixer.resume();
-  if (creditsPaused.speech) browserVoice()?.resume();
+  if (creditsPaused.speech) mixer.resumeVoice();
   creditsPaused = { audio: false, speech: false };
   creditsOpen = false;
   syncRadar(); // the frame loop again, or one still frame with Reduced_Motion (R5.1, R7.2)

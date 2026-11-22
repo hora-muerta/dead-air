@@ -53,7 +53,7 @@ Two small changes touch backend-owned files (front contract split). The backend 
    it starts a new one. The Mixer today plays every cue as a fire-and-forget buffer, so the Radio_UI alone cannot
    guarantee R3.13 (at most one Static_Cue playing).
 2. **Approved (2026-11-16).** `SpatialMixer` gains `resume(): void` next to the existing `suspend()`. The
-   Credits_Screen pauses playback by suspending the AudioContext (and `speechSynthesis.pause()` for the live name) and
+   Credits_Screen pauses playback by suspending the AudioContext (and `mixer.pauseVoice()` for the live name) and
    resumes it on close, which keeps the playback position (R13.9, R13.11).
 
 ### Decisions on the known gaps
@@ -474,8 +474,8 @@ content, in order: the Credit_Line in a `<p lang="en">` followed directly by the
 rel="noopener">` Repository_Link (R13.4, R13.10); the copyright and license lines (R13.5); a `<ul>` of voices as
 "asset: license" (R13.6); a close `<button>` (R13.12). Two opener buttons, `#btn-credits-notice` and
 `#btn-credits-radio`, are native buttons with the `credits` UI_String (R13.1). Opening: remember the opener, set
-`creditsOpen`, `mixer.suspend()` and `speechSynthesis.pause()` (R13.9), show the section, focus the heading in the same
-task (R13.2). Closing (button or Escape inside the section): hide it, `mixer.resume()` and `speechSynthesis.resume()`
+`creditsOpen`, `mixer.suspend()` and `mixer.pauseVoice()` (R13.9), show the section, focus the heading in the same
+task (R13.2). Closing (button or Escape inside the section): hide it, `mixer.resume()` and `mixer.resumeVoice()`
 (R13.11), clear `creditsOpen` so `shouldTick` allows ticks again (R13.13), focus the opener (R13.8). Opening credits
 sends no Intent (**provisional, Open Question 11**). No keyboard shortcut is added (**Open Question 10**). The
 Repository_Link is a plain link and is the only cross-origin navigation; it loads nothing until it is activated

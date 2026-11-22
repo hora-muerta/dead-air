@@ -153,3 +153,55 @@ describe('WebAudioSpatialMixer static cue and resume (haunted-radio-ui task 10.3
     expect(suspend.mock.invocationCallOrder[0]!).toBeLessThan(resume.mock.invocationCallOrder[0]!);
   });
 });
+
+describe('WebAudioSpatialMixer pauseVoice and resumeVoice (haunted-radio-ui task 14.7, R13.9, R13.11)', () => {
+  const g = globalThis as Record<string, unknown>;
+  const had = 'speechSynthesis' in g;
+  const saved = g.speechSynthesis;
+  /** A fake Browser_Voice with the given state; pause() sets paused, as the real one does. */
+  const fakeVoice = (state: { speaking?: boolean; pending?: boolean; paused?: boolean }) => {
+    const v = { speaking: false, pending: false, paused: false, ...state, pause: vi.fn(() => { v.paused = true; }), resume: vi.fn(() => { v.paused = false; }) };
+    g.speechSynthesis = v;
+    return v;
+  };
+  afterEach(() => {
+    if (had) g.speechSynthesis = saved; else delete g.speechSynthesis;
+  });
+
+  it('pauses a speaking voice and returns true', () => {
+    const v = fakeVoice({ speaking: true });
+    expect(new WebAudioSpatialMixer().pauseVoice()).toBe(true);
+    expect(v.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses a pending voice and returns true', () => {
+    const v = fakeVoice({ pending: true });
+    expect(new WebAudioSpatialMixer().pauseVoice()).toBe(true);
+    expect(v.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns false and does not pause an idle voice', () => {
+    const v = fakeVoice({});
+    expect(new WebAudioSpatialMixer().pauseVoice()).toBe(false);
+    expect(v.pause).not.toHaveBeenCalled();
+  });
+
+  it('returns false and does not pause again a voice that is already paused', () => {
+    const v = fakeVoice({ speaking: true, paused: true });
+    expect(new WebAudioSpatialMixer().pauseVoice()).toBe(false);
+    expect(v.pause).not.toHaveBeenCalled();
+  });
+
+  it('resumeVoice() calls resume', () => {
+    const v = fakeVoice({ speaking: true, paused: true });
+    new WebAudioSpatialMixer().resumeVoice();
+    expect(v.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no speechSynthesis both are no-ops and pauseVoice returns false', () => {
+    delete g.speechSynthesis;
+    const m = new WebAudioSpatialMixer();
+    expect(m.pauseVoice()).toBe(false);
+    expect(() => m.resumeVoice()).not.toThrow();
+  });
+});

@@ -456,8 +456,8 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
   - [x] 14.7 Credits_Screen open and close
     - Fill `#credits` from `CREDITS` with `textContent`; set `#credits-repo` `href` from `CREDITS.repositoryUrl` only
     - Open from `#btn-credits-notice` or `#btn-credits-radio`: remember the opener, set `creditsOpen`, `mixer.suspend()`
-      and `speechSynthesis.pause()`, show the section and focus `#credits-title` in the same task; send no Intent
-    - Close by the close button or Escape inside the section: hide it, `mixer.resume()` and `speechSynthesis.resume()`,
+      and `mixer.pauseVoice()`, show the section and focus `#credits-title` in the same task; send no Intent
+    - Close by the close button or Escape inside the section: hide it, `mixer.resume()` and `mixer.resumeVoice()`,
       clear `creditsOpen`, focus the opener
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 12.8, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 13.12, 13.13_

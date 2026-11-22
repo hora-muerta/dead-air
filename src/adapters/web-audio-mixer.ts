@@ -309,6 +309,19 @@ export class WebAudioSpatialMixer implements SpatialMixer {
 
   resume(): void { void this.ctx?.resume(); }
 
+  /** Pauses the Browser_Voice only while it speaks or has a line queued and is not paused yet (R13.9, R13.11). */
+  pauseVoice(): boolean {
+    if (typeof speechSynthesis === 'undefined') return false;
+    if (!(speechSynthesis.speaking || speechSynthesis.pending) || speechSynthesis.paused) return false;
+    speechSynthesis.pause();
+    return true;
+  }
+
+  /** Resumes the Browser_Voice that pauseVoice() paused (R13.11). */
+  resumeVoice(): void {
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.resume();
+  }
+
   dispose(): void {
     if (this.raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.raf);
     try { this.staticBed?.stop(); } catch { /* noop */ }
