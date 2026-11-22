@@ -361,7 +361,8 @@ resolve each before or during design.
 9. **Credits_Screen content and entry points.** The contract requires the Credit_Line only. The license line, voice
    list and the button on both screens (13.1, 13.5, 13.6) are proposed. Confirm the content and whether the
    Credits_Screen is a dialog or a separate section. Resolved for the URL only: the Repository_Link points to
-   `https://github.com/hora-muerta/dead-air`.
+   `https://github.com/hora-muerta/dead-air`. Resolved (2026-11-17) for the dialog question: the Credits_Screen is a
+   dialog and the rest of the page is inert while it is open.
 10. **Keyboard shortcut for credits.** `touch-keyboard.ts` has no key for the Credits_Screen. Is a shortcut wanted, and
     which key is free?
 11. **Credits_Screen and the Engine.** Requirement 13.9 pauses narration and ticks while credits are open. The

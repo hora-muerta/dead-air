@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyrightLine, creditLine, voiceRows } from '../src/player/credits.ts';
 import { CREDITS } from '../src/player/credits.generated.ts';
 import { renderCredits } from '../tools/gen-credits.ts';
+import { clearInert, setInertExcept } from '../src/player/inert.ts';
 import { WebAudioSpatialMixer } from '../src/adapters/web-audio-mixer.ts';
 import { installFakeAudio, type FakeContext, type FakeSource } from './contract/fake-audio.ts';
 
@@ -203,5 +204,27 @@ describe('WebAudioSpatialMixer pauseVoice and resumeVoice (haunted-radio-ui task
     const m = new WebAudioSpatialMixer();
     expect(m.pauseVoice()).toBe(false);
     expect(() => m.resumeVoice()).not.toThrow();
+  });
+});
+
+describe('Credits_Screen inert background (haunted-radio-ui task 14.7, Open Question 9; examples)', () => {
+  it('opening sets inert on every other element, not on the kept one, and returns only the ones it changed', () => {
+    const credits = { inert: false };
+    const skip = { inert: false };
+    const notice = { inert: false };
+    const radio = { inert: true }; // already inert for another reason
+    const changed = setInertExcept(credits, [skip, credits, notice, radio]);
+    expect(changed).toHaveLength(2);
+    expect(changed[0]).toBe(skip);
+    expect(changed[1]).toBe(notice);
+    expect([credits.inert, skip.inert, notice.inert, radio.inert]).toEqual([false, true, true, true]);
+  });
+  it('closing clears only what that opening changed; the element inert before stays inert', () => {
+    const credits = { inert: false };
+    const skip = { inert: false };
+    const notice = { inert: false };
+    const radio = { inert: true };
+    clearInert(setInertExcept(credits, [skip, credits, notice, radio]));
+    expect([credits.inert, skip.inert, notice.inert, radio.inert]).toEqual([false, false, false, true]);
   });
 });

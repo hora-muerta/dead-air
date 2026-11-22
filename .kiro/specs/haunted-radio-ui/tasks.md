@@ -347,7 +347,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
       `<label><input type="radio" name="station" value="tower|maze|booth"><span></span></label>` in frequency order,
       plus `<div class="needle" aria-hidden="true">` with no focusable child
     - Add `<canvas class="radar" aria-hidden="true" tabindex="-1">` inside `#surface`
-    - Add `<section id="credits" role="dialog" aria-modal="false" aria-labelledby="credits-title" hidden>` with
+    - Add `<section id="credits" role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden>` with
       `<h2 id="credits-title" tabindex="-1">`, the Credit_Line `<p lang="en">` directly followed by
       `<a id="credits-repo" rel="noopener">`, copyright and license lines, the voice `<ul>` and a close `<button>`
     - Add native buttons `#btn-credits-notice` (Notice_Screen) and `#btn-credits-radio` (radio)
@@ -561,7 +561,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
 - Do not push or open a PR while tasks 12.1 to 14.4 are in progress (the browser build is broken in that window).
 - Task 18 updates `docs/a11y-manual-test.md`; the screen-reader pass (NVDA, TalkBack) and the no-screen play-through
   stay manual. `AGENTS.md` also asks to update `.private/MEMORIA-KIRO.md` when it exists.
-- Open Questions 1, 7, 9, 10, 11, 13 and 15 stay provisional as in the design; no task decides them.
+- Open Questions 1, 7, 10, 11, 13 and 15 stay provisional as in the design; no task decides them. Open Question 9 was decided on 2026-11-17 (dialog, inert background; see task 14.7).
 
 ## Task Dependency Graph
 

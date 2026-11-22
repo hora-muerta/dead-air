@@ -5,6 +5,7 @@
 // Property 22 (the source scanner) is added to this file by task 16.2.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CREDITS_BACKGROUND_IDS } from '../src/player/inert.ts';
 
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n?/g, '\n');
 const HTML = read('index.html');
@@ -242,6 +243,33 @@ function creditsOpeners(d: Doc): string[] {
     if (b === undefined || b.tag !== 'button') bad.push(`button#${id} is missing`);
     else if (h === undefined || !within(b, h)) bad.push(`#${id} is outside #${home}`);
     else if (lower(attr(b, 'type')) !== 'button') bad.push(`#${id} is not type="button"`);
+  }
+  return bad;
+}
+
+/** Elements that render nothing, so they need no inert while the Credits_Screen is open. */
+const NOT_RENDERED = new Set(['head', 'script', 'template']);
+
+/**
+ * The ids main.ts makes inert while the Credits_Screen is open (Open Question 9) all exist, none is #credits, inside
+ * it or one of its ancestors, and together they cover every rendered sibling of #credits and of its ancestors.
+ */
+function creditsBackground(d: Doc, ids: readonly string[] = CREDITS_BACKGROUND_IDS): string[] {
+  const c = byId(d, 'credits');
+  if (c === undefined) return ['#credits is missing'];
+  const bad: string[] = [];
+  for (const id of ids) {
+    const e = byId(d, id);
+    if (e === undefined) bad.push(`#${id} is listed but missing`);
+    else if (e === c) bad.push('#credits itself is listed');
+    else if (within(c, e)) bad.push(`#${id} is an ancestor of #credits`);
+    else if (within(e, c)) bad.push(`#${id} is inside #credits`);
+  }
+  for (let on: El | null = c; on?.parent; on = on.parent) {
+    for (const sib of on.parent.children) {
+      if (sib === on || NOT_RENDERED.has(sib.tag)) continue;
+      if (!ids.includes(attr(sib, 'id') ?? '')) bad.push(`${label(sib)} beside #credits or an ancestor is not made inert`);
+    }
   }
   return bad;
 }
@@ -512,6 +540,11 @@ const HTML_CHECKS: Check<Doc>[] = [
     swap('<button id="btn-credits-radio" type="button"></button>', ''),
     swap('<button id="btn-credits-notice" type="button"></button>', '<a id="btn-credits-notice" href="#credits"></a>'),
   ] },
+  { name: 'the page parts made inert behind the Credits_Screen exist and cover every sibling, never #credits', req: 'R13.2, R13.8, OQ9', run: creditsBackground, broken: [
+    swap('<a id="skip"', '<a id="skip-link"'),
+    swap('<section id="credits"', '<aside id="extra"><a href="#x">x</a></aside>\n      <section id="credits"'),
+    swap('</main>', '</main>\n    <footer><button type="button">x</button></footer>'),
+  ] },
   { name: 'no inline style element, style attribute or on… handler', req: 'R12.4', run: noInlineCode, broken: [
     swap('<button id="btn-help" type="button">', '<button id="btn-help" type="button" onclick="go()">'),
     swap('<div class="glow" aria-hidden="true">', '<div class="glow" aria-hidden="true" style="opacity:1">'),
@@ -579,6 +612,16 @@ describe('index.html markup (examples)', () => {
       c.broken.forEach((edit, i) => expect(c.run(parseHtml(edit(HTML))).length, `broken copy ${i + 1}`).toBeGreaterThan(0));
     });
   }
+});
+
+describe('inert list for the Credits_Screen (examples, Open Question 9)', () => {
+  const doc = parseHtml(HTML);
+  it('a list with #credits, an ancestor of it, or a missing sibling is reported', () => {
+    expect(CREDITS_BACKGROUND_IDS).not.toContain('credits');
+    for (const ids of [[...CREDITS_BACKGROUND_IDS, 'credits'], [...CREDITS_BACKGROUND_IDS, 'app'], CREDITS_BACKGROUND_IDS.filter((i) => i !== 'radio')]) {
+      expect(creditsBackground(doc, ids).length, ids.join()).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('style.css rules (examples)', () => {

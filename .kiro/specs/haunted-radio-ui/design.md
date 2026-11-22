@@ -65,7 +65,7 @@ Two small changes touch backend-owned files (front contract split). The backend 
 | When static plays and the loading text (R3.1 to R3.6, R3.14) | `loading.ts` owns both rules. A Loading_State with its one Static_Cue starts only on the first start from the Notice_Screen, a Station switch, Retry, or when the first `playNarration` call of a Narration_Sentence has not started 500 ms later and no Loading_State is active. Segments after the first one of a sentence never start a Loading_State. A loading text goes out on a Station switch, or at that 500 ms mark for a sentence or a Retry, at most once per Loading_State. |
 | Default locale (R14.1) | The design keeps today's `main.ts` behaviour: `let lang = pickLang(navigator.language)`. `pickLang` in `src/intent/matcher.ts` returns `es` for any browser language whose primary subtag is `es`, and `en` otherwise (story-engine requirement 14.2). The player can still switch on the Notice_Screen. |
 | No Credits_Screen (R13) | New `<section id="credits">` with a native heading, filled from `credits.generated.ts`. The voice list and the NOTICE text reach the static page at build time through a generated, committed TypeScript module. Nothing is fetched at run time, and nothing comes from another origin (R12.3). |
-| Open Questions in `requirements.md` | Open Question 5 (when static plays) is resolved by R3.1 and R3.14. Open Question 9 is resolved for the Repository_Link URL only. The others stay open, and every provisional choice below names its question number. |
+| Open Questions in `requirements.md` | Open Question 5 (when static plays) is resolved by R3.1 and R3.14. Open Question 9 is resolved for the Repository_Link URL and for the dialog question: the Credits_Screen is a dialog, and the rest of the page is inert while it is open. The others stay open, and every provisional choice below names its question number. |
 
 ## Architecture
 
@@ -468,8 +468,8 @@ generator before `vite build` (a code task). The Repository_Link URL is a consta
 `https://github.com/hora-muerta/dead-air`, because `NOTICE` and `package.json` do not hold it. A unit test fails if
 the generated `repositoryUrl` differs from that exact value.
 
-DOM: `<section id="credits" role="dialog" aria-modal="false" aria-labelledby="credits-title" hidden>` with
-`<h2 id="credits-title" tabindex="-1">`. **Provisional, Open Question 9** (dialog rather than a separate page). Its
+DOM: `<section id="credits" role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden>` with
+`<h2 id="credits-title" tabindex="-1">`. **Resolved, Open Question 9** (2026-11-17): the Credits_Screen is a dialog and the rest of the page is inert while it is open. Its
 content, in order: the Credit_Line in a `<p lang="en">` followed directly by the `<a id="credits-repo" href=…
 rel="noopener">` Repository_Link (R13.4, R13.10); the copyright and license lines (R13.5); a `<ul>` of voices as
 "asset: license" (R13.6); a close `<button>` (R13.12). Two opener buttons, `#btn-credits-notice` and

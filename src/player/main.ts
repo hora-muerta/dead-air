@@ -25,6 +25,7 @@ import { clampLevel, intensityIntent, knobText } from './intensity.ts';
 import { focusSurfaceAfter, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type FocusHolder, type RouteCtx, type UiEffect } from './routing.ts';
 import { bulletinName, parseProfile, PROFILE_KEY, profileField, serializeProfile, type Profile } from './profile.ts';
 import { CREDITS } from './credits.generated.ts';
+import { clearInert, CREDITS_BACKGROUND_IDS, setInertExcept } from './inert.ts';
 import { soundRadar } from '../engine/radar.ts';
 import { blipMarks, fadeMarks, paintRadar, type Mark } from './visualizer.ts';
 
@@ -595,8 +596,8 @@ function wireReducedMotion(): void {
 
 // ---------- actions ----------
 function doAction(a: Action): void {
-  // The Credits_Screen is not modal, so a player can still reach the Game_Surface while it is open. Game keys,
-  // gestures and the radio buttons then do nothing: no Intent, and the paused clip stays paused (R13.9).
+  // The page behind the Credits_Screen is inert while it is open (Open Question 9); this guard stays as defence in
+  // depth. Game keys, gestures and the radio buttons then do nothing: no Intent, and the paused clip stays paused (R13.9).
   if (creditsOpen) return;
   const node = world.nodes[s.nodeId]!;
   switch (a.kind) {
@@ -829,10 +830,13 @@ async function tune(id: string): Promise<void> {
 let creditsOpener: HTMLElement | null = null;
 /** What this opening paused, so closing resumes only that and never a context suspended for another reason (R13.11). */
 let creditsPaused = { audio: false, speech: false };
+/** The page parts this opening made inert, so closing clears only these and never one inert for another reason. */
+let creditsInert: HTMLElement[] = [];
 
-/** Opens the Credits_Screen from one of its two buttons (R13.1). Pauses playback, closes the tick gate, shows the
- *  section and focuses its heading in the same task (R13.2, R13.9). Sends no Intent (Open Question 11). The texts
- *  and the Repository_Link href were already set by renderTexts with textContent (R13.3 to R13.6, R13.10, R12.8). */
+/** Opens the Credits_Screen from one of its two buttons (R13.1). Pauses playback, closes the tick gate, makes the rest
+ *  of the page inert (Open Question 9), shows the section and focuses its heading in the same task (R13.2, R13.9).
+ *  Sends no Intent (Open Question 11). The texts and the Repository_Link href were already set by renderTexts with
+ *  textContent (R13.3 to R13.6, R13.10, R12.8). */
 function openCredits(opener: HTMLElement): void {
   if (creditsOpen) return;
   stopTalking(); // an active push-to-talk session ends first; its late result sends no Intent (startTalking)
@@ -844,15 +848,20 @@ function openCredits(opener: HTMLElement): void {
   const speech = mixer.pauseVoice(); // the live name line, if it is being spoken; true only when this call paused it
   creditsPaused = { audio, speech };
   syncRadar(); // no soundRadar call and no marks while the Credits_Screen is open (R5.9)
+  // Tab and screen-reader browsing stay inside the dialog: the skip link, #notice and #radio go inert (Open Question 9).
+  creditsInert = setInertExcept($('credits'), CREDITS_BACKGROUND_IDS.map((id) => $(id)));
   $('credits').hidden = false;
   $('credits-title').focus();
 }
 
-/** Closes the Credits_Screen (close button or Escape inside it, R13.8): hides it, resumes what openCredits paused
- *  (R13.11), then opens the tick gate again (R13.13) and returns focus to the opener. */
+/** Closes the Credits_Screen (close button or Escape inside it, R13.8): hides it, clears the inert state openCredits
+ *  set, resumes what openCredits paused (R13.11), then opens the tick gate again (R13.13) and returns focus to the
+ *  opener. */
 function closeCredits(): void {
   if (!creditsOpen) return;
   $('credits').hidden = true;
+  clearInert(creditsInert); // before any focus call below: an inert opener cannot take focus
+  creditsInert = [];
   if (creditsPaused.audio) mixer.resume();
   if (creditsPaused.speech) mixer.resumeVoice();
   creditsPaused = { audio: false, speech: false };
