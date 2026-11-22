@@ -507,7 +507,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - **Property 22: The source scanner catches forbidden code**
     - **Validates: Requirements 8.2, 12.2, 12.3, 12.4, 12.7, 9.8**
 
-  - [ ] 16.3 Update `tools/e2e/play-all.mjs` for the new markup
+  - [x] 16.3 Update `tools/e2e/play-all.mjs` for the new markup
     - Select Stations through the radio inputs instead of `#st-maze` and `#st-booth`; send the CSP header from
       `deploy/Caddyfile` on every response of the local test server
     - Append one line to `docs/kiro-journal.md`

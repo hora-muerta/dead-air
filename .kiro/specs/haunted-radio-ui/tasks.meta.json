@@ -960,6 +960,18 @@
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795137786059
       }
+    ],
+    "16.3 Update `tools/e2e/play-all.mjs` for the new markup": [
+      {
+        "executionId": "f9eb927a-7222-43dd-8745-f682df81b316",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795320074025
+      },
+      {
+        "executionId": "f9eb927a-7222-43dd-8745-f682df81b316",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795320854435
+      }
     ]
   }
 }
