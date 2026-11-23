@@ -2,10 +2,14 @@
 // text and scanned with a small tag parser and a small rule parser (no browser, no DOM library), so attribute order,
 // quoting style and whitespace do not matter. Every check is a pure function that returns a list of problems. Each one
 // runs on the real file (expect none) and on broken copies (expect some), so a check that can never fail is caught.
-// Property 22 (the source scanner) is added to this file by task 16.2.
-import { readFileSync } from 'node:fs';
+// The Radio_UI source scanner lives in test/radio-ui-scanner.ts (task 16.1); its examples are at the end of this file,
+// and Property 22 (its property test) is added here by task 16.2.
+import { existsSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CREDITS_BACKGROUND_IDS } from '../src/player/inert.ts';
+import { BROWSER_ADAPTERS, REPOSITORY_LINK, blankComments, radioUiFiles, scanRadioUi } from './radio-ui-scanner.ts';
 
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n?/g, '\n');
 const HTML = read('index.html');
@@ -634,4 +638,118 @@ describe('style.css rules (examples)', () => {
       c.broken.forEach((edit, i) => expect(c.run(parseCss(edit(CSS))).length, `broken copy ${i + 1}`).toBeGreaterThan(0));
     });
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Radio_UI source scanner (test/radio-ui-scanner.ts, task 16.1): the real tree, planted copies of real files and
+// look-alikes. Property 22 itself is task 16.2.
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const MAIN = 'src/player/main.ts';
+const STYLE = 'src/player/style.css';
+const IMPORT_SPEC = /\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])(\.{1,2}\/[^'"]+)\1|\bimport\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\3/g;
+
+/** Every `.ts` file that `entry` reaches through relative imports, `entry` included. Type-only imports, re-exports,
+ *  side-effect and dynamic imports count; imports inside comments do not. */
+function importClosure(entry: string): string[] {
+  const seen = new Set([entry]);
+  for (const file of seen) {
+    for (const m of blankComments(file, read(file)).matchAll(IMPORT_SPEC)) {
+      const spec = m[2] ?? m[4] ?? '';
+      if (spec.endsWith('.ts')) seen.add(posix.join(posix.dirname(file), spec));
+    }
+  }
+  return [...seen];
+}
+
+/** One planted forbidden token per check: name, file, edit of the real file, text that one finding must hold. */
+const PLANTED: readonly (readonly [string, string, Edit, string])[] = [
+  ['innerHTML', MAIN, append("$('caption').innerHTML = s.lang;"), 'innerHTML (R12.2)'],
+  ['outerHTML through a bracket string', MAIN, append("$('caption')['outerHTML'] = '';"), 'outerHTML (R12.2)'],
+  ['insertAdjacentHTML', 'src/player/routing.ts', append("document.body.insertAdjacentHTML('beforeend', '<p></p>');"), 'insertAdjacentHTML (R12.2)'],
+  ['document.write split over two lines', MAIN, append('document .\n  write(ui().ending);'), 'document.write (R12.2)'],
+  ['document.writeln', MAIN, append('document.writeln(ui().ending);'), 'document.writeln (R12.2)'],
+  ['eval with a space before the parenthesis', 'src/adapters/web-speech.ts', append('eval ("1 + 1");'), 'eval (R12.2)'],
+  ['new Function', 'src/adapters/touch-keyboard.ts', append("export const f = new Function('return 1');"), 'new Function (R12.2)'],
+  ['a string first argument to setTimeout', MAIN, append('window.setTimeout(\n  "boot()", 10);'), 'a string first argument to setTimeout (R12.2)'],
+  ['a template string first argument to setInterval', 'src/adapters/live-llm-mapper.ts', append('setInterval(`tick()`, 1000);'), 'a string first argument to setInterval (R12.2)'],
+  ['aria-live="assertive" with spaces and single quotes', 'index.html', swap('aria-live="polite"', "aria-live = 'assertive'"), 'aria-live="assertive" (R8.2)'],
+  ['role="alert" unquoted and in upper case', 'index.html', swap('<p id="caption">', '<p id="caption" ROLE=alert>'), 'role="alert" (R8.2)'],
+  ['a second aria-live', 'index.html', swap('<p id="caption">', '<p id="caption" aria-live="polite">'), 'a second aria-live'],
+  ['aria-live set from a script', MAIN, append("$('caption').setAttribute('aria-live', 'polite');"), 'aria-live outside index.html'],
+  ['role alert set from a script', MAIN, append('$("caption").setAttribute("role", "alert");'), 'role="alert" (R8.2)'],
+  ['an https src', 'index.html', swap('src="/src/player/main.ts"', 'src="https://cdn.example.com/main.js"'), 'URL on another origin: https://cdn.example.com/main.js'],
+  ['an http href in single quotes', 'index.html', swap('href="/src/player/style.css"', "href='http://cdn.example.com/x.css'"), 'URL on another origin: http://cdn.example.com/x.css'],
+  ['a protocol-relative src', 'index.html', swap('src="/src/player/main.ts"', 'src="//cdn.example.com/main.js"'), 'URL on another origin: //cdn.example.com/main.js'],
+  ['the Repository_Link as an image src', 'index.html', swap('<canvas class="radar"', `<img src="${REPOSITORY_LINK}" alt="" /><canvas class="radar"`), 'the Repository_Link loaded as a resource'],
+  ['a CSS url()', STYLE, append('.glow { background: url( "https://cdn.example.com/x.png" ); }'), 'URL on another origin: https://cdn.example.com/x.png'],
+  ['a CSS @import', STYLE, swap(':root {', '@import url(https://fonts.example.com/f.css);\n:root {'), 'URL on another origin: https://fonts.example.com/f.css'],
+  ['an https string literal in a script', 'src/adapters/web-audio-mixer.ts', swap("'./audio/'", "'https://cdn.example.com/audio/'"), 'URL on another origin: https://cdn.example.com/audio/'],
+  ['a WebSocket URL in a script', MAIN, append("const socket = new WebSocket('wss://live.example.com/socket');"), 'URL on another origin: wss://live.example.com/socket'],
+  ['a URL pasted into script code, not taken for a comment', MAIN, append('const u = url(https://cdn.example.com/x.png);'), 'URL on another origin: https://cdn.example.com/x.png'],
+  ['video: true', 'src/adapters/web-speech.ts', append("export const constraints = { audio: true, 'video' : true };"), 'camera: video: true (R9.8)'],
+  ['getUserMedia with a video constraint over several lines', 'src/adapters/web-speech.ts',
+    append("void navigator.mediaDevices.getUserMedia(\n  {\n    audio: true,\n    video: { facingMode: 'user' },\n  });"), 'camera: getUserMedia with a video constraint (R9.8)'],
+];
+
+describe('Radio_UI source scanner (examples, task 16.1)', () => {
+  const files = radioUiFiles(ROOT);
+
+  it('covers index.html, every file in src/player and each browser adapter, once each', () => {
+    expect(files).toEqual(expect.arrayContaining(['index.html', MAIN, STYLE, 'src/player/credits.generated.ts', ...BROWSER_ADAPTERS]));
+    expect(new Set(files).size).toBe(files.length);
+    for (const f of files) expect(existsSync(join(ROOT, f)), f).toBe(true);
+  });
+
+  it('the browser adapters are exactly the src/adapters files that src/player/main.ts imports, directly or not', () => {
+    const reached = importClosure(MAIN).filter((f) => f.startsWith('src/adapters/')).sort();
+    expect(reached).toEqual([...BROWSER_ADAPTERS].sort());
+  });
+
+  it('the real tree has zero findings (R8.2, R9.8, R12.2, R12.3, R12.4, R12.7)', () => {
+    expect(files.flatMap((f) => scanRadioUi(f, read(f)))).toEqual([]);
+  });
+
+  it('a finding names the path and the line', () => {
+    expect(scanRadioUi('src/player/x.ts', 'const a = 1;\nel.innerHTML = a;\n')).toEqual(['src/player/x.ts:2: innerHTML (R12.2)']);
+  });
+
+  for (const [name, path, edit, expected] of PLANTED) {
+    it(`reports ${name} in ${path}`, () => {
+      const found = scanRadioUi(path, edit(read(path)));
+      expect(found.some((f) => f.startsWith(`${path}:`) && f.includes(expected)), found.join('\n')).toBe(true);
+    });
+  }
+
+  it('reports nothing for comments and safe look-alikes, but a // or /* inside a string opens no comment', () => {
+    const ts = [
+      "// el.innerHTML = x; eval(code); document.write(x); new Function('x'); setTimeout('go()', 1); video: true",
+      '/* role="alert" aria-live="assertive" getUserMedia({ video: true })',
+      '   src="https://cdn.example.com/x.js" url(//cdn.example.com/y.png) */',
+      "const quoted = /'([^'\\n]+)'|\"([^\"\\n]+)\"/m; // innerHTML after a regular expression with quotes",
+      'const half = x[i]! / 2; // innerHTML after a non-null assertion and a division',
+      "const nested = `${a ? `${b}//` : '/*'}`; // innerHTML after nested template literals",
+      'const secure = /^https:\\/\\//.test(url) && retrieval(x) && evaluate(x) && $eval(x);',
+      'window.setTimeout(() => go(), 10); window.setInterval(tick, 1000); let t: ReturnType<typeof setTimeout>;',
+      "el.setAttribute('role', 'alertdialog'); void navigator.mediaDevices.getUserMedia({ audio: true, video: false });",
+      `export const repo = '${REPOSITORY_LINK}';`,
+    ].join('\n');
+    expect(scanRadioUi('src/player/x.ts', ts)).toEqual([]);
+    const html = [
+      '<!-- <script src="https://cdn.example.com/x.js"></script>',
+      '     <p role="alert" aria-live="assertive" aria-live="polite"></p> -->',
+      `<a id="credits-repo" href="${REPOSITORY_LINK}" rel="noopener">Source</a>`,
+      '<div role="alertdialog" aria-roledescription="game"></div><p id="status" aria-live="polite"></p>',
+    ].join('\n');
+    expect(scanRadioUi('index.html', html)).toEqual([]);
+    const css = [
+      '/* @import url(https://cdn.example.com/x.css); .a { background: url(//cdn.example.com/y.png); } */',
+      ".a { font: 1rem/1.5 Georgia, 'Times New Roman', serif; background: url(/img/x.png); }",
+      '.b::before { content: "/*"; } /* innerHTML */',
+    ].join('\n');
+    expect(scanRadioUi(STYLE, css)).toEqual([]);
+    expect(scanRadioUi('src/player/x.ts', "const s = 'a // b'; el.innerHTML = s;")).toHaveLength(1);
+    expect(scanRadioUi('src/player/x.ts', 'const s = "a /* b"; el.outerHTML = s; // */')).toHaveLength(1);
+    expect(scanRadioUi(STYLE, '.a { content: "/*"; background: url(https://cdn.example.com/x.png); }')).toHaveLength(1);
+  });
 });

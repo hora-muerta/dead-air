@@ -491,7 +491,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
   - Append one line to `docs/kiro-journal.md`
 
 - [ ] 16. Source hygiene and browser checks
-  - [ ] 16.1 Write the Radio_UI source scanner
+  - [x] 16.1 Write the Radio_UI source scanner
     - Add `test/radio-ui-scanner.ts` exporting `scanRadioUi(path, text): string[]` for `index.html`, `src/player/**`,
       browser files in `src/adapters/**` and `style.css`: forbidden APIs of R12.2, string first argument to
       `setTimeout`/`setInterval`, `aria-live="assertive"`, `role="alert"`, more than one `aria-live`, `http(s)://` URLs
