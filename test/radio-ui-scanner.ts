@@ -130,7 +130,7 @@ function scriptCommentSpans(src: string): Span[] {
       i += 1;
       template();
     } else if (c === '/') {
-      const end = regexOk ? regexLiteralEnd(src, i) : -1;
+      const end: number = regexOk ? regexLiteralEnd(src, i) : -1;
       regexOk = end === -1; // an operand follows a division; an operator follows a literal
       i = end === -1 ? i + 1 : end;
     } else if (c === '{') {
