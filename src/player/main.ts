@@ -422,7 +422,8 @@ function focusHolder(): FocusHolder {
 }
 
 /** How apply() treats focus. `byPlayer` is false only for the timer's tick. `moveFocus` is false for a step the
- *  Radio_UI sends itself after a Station switch, so focus stays where it is (on the Dial, R2.3, R2.4). */
+ *  Radio_UI sends itself after a Station switch, so focus stays where it is (on the Dial, R2.3, R2.4), and for an
+ *  Intensity_Knob change, so focus stays on the knob and the next arrow key steps it again (R4.7, R8.5). */
 interface ApplyOptions { byPlayer?: boolean; moveFocus?: boolean }
 
 /** One Intent, one step (R1.1, R1.4). Player actions move focus by the focus rule (R8.5). */
@@ -949,7 +950,7 @@ function boot(): void {
     knob.value = String(level); // the clamped level is what the knob shows (R4.4)
     // One set_intensity Intent on a real change; none before a game state exists (R4.3, R4.10).
     const intent = intensityIntent(level, s ? s : null);
-    if (intent) apply(intent);
+    if (intent) apply(intent, { moveFocus: false });
     if (s) knob.value = String(s.intensity); // the returned state's level (R4.9)
     renderTexts(); // aria-valuetext for the shown level
   });

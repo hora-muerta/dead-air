@@ -371,6 +371,10 @@ state exists, the game has not ended, and no recognition session is active (R1.9
 `setInterval(…, 1000)` in `start()` stays, so missed seconds never produce extra ticks (R1.9). A `setInterval` callback
 is a function, never a string (R12.2).
 
+Like the `repeat` that the Dial sends for a restored save, the Intensity_Knob change sends its step with
+`apply(..., { moveFocus: false })`, so `focusSurfaceAfter` is skipped and focus stays on the knob for the next arrow key
+(R4.7, R8.5).
+
 ### `src/player/profile.ts` (R10.5, R10.8, R11)
 
 ```ts
@@ -782,7 +786,9 @@ string with a non-whitespace character, it returns the trimmed text cut to 120 c
 ### Property 26: Focus returns to the Game_Surface
 
 *For any* Intent type and focus holder, `focusSurfaceAfter` is false for `tick`, false when the Option_List, Say_Form,
-end screen or Credits_Screen holds focus by the player's own action, and true otherwise.
+end screen or Credits_Screen holds focus by the player's own action, and true otherwise. The Intensity_Knob exception
+of R8.5 is handled outside this function: the knob's change calls `apply` with `moveFocus: false`, so
+`focusSurfaceAfter` is skipped.
 
 **Validates: Requirements 8.5**
 

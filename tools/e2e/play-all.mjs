@@ -493,6 +493,12 @@ const MOTION_STATE = `(() => {
   };
 })()`;
 
+/** The Intensity_Knob's level and the focused element, for the knob's arrow keys (R4.7, R8.5). */
+const KNOB = `(() => {
+  const el = document.activeElement;
+  return { level: document.getElementById('intensity')?.value ?? null, focus: el ? (el.id || el.nodeName.toLowerCase()) : null };
+})()`;
+
 /** Live regions in the live DOM (R8.2): explicit aria-live, assertive or alert, and roles that are live regions. */
 const LIVE = `(() => {
   const id = (e) => (e.id ? '#' + e.id : e.nodeName.toLowerCase());
@@ -803,8 +809,9 @@ async function playStation(world, label, path, last) {
   await waitFor(`${label}: "${last}" ends the run (end screen with "${EN.again}")`, (p) => p.station === world.id && ended(p));
 }
 
-/** After the three Stations: the Dial while a clip plays and while the Option_List is shown (R2.12, R2.6), and markup
- *  Game_Text through the recognized transcript and the Say_Form (R12.6). */
+/** After the three Stations: the Dial while a clip plays and while the Option_List is shown (R2.12, R2.6), markup
+ *  Game_Text through the recognized transcript and the Say_Form (R12.6), and the Intensity_Knob's arrow keys with
+ *  focus kept on the knob (R4.7, R8.5). */
 async function finalPhase() {
   phase = 'final';
   // The Booth end screen plays the solved line (6 s) and the dawn ending (19 s): tune while one of them plays.
@@ -853,6 +860,27 @@ async function finalPhase() {
     await waitFor(listName, (p) => p.station === 'booth' && p.checked === 'booth'
       && captionsSince(p, atList.captions).includes(narrationText(BOOTH, BOOTH.startNodeId)));
   }
+
+  // The Intensity_Knob while the Booth's first scene plays: a game state exists and has not ended, so each arrow key
+  // sends one set_intensity step. Focus must stay on the knob, so the next arrow key steps it again (R4.7, R8.5). The
+  // two ArrowDown presses leave the default level 1 for the end-of-run checks.
+  const knobName = 'Intensity_Knob: two ArrowUp presses change the level twice and focus stays on the knob (R4.7, R8.5)';
+  stepName = knobName;
+  await ev(`document.getElementById('intensity').focus()`);
+  const knobStart = await ev(KNOB);
+  const knobSteps = [`focused: level ${knobStart.level}, focus ${knobStart.focus}`];
+  let knobOk = knobStart.level === '1' && knobStart.focus === 'intensity';
+  let level = knobStart.level;
+  for (const [k, vk, want] of [['ArrowUp', 38, '2'], ['ArrowUp', 38, '3'], ['ArrowDown', 40, '2'], ['ArrowDown', 40, '1']]) {
+    if (!knobOk) break;
+    const prev = level;
+    await key(k, vk);
+    const at = (await until(async () => { const v = await ev(KNOB); return v.level !== prev ? v : null; }, 3_000)) ?? (await ev(KNOB));
+    level = at.level;
+    knobOk = at.level === want && at.focus === 'intensity';
+    knobSteps.push(`${k}: level ${prev} -> ${at.level}, focus ${at.focus}`);
+  }
+  check(knobName, knobOk, knobSteps.join('; '));
 }
 
 async function play() {
