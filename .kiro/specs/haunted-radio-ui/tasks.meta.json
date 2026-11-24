@@ -1027,6 +1027,25 @@
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795545857921
       }
+    ],
+    "16.4 Add the browser checks to `tools/e2e/play-all.mjs`": [
+      {
+        "executionId": "9626b82d-1eda-4f8d-9e5b-35fce27bdfb5",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795545894484
+      },
+      {
+        "executionId": "9626b82d-1eda-4f8d-9e5b-35fce27bdfb5",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795547728715
+      }
+    ],
+    "16. Source hygiene and browser checks": [
+      {
+        "executionId": "9626b82d-1eda-4f8d-9e5b-35fce27bdfb5",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795547728764
+      }
     ]
   }
 }

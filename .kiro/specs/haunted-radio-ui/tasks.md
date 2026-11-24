@@ -490,7 +490,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     `build:audio`
   - Append one line to `docs/kiro-journal.md`
 
-- [ ] 16. Source hygiene and browser checks
+- [x] 16. Source hygiene and browser checks
   - [x] 16.1 Write the Radio_UI source scanner
     - Add `test/radio-ui-scanner.ts` exporting `scanRadioUi(path, text): string[]` for `index.html`, `src/player/**`,
       browser files in `src/adapters/**` and `style.css`: forbidden APIs of R12.2, string first argument to
@@ -513,7 +513,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 2.12, 12.4_
 
-  - [ ] 16.4 Add the browser checks to `tools/e2e/play-all.mjs`
+  - [x] 16.4 Add the browser checks to `tools/e2e/play-all.mjs`
     - One `aria-live` element and no `assertive` or `alert` at run time; zero CSP violation messages and zero requests
       to another origin across all three Stations; Profile marker values in no request URL, header or body, console
       message or `document.title`
