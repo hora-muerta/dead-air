@@ -2,14 +2,15 @@
 // text and scanned with a small tag parser and a small rule parser (no browser, no DOM library), so attribute order,
 // quoting style and whitespace do not matter. Every check is a pure function that returns a list of problems. Each one
 // runs on the real file (expect none) and on broken copies (expect some), so a check that can never fail is caught.
-// The Radio_UI source scanner lives in test/radio-ui-scanner.ts (task 16.1); its examples are at the end of this file,
-// and Property 22 (its property test) is added here by task 16.2.
+// The Radio_UI source scanner lives in test/radio-ui-scanner.ts (task 16.1); its examples and Property 22 (its property
+// test, task 16.2) are at the end of this file.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { CREDITS_BACKGROUND_IDS } from '../src/player/inert.ts';
-import { BROWSER_ADAPTERS, REPOSITORY_LINK, blankComments, radioUiFiles, scanRadioUi } from './radio-ui-scanner.ts';
+import { BROWSER_ADAPTERS, REPOSITORY_LINK, blankComments, commentSpans, radioUiFiles, scanRadioUi } from './radio-ui-scanner.ts';
 
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n?/g, '\n');
 const HTML = read('index.html');
@@ -642,7 +643,7 @@ describe('style.css rules (examples)', () => {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Radio_UI source scanner (test/radio-ui-scanner.ts, task 16.1): the real tree, planted copies of real files and
-// look-alikes. Property 22 itself is task 16.2.
+// look-alikes. Property 22 (task 16.2) follows.
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MAIN = 'src/player/main.ts';
@@ -751,5 +752,238 @@ describe('Radio_UI source scanner (examples, task 16.1)', () => {
     expect(scanRadioUi('src/player/x.ts', "const s = 'a // b'; el.innerHTML = s;")).toHaveLength(1);
     expect(scanRadioUi('src/player/x.ts', 'const s = "a /* b"; el.outerHTML = s; // */')).toHaveLength(1);
     expect(scanRadioUi(STYLE, '.a { content: "/*"; background: url(https://cdn.example.com/x.png); }')).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Feature: haunted-radio-ui, Property 22: The source scanner catches forbidden code
+// **Validates: Requirements 8.2, 12.2, 12.3, 12.4, 12.7, 9.8**
+// The clean tree has no finding and one aria-live="polite". As a property, a copy of any covered real file with one
+// generated forbidden token planted outside its comments is reported, with a finding of the token's kind on the token's
+// own lines. Each covered file is read once, before the property runs.
+
+describe('Property 22: The source scanner catches forbidden code', () => {
+  interface Source { path: string; text: string; free: [number, number][]; size: number }
+  /** A generated forbidden token and the text that one finding for it must hold. */
+  interface Plant { family: string; token: string; want: string }
+
+  /**
+   * The offsets of `text` outside every comment, as inclusive ranges. A comment's first offset and the offset just after
+   * it are free, because the planted text starts and ends with a line break (which also ends a line comment); the
+   * offsets inside it are not. A comment left open runs to the end of the file.
+   */
+  function freeRanges(path: string, text: string): [number, number][] {
+    const free: [number, number][] = [];
+    let from = 0;
+    for (const [start, end] of commentSpans(path, text)) {
+      free.push([from, start]);
+      const c = text.slice(start, end);
+      const closed = c.startsWith('//') || (c.startsWith('/*') && c.length >= 4 && c.endsWith('*/'))
+        || (c.startsWith('<!--') && c.length >= 7 && c.endsWith('-->'));
+      if (!closed) return free;
+      from = end;
+    }
+    free.push([from, text.length]);
+    return free;
+  }
+
+  const SOURCES: Source[] = radioUiFiles(ROOT).map((path) => {
+    const text = read(path);
+    const free = freeRanges(path, text);
+    return { path, text, free, size: free.reduce((n, [a, b]) => n + b - a + 1, 0) };
+  });
+  const BY_PATH = new Map(SOURCES.map((s) => [s.path, s] as const));
+  function textOf(path: string): string {
+    const src = BY_PATH.get(path);
+    if (src === undefined) throw new Error(`${path} is not a covered file`);
+    return src.text;
+  }
+  const breaks = (s: string): number => s.split('\n').length - 1;
+  /** aria-live="polite" in any quoting, spacing and letter case. */
+  const POLITE = /(?<![\w$-])aria-live\s*=\s*["'`]?\s*polite(?![\w$-])/gi;
+  /** Offset of the one aria-live that index.html may hold (on #status), with comments blanked. */
+  const LIVE_AT = blankComments('index.html', textOf('index.html')).search(/(?<![\w$-])aria-live(?![\w$-])/i);
+
+  it('the clean tree has no finding and holds exactly one aria-live="polite", on #status in index.html', () => {
+    for (const { path, text } of SOURCES) expect(scanRadioUi(path, text), path).toEqual([]);
+    const polite = SOURCES.flatMap(({ path, text }) => [...blankComments(path, text).matchAll(POLITE)].map((m) => ({ path, at: m.index })));
+    expect(polite.map((p) => p.path)).toEqual(['index.html']);
+    const at = polite[0]?.at ?? -1;
+    expect(at).toBe(LIVE_AT);
+    const code = blankComments('index.html', textOf('index.html'));
+    const startTag = code.slice(code.lastIndexOf('<', at), code.indexOf('>', at) + 1);
+    expect(startTag).toMatch(/^<[a-z][\w-]*\s(?:[^>]*\s)?id\s*=\s*(["']?)status\1[\s/>]/i);
+  });
+
+  /** The k-th free offset of a source. */
+  function freeOffset(src: Source, k: number): number {
+    let rest = k;
+    for (const [a, b] of src.free) {
+      if (rest <= b - a) return a + rest;
+      rest -= b - a + 1;
+    }
+    throw new Error(`${src.path} has no free offset ${k}`);
+  }
+  /** Where to plant: any covered file, at any free offset, or one time in four at a comment edge or an end of the file. */
+  const site = fc.oneof(...SOURCES.map((src) => fc.oneof(
+    { weight: 3, arbitrary: fc.integer({ min: 0, max: src.size - 1 }).map((k) => freeOffset(src, k)) },
+    { weight: 1, arbitrary: fc.constantFrom(...new Set(src.free.flat())) },
+  ).map((pos) => ({ path: src.path, pos }))));
+
+  // Token parts. White space goes only where the rule allows it (line breaks included), letter case varies only where
+  // the rule ignores case, and quotes vary as markup (double, single, none) or script (double, single, backtick) allows.
+  const ws = fc.constantFrom('', ' ', '  ', '\t', '\n', '\n  ');
+  const ws1 = fc.constantFrom(' ', '  ', '\t', '\n', '\n  ');
+  const attrQuote = fc.constantFrom('"', "'", '');
+  const jsQuote = fc.constantFrom('"', "'", '`');
+  const target = fc.constantFrom('el', 'document.body', "$('caption')", 'list.children[0]');
+  const html = fc.constantFrom("''", '"<b>x</b>"', 'text');
+  /** As written, lower case, upper case, or mixed letter by letter. */
+  const anyCase = (word: string): fc.Arbitrary<string> => fc.oneof(
+    fc.constantFrom(word, word.toLowerCase(), word.toUpperCase()),
+    fc.array(fc.boolean(), { minLength: word.length, maxLength: word.length })
+      .map((up) => [...word].map((c, i) => (up[i] === true ? c.toUpperCase() : c.toLowerCase())).join('')),
+  );
+
+  // R12.2: APIs that parse HTML or run code from a string.
+  const htmlProperty = (name: string): fc.Arbitrary<string> => fc.oneof(
+    fc.tuple(target, anyCase(name), ws, ws, html).map(([t, n, s1, s2, v]) => `${t}.${n}${s1}=${s2}${v};`),
+    fc.tuple(target, jsQuote, anyCase(name), html).map(([t, q, n, v]) => `${t}[${q}${n}${q}] = ${v};`),
+    fc.tuple(target, anyCase(name)).map(([t, n]) => `const markup = ${t}.${n};`),
+  );
+  const insertAdjacent = fc.tuple(target, anyCase('insertAdjacentHTML'), ws, jsQuote, html)
+    .map(([t, n, s, q, v]) => `${t}.${n}${s}(${q}beforeend${q}, ${v});`);
+  const documentWrite = (method: string): fc.Arbitrary<string> => fc.tuple(
+    fc.constantFrom('', 'window.', 'globalThis.'), anyCase('document'), ws, ws, anyCase(method),
+    fc.constantFrom('(ui().ending);', ' (text);', ';', '.call(document, text);'),
+  ).map(([p, d, s1, s2, m, rest]) => `${p}${d}${s1}.${s2}${m}${rest}`);
+  const evalCall = fc.tuple(fc.constantFrom('', 'window.', 'globalThis.', 'const result = '), ws, fc.constantFrom('code', '"1 + 1"', "'x'"))
+    .map(([p, s, arg]) => `${p}eval${s}(${arg});`);
+  // No token starts with Function: `new\s+Function` spans line breaks, so a `new` just before the planted text (as in
+  // `new Map`) would take that Function, and the finding would land on the line of the `new`.
+  const newFunction = fc.oneof(
+    fc.tuple(ws1, ws, jsQuote).map(([s1, s2, q]) => `const f = new${s1}Function${s2}(${q}a${q}, ${q}return a${q});`),
+    fc.tuple(ws, jsQuote).map(([s, q]) => `const g = Function${s}(${q}return this${q})();`),
+    ws1.map((s) => `export const F = new${s}Function;`),
+  );
+  const timerString = (name: string): fc.Arbitrary<string> => fc.tuple(
+    fc.constantFrom('', 'window.', 'globalThis.', 'self.'), ws, fc.constantFrom('', '?.'), ws, ws, jsQuote,
+    fc.constantFrom('go()', 'tick()', ''), fc.constantFrom('', ', 0', ', 1000'),
+  ).map(([p, s1, call, s2, s3, q, code, delay]) => `${p}${name}${s1}${call}${s2}(${s3}${q}${code}${q}${delay});`);
+
+  // R8.2: an assertive live region, an alert role, another aria-live.
+  const assertiveAttr = fc.tuple(anyCase('aria-live'), ws, ws, attrQuote, anyCase('assertive'))
+    .map(([n, s1, s2, q, v]) => `${n}${s1}=${s2}${q}${v}${q}`);
+  const assertive = fc.oneof(assertiveAttr, assertiveAttr.map((a) => `<div ${a}></div>`), assertiveAttr.map((a) => `<p id="note" class="status" ${a}>`));
+  const alertWord = anyCase('alert');
+  /** A role value that holds alert, alone or in a role list; only a quoted value can be a list. */
+  const roleList = fc.oneof(alertWord, alertWord.map((a) => `status ${a}`), alertWord.map((a) => `${a} log`));
+  const roleAttr = fc.oneof(
+    fc.tuple(anyCase('role'), ws, ws, fc.constantFrom('"', "'"), roleList).map(([r, s1, s2, q, v]) => `${r}${s1}=${s2}${q}${v}${q}`),
+    fc.tuple(anyCase('role'), ws, ws, alertWord).map(([r, s1, s2, v]) => `${r}${s1}=${s2}${v}`),
+  );
+  const roleAlert = fc.oneof(
+    roleAttr,
+    roleAttr.map((a) => `<p id="note" ${a}></p>`),
+    fc.tuple(target, jsQuote, anyCase('role'), ws, roleList).map(([t, q, r, s, v]) => `${t}.setAttribute(${q}${r}${q},${s}${q}${v}${q});`),
+    fc.tuple(target, ws, ws, jsQuote, roleList).map(([t, s1, s2, q, v]) => `${t}.role${s1}=${s2}${q}${v}${q};`),
+    fc.tuple(fc.constantFrom('', "'", '"'), roleList).map(([k, v]) => `const props = { ${k}role${k}: '${v}' };`),
+  );
+  const liveAttr = fc.tuple(anyCase('aria-live'), ws, ws, attrQuote, fc.constantFrom('polite', 'off', 'POLITE'))
+    .map(([n, s1, s2, q, v]) => `${n}${s1}=${s2}${q}${v}${q}`);
+  const anotherLive = fc.oneof(
+    liveAttr,
+    liveAttr.map((a) => `<p id="note" ${a}></p>`),
+    anyCase('aria-live').map((n) => `<div ${n}></div>`),
+    fc.tuple(target, jsQuote, anyCase('aria-live')).map(([t, q, n]) => `${t}.setAttribute(${q}${n}${q}, ${q}polite${q});`),
+    fc.tuple(target, anyCase('ariaLive')).map(([t, n]) => `${t}.${n} = 'polite';`),
+    fc.tuple(anyCase('aria-live'), ws, ws).map(([n, s1, s2]) => `[${n}${s1}=${s2}"polite"] { outline: none; }`),
+  );
+
+  // R12.3, R12.7: an http(s) URL on another origin (example domains, or the Repository_Link's path with more after it)
+  // in a src, an href, a CSS url() or an @import.
+  const url = fc.tuple(
+    fc.oneof(anyCase('https'), anyCase('http')),
+    fc.oneof(
+      fc.tuple(fc.stringMatching(/^[a-z][a-z0-9]{0,7}$/), fc.constantFrom('example.com', 'example.net', 'example.org')).map(([sub, domain]) => `${sub}.${domain}`),
+      fc.constant('github.com/hora-muerta/dead-air'),
+    ),
+    fc.stringMatching(/^[a-z0-9]{1,8}$/),
+    fc.constantFrom('.js', '.css', '.png', '.woff2', '.mp3', ''),
+  ).map(([scheme, host, name, ext]) => `${scheme}://${host}/${name}${ext}`);
+  const urlIn = (quote: fc.Arbitrary<string>, form: (u: string, q: string, s: string) => string): fc.Arbitrary<Plant> =>
+    fc.tuple(url, quote, ws).map(([u, q, s]) => ({ family: 'URL on another origin', token: form(u, q, s), want: `URL on another origin: ${u} (R12.3, R12.7)` }));
+  const crossOrigin = fc.oneof(
+    urlIn(attrQuote, (u, q, s) => `src${s}=${s}${q}${u}${q}`),
+    urlIn(attrQuote, (u, q) => `<script type="module" src=${q}${u}${q}></script>`),
+    urlIn(attrQuote, (u, q) => `<img src=${q}${u}${q} alt="" />`),
+    urlIn(attrQuote, (u, q, s) => `href${s}=${s}${q}${u}${q}`),
+    urlIn(attrQuote, (u, q) => `<link rel="stylesheet" href=${q}${u}${q} />`),
+    urlIn(jsQuote, (u, q) => `img.src = ${q}${u}${q};`),
+    urlIn(jsQuote, (u, q, s) => `link.setAttribute('href',${s}${q}${u}${q});`),
+    urlIn(attrQuote, (u, q, s) => `.cabinet { background: url(${s}${q}${u}${q}${s}); }`),
+    urlIn(fc.constantFrom('"', "'"), (u, q, s) => `@import${s || ' '}${q}${u}${q};`),
+    urlIn(attrQuote, (u, q, s) => `@import${s || ' '}url(${q}${u}${q}) screen;`),
+  );
+
+  // R9.8: a camera constraint.
+  const videoKey = fc.constantFrom('video', "'video'", '"video"');
+  const videoTrue = fc.oneof(
+    fc.tuple(videoKey, ws, ws).map(([k, s1, s2]) => `export const constraints = { audio: true, ${k}${s1}:${s2}true };`),
+    fc.tuple(videoKey, ws).map(([k, s]) => `${k}:${s}true,`),
+  );
+  /** A video member of the getUserMedia constraints: any value but false, or the shorthand property. */
+  const videoMember = fc.oneof(
+    fc.tuple(videoKey, ws, fc.constantFrom('true', '{}', "{ facingMode: 'user' }", '1', 'constraints')).map(([k, s, v]) => `${k}${s}: ${v}`),
+    fc.constant('video'),
+  );
+  const getUserMedia = fc.tuple(
+    fc.constantFrom('', 'navigator.mediaDevices.', 'navigator.mediaDevices?.'), anyCase('getUserMedia'), ws, fc.constantFrom('', '?.'), ws,
+    fc.constantFrom('', 'audio: true, '), videoMember, ws,
+  ).map(([p, name, s1, call, s2, audio, member, s3]) => `void ${p}${name}${s1}${call}(${s2}{ ${audio}${member}${s3}});`);
+
+  const SECOND_LIVE = 'a second aria-live';
+  const family = (name: string, want: string, token: fc.Arbitrary<string>): fc.Arbitrary<Plant> =>
+    token.map((t) => ({ family: name, token: t, want }));
+  /** One forbidden token from the design list, every family equally likely. */
+  const forbidden: fc.Arbitrary<Plant> = fc.oneof(
+    family('innerHTML', 'innerHTML (R12.2)', htmlProperty('innerHTML')),
+    family('outerHTML', 'outerHTML (R12.2)', htmlProperty('outerHTML')),
+    family('insertAdjacentHTML', 'insertAdjacentHTML (R12.2)', insertAdjacent),
+    family('document.write', 'document.write (R12.2)', documentWrite('write')),
+    family('document.writeln', 'document.writeln (R12.2)', documentWrite('writeln')),
+    family('eval(', 'eval (R12.2)', evalCall),
+    family('new Function', 'new Function (R12.2)', newFunction),
+    family('setTimeout string', 'a string first argument to setTimeout (R12.2)', timerString('setTimeout')),
+    family('setInterval string', 'a string first argument to setInterval (R12.2)', timerString('setInterval')),
+    family('aria-live="assertive"', 'aria-live="assertive" (R8.2)', assertive),
+    family('role="alert"', 'role="alert" (R8.2)', roleAlert),
+    family(SECOND_LIVE, 'aria-live outside index.html; #status is the only Live_Region (R8.2)', anotherLive),
+    crossOrigin,
+    family('video: true', 'camera: video: true (R9.8)', videoTrue),
+    family('getUserMedia({ video', 'camera: getUserMedia with a video constraint (R9.8)', getUserMedia),
+  );
+
+  it('a forbidden token planted outside the comments of any covered file is reported on its own lines', () => {
+    fc.assert(
+      fc.property(site, forbidden, ({ path, pos }, plant) => {
+        // index.html may hold one aria-live, so one planted there is a second one; elsewhere any aria-live is reported.
+        const secondInMarkup = path === 'index.html' && plant.family === SECOND_LIVE;
+        // Planted inside the name of that one aria-live, a token splits it, and the copy again holds only one.
+        fc.pre(!(secondInMarkup && LIVE_AT < pos && pos < LIVE_AT + 'aria-live'.length));
+        const text = textOf(path);
+        const planted = `\n${plant.token}\n`;
+        const copy = text.slice(0, pos) + planted + text.slice(pos);
+        const first = breaks(text.slice(0, pos)) + 2;
+        const lines = Array.from({ length: breaks(plant.token) + 1 }, (_, i) => first + i);
+        // When the token comes first, the aria-live of #status is the second one, and its line is the one reported.
+        if (secondInMarkup && LIVE_AT >= pos) lines.push(breaks(copy.slice(0, LIVE_AT + planted.length)) + 1);
+        const want = secondInMarkup ? 'a second aria-live; #status is the only Live_Region (R8.2)' : plant.want;
+        const found = scanRadioUi(path, copy);
+        const hit = found.some((f) => f.includes(want) && lines.some((l) => f.startsWith(`${path}:${l}: `)));
+        expect(hit, `${path} offset ${pos}, line ${first}: ${JSON.stringify(plant.token)} should give "${want}"; found:\n${found.join('\n')}`).toBe(true);
+      }),
+      { numRuns: 1000 },
+    );
   });
 });

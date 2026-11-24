@@ -499,7 +499,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 8.2, 9.8, 12.2, 12.3, 12.4, 12.7_
 
-  - [ ] 16.2 Write property test for the source scanner
+  - [x] 16.2 Write property test for the source scanner
     - In `test/radio-ui.hygiene.test.ts`: the clean tree reports nothing and holds exactly one `aria-live="polite"`;
       as a property, copies of real files with a generated forbidden token at a generated position are reported
     - Required, not optional: R12.7 asks for this check in the test suite

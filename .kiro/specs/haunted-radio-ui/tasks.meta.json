@@ -103,6 +103,10 @@
     "8.2 Write property test for the voice list": {
       "status": "passed",
       "lastRunTimestamp": 1795027101453
+    },
+    "16.2 Write property test for the source scanner": {
+      "status": "passed",
+      "lastRunTimestamp": 1795545614895
     }
   },
   "executionHistory": {
@@ -1012,6 +1016,16 @@
         "executionId": "518151ac-7ee1-4035-b2b8-1cacb926cd7a",
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795461293933
+      },
+      {
+        "executionId": "9626b82d-1eda-4f8d-9e5b-35fce27bdfb5",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795544439652
+      },
+      {
+        "executionId": "9626b82d-1eda-4f8d-9e5b-35fce27bdfb5",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795545857921
       }
     ]
   }
