@@ -4,11 +4,12 @@
 // Every step is an assertion. All failures are collected, a PASS/FAIL summary is printed, and the exit code is 1 when any
 // check fails, a step is not reached in time, or the whole run passes the hard deadline.
 // Browser checks of haunted-radio-ui (design.md, Testing Strategy): one aria-live element and no assertive or alert
-// (R8.2); the Tower lock's solved line and the ending text both in the #status history (R8.6); no CSP violation and no
-// request to another origin in any Station (R12.3 to R12.5); the Profile markers in no request, console message, page
-// URL or title (R11.2); Reduced_Motion emulated from before the Notice_Screen loads and switched during play (R7.1,
-// R7.3); nothing plays and no Intent before a start button (R10.1); the Dial while a clip plays and while the
-// Option_List is shown (R2.12); markup Game_Text shown literally and creating no element (R12.6).
+// (R8.2); the Tower lock's solved line and the ending text both in the #status history (R8.6); Enter on the Tower end
+// screen's "Tune to" button starts the Maze, with one Station text in #status and focus on the Game_Surface (R2.9,
+// R2.11); no CSP violation and no request to another origin in any Station (R12.3 to R12.5); the Profile markers in no
+// request, console message, page URL or title (R11.2); Reduced_Motion emulated from before the Notice_Screen loads and
+// switched during play (R7.1, R7.3); nothing plays and no Intent before a start button (R10.1); the Dial while a clip
+// plays and while the Option_List is shown (R2.12); markup Game_Text shown literally and creating no element (R12.6).
 // The instrumentation only observes: scripts that run before the page's own scripts record securitypolicyviolation
 // events, audio starts and the #status texts, and one push-to-talk session gets a stand-in for the browser's speech
 // service (headless Chrome recognizes nothing), so a recognized transcript with markup reaches main.ts. No file in src/
@@ -136,6 +137,9 @@ const TOWER = story('tower');
 const MAZE = story('maze');
 const BOOTH = story('booth');
 const narrationText = (w, nodeId) => w.nodes[nodeId].narration.en.transcript;
+/** A Station's English label as the Dial shows it (stationLabel in src/player/dial.ts): the frequency with one decimal,
+ *  a space, a middle dot (U+00B7), a space and the title. */
+const dialLabel = (w) => `${w.dial.toFixed(1)} \u00B7 ${w.title.en}`;
 
 // ---------- local test server: dist/ with the Caddyfile headers on every response ----------
 const TYPES = {
@@ -598,9 +602,12 @@ async function waitFor(name, test, ms = STEP_MS) {
   }
 }
 
-async function key(k, vk) {
+/** One key press: a keyDown, then a keyUp. With `text`, the keyDown also carries the character the key types, as a real
+ *  key press does: Chrome activates a focused button on Enter only then. */
+async function key(k, vk, text) {
   const base = { key: k, code: k, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
-  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...base });
+  const typed = text === undefined ? {} : { text, unmodifiedText: text };
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...base, ...typed });
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
@@ -643,6 +650,56 @@ async function tuneTo(id) {
   const at = await selectStation(id);
   check(`Dial: a click on #dial-${id} checks that radio`, at.checked === true, at.checked === null ? `#dial-${id} not found` : '');
   return at.captions;
+}
+
+/** Selects the next Station from the end screen as a keyboard player does: focus on the first #options button,
+ *  "Tune to <Station>", then Enter as real key events (R2.11). For playStation it returns `mark`, the caption count
+ *  from before the press, and `started`, the check to run once the Station's first scene plays (R2.9, R2.11). When
+ *  the button is missing or does not take focus, that check fails at once and no key is pressed; a wrong button text
+ *  fails it after the press. */
+async function pressTuneButton(world, label) {
+  const name = `End screen: Enter on the "${EN.nextStation}" button starts the ${label}, #status gets the Station text once, focus is on #surface (R2.9, R2.11)`;
+  const station = dialLabel(world);
+  const want = `${EN.nextStation} ${station}`;
+  stepName = `${label}: focus the end screen's "${EN.nextStation}" button`;
+  const at = await ev(`(() => {
+    const opts = document.getElementById('options');
+    const b = opts && !opts.hidden ? opts.querySelector('button') : null;
+    if (b) b.focus();
+    return {
+      text: b ? (b.textContent ?? '') : null,
+      focused: b !== null && document.activeElement === b,
+      status: window.__e2eStatus ? window.__e2eStatus.length : null,
+      captions: (window.__e2eCaptions ?? []).length,
+    };
+  })()`);
+  phase = world.id;
+  const button = `button ${at.text === null ? 'missing from #options' : JSON.stringify(at.text)} (want ${JSON.stringify(want)}), `
+    + `focused before the key press: ${at.focused ? 'yes' : 'no'}`;
+  if (!at.focused) {
+    check(name, false, `${button}; no key pressed`);
+    return { mark: at.captions, started: null };
+  }
+  stepName = `${label}: Enter on the "${EN.nextStation}" button`;
+  await key('Enter', 13, '\r');
+  const started = async (on) => {
+    stepName = name;
+    const after = await ev(`(() => {
+      const el = document.activeElement;
+      return {
+        status: window.__e2eStatus ? window.__e2eStatus.slice(${Number(at.status)}) : null,
+        focus: el ? (el.id || el.nodeName.toLowerCase()) : null,
+      };
+    })()`);
+    // A first scene can name the frequency too (the Maze's does), so only an entry with the whole label counts.
+    const named = (after.status ?? []).filter((t) => t.includes(station));
+    const entries = at.status === null || after.status === null ? 'the #status recorder is missing'
+      : `${after.status.map(statusEntry).join(', ') || 'no change'} (${named.length} with "${station}")`;
+    check(name, on && at.text === want && at.status !== null && after.status !== null && named.length === 1
+      && named[0].includes(EN.tuning) && after.focus === 'surface',
+      `${button}; #status since the press: ${entries}; active element: ${after.focus ?? 'none'}`);
+  };
+  return { mark: at.captions, started };
 }
 
 /** Waits until the Notice_Screen has rendered its texts. Navigation can destroy the context between polls. */
@@ -845,10 +902,14 @@ async function playTower() {
   await motionCheck('Reduced motion: the radio and its end screen run no animation or transition');
 }
 
-async function playStation(world, label, path, last) {
-  const mark = await tuneTo(world.id);
-  await waitFor(`${label}: the Dial is on the ${label} and its first scene plays`, (p) =>
+/** Plays one Station from its first scene to an ending. `tune(world, label)` selects the Station and returns `mark`,
+ *  the caption count from before the selection, so the first-scene check looks only at captions written after it,
+ *  and `started`, a check to run with that check's result, or null. The default is a click on the Dial radio. */
+async function playStation(world, label, path, last, tune = async () => ({ mark: await tuneTo(world.id), started: null })) {
+  const { mark, started } = await tune(world, label);
+  const on = await waitFor(`${label}: the Dial is on the ${label} and its first scene plays`, (p) =>
     p.station === world.id && p.checked === world.id && captionsSince(p, mark).includes(narrationText(world, world.startNodeId)));
+  if (started) await started(on);
   for (const [text, node] of path) {
     await say(text);
     await waitFor(`${label}: "${text}" leads to ${node}`, (p) => p.station === world.id && p.node === node);
@@ -933,7 +994,10 @@ async function finalPhase() {
 
 async function play() {
   await playTower();
-  await playStation(MAZE, 'Maze', [['go in', 'm_hall'], ['the right path', 'm_right'], ['follow the music', 'm_carousel'], ['the gate', 'm_gate']], 'four');
+  // The Maze starts from the Tower end screen's "Tune to" button, pressed with Enter; the Booth from a click on its
+  // Dial radio, on the Maze end screen.
+  await playStation(MAZE, 'Maze', [['go in', 'm_hall'], ['the right path', 'm_right'], ['follow the music', 'm_carousel'], ['the gate', 'm_gate']], 'four',
+    pressTuneButton);
   await playStation(BOOTH, 'Booth', [['the hallway', 'b_hall'], ['the booth', 'b_booth']], NAME);
   stepName = 'Profile storage';
   const stored = await ev(`({ profile: localStorage.getItem('deadair.profile'), session: JSON.stringify(Object.entries(sessionStorage)), cookie: document.cookie })`);
