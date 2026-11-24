@@ -491,7 +491,9 @@ Repository_Link is a plain link and is the only cross-origin navigation; it load
   (R1.5, R1.7, the same rule as today's code), then sets the knob from `s.intensity`.
 - `run(events)`: `routeEvents` then a `switch` over `UiEffect` that calls the Mixer, `announce`, `showOptions`,
   `showEnd`, `flourish`; collects `speak` events into one sentence for `speak()`.
-- `announce(text)`: the only writer of `#status` (the Live_Region), through `liveText` and `textContent`.
+- `announce(text)`: the only writer of `#status` (the Live_Region), through `liveText` and `textContent`. All `live`
+  texts of one step are written to `#status` once, joined in order by `joinLive` in `routing.ts`, so none is
+  overwritten (R8.3, R8.6).
 - Ending screen: `showEnd(next)` puts two native buttons in `#options`: "Tune to `stationLabel(next)`" (R2.11), and
   the existing "Play again" (restart). It removes the save. Focus stays where it is (**provisional, Open Question 13**).
 - `renderTexts()`: also sets the skip link text, the Dial labels from `stationLabel`, the credits labels, the

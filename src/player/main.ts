@@ -22,7 +22,7 @@ import { createFailureNotice, playSentence } from './sentence.ts';
 import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from './loading.ts';
 import { noticeText, startState, stationLabel, stationOrder, stepStation, tunePlan, type StationId } from './dial.ts';
 import { clampLevel, intensityIntent, knobText } from './intensity.ts';
-import { focusSurfaceAfter, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type FocusHolder, type RouteCtx, type UiEffect } from './routing.ts';
+import { focusSurfaceAfter, joinLive, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type FocusHolder, type RouteCtx, type UiEffect } from './routing.ts';
 import { bulletinName, parseProfile, PROFILE_KEY, profileField, serializeProfile, type Profile } from './profile.ts';
 import { CREDITS } from './credits.generated.ts';
 import { clearInert, CREDITS_BACKGROUND_IDS, setInertExcept } from './inert.ts';
@@ -376,16 +376,18 @@ function routeCtx(): RouteCtx {
   return { lang: s.lang, ui: UI[s.lang], exitLabel, nextStation: stepStation(DIAL, world.id, 1) };
 }
 
-/** Interprets the effects in order (R1.4, R1.12). Returns one segment group per `speak` effect and whether a
- *  `show_menu` effect put focus on the Dial. Decides nothing about the game. */
+/** Interprets the effects in order (R1.4, R1.12), with every `live` text of the batch in one Live_Region write.
+ *  Returns one segment group per `speak` effect and whether a `show_menu` effect put focus on the Dial. Decides
+ *  nothing about the game. */
 function interpret(effects: readonly UiEffect[]): { groups: Segment[][]; menuFocused: boolean } {
   const groups: Segment[][] = [];
+  const live: string[] = [];
   let menuFocused = false;
   for (const fx of effects) {
     switch (fx.kind) {
       case 'sync_scene': syncScene(); break; // before the next effect (R1.12)
       case 'speak': groups.push(segmentsOf(fx.event)); break;
-      case 'live': announce(fx.text); break;
+      case 'live': live.push(fx.text); break; // written once, below
       case 'cue': mixer.playCue(fx.cue); break;
       case 'options': showOptions(fx.items); break;
       case 'flourish': flourish(); break;
@@ -393,6 +395,13 @@ function interpret(effects: readonly UiEffect[]): { groups: Segment[][]; menuFoc
       case 'end': showEnd(fx.next); break;
     }
   }
+  // One write, the texts joined in s.events order (R8.3, R8.6). A write per text replaced each one with the next in
+  // the same task, and a screen reader reads only what the region holds afterwards (the lock's solved line was lost
+  // under the ending's text). A delayed second write was not used: no delay is known to be long enough, because when
+  // a polite region is read depends on the screen reader and on what it is saying, and the next step could still
+  // overwrite a text that waits. announce() keeps the re-announce of an identical text (R8.12).
+  const text = joinLive(live);
+  if (text !== null) announce(text);
   return { groups, menuFocused };
 }
 

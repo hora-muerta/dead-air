@@ -117,6 +117,19 @@ export function liveText(previous: string, next: string): string {
   return next.endsWith(NBSP) ? next.slice(0, -1) : next + NBSP;
 }
 
+/** Sentence punctuation at the end of a text, with any closing quotes or brackets after it. */
+const SENTENCE_END = /[.!?…:;]["'”’»)\]]*$/u;
+
+/** The `live` texts of one routed batch as the one text main.ts writes to the Live_Region, or null when there is none
+ *  (R8.3, R8.6). The texts keep their order and are joined with a single space; each is trimmed and blank ones are
+ *  skipped. A text that is followed by another and does not end with sentence punctuation gets a period, so the two
+ *  are read as two sentences. A single text comes back unchanged apart from the trim. */
+export function joinLive(texts: readonly string[]): string | null {
+  const parts = texts.map((t) => t.trim()).filter((t) => t !== '');
+  if (parts.length === 0) return null;
+  return parts.map((t, i) => (i < parts.length - 1 && !SENTENCE_END.test(t) ? `${t}.` : t)).join(' ');
+}
+
 export interface TickGate {
   radioShown: boolean; clipPlaying: boolean; noticeOpen: boolean; creditsOpen: boolean;
   listening: boolean; hasState: boolean; ended: boolean;

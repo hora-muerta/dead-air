@@ -4,13 +4,15 @@
 // Every step is an assertion. All failures are collected, a PASS/FAIL summary is printed, and the exit code is 1 when any
 // check fails, a step is not reached in time, or the whole run passes the hard deadline.
 // Browser checks of haunted-radio-ui (design.md, Testing Strategy): one aria-live element and no assertive or alert
-// (R8.2); no CSP violation and no request to another origin in any Station (R12.3 to R12.5); the Profile markers in no
-// request, console message, page URL or title (R11.2); Reduced_Motion emulated from before the Notice_Screen loads and
-// switched during play (R7.1, R7.3); nothing plays and no Intent before a start button (R10.1); the Dial while a clip
-// plays and while the Option_List is shown (R2.12); markup Game_Text shown literally and creating no element (R12.6).
-// The instrumentation only observes: a script that runs before the page's own scripts records securitypolicyviolation
-// events and audio starts, and one push-to-talk session gets a stand-in for the browser's speech service (headless
-// Chrome recognizes nothing), so a recognized transcript with markup reaches main.ts. No file in src/ or story/ changes.
+// (R8.2); the Tower lock's solved line and the ending text both in the #status history (R8.6); no CSP violation and no
+// request to another origin in any Station (R12.3 to R12.5); the Profile markers in no request, console message, page
+// URL or title (R11.2); Reduced_Motion emulated from before the Notice_Screen loads and switched during play (R7.1,
+// R7.3); nothing plays and no Intent before a start button (R10.1); the Dial while a clip plays and while the
+// Option_List is shown (R2.12); markup Game_Text shown literally and creating no element (R12.6).
+// The instrumentation only observes: scripts that run before the page's own scripts record securitypolicyviolation
+// events, audio starts and the #status texts, and one push-to-talk session gets a stand-in for the browser's speech
+// service (headless Chrome recognizes nothing), so a recognized transcript with markup reaches main.ts. No file in src/
+// or story/ changes.
 /* global process, setTimeout, clearTimeout, fetch, WebSocket, URL, console */
 import { Buffer } from 'node:buffer';
 import { spawn, spawnSync } from 'node:child_process';
@@ -397,6 +399,20 @@ const INSTRUMENT = `(() => {
   }
 })();`;
 
+/** Runs before the page's own scripts, like INSTRUMENT. __e2eStatus gets the text of #status (the Live_Region) after
+ *  every change in it, for the whole run, the U+00A0 re-announce toggles included (R8.6, R8.12). The observer watches
+ *  the document from before #status is parsed and keeps only changes inside #status. It reads the text when its
+ *  callback runs, after the synchronous code that made the change, so a text that the same code replaced at once
+ *  leaves no entry: a screen reader does not get to read it either. */
+const WATCH_STATUS = `(() => {
+  const history = [];
+  Object.defineProperty(window, '__e2eStatus', { value: history, configurable: true });
+  new MutationObserver((records) => {
+    const st = document.getElementById('status');
+    if (st && records.some((r) => st.contains(r.target))) history.push(st.textContent ?? '');
+  }).observe(document, { childList: true, characterData: true, subtree: true });
+})();`;
+
 /** Records every element added under #app, except the ones main.ts adds by design: the #options buttons (Option_List
  *  and end screen) and the list items of #controls-list and #credits-voices (R12.6). */
 const WATCH_APP = `(() => {
@@ -697,6 +713,30 @@ async function liveCheck(name) {
     `radio shown: ${r.radio}; aria-live: ${r.live.join(', ') || 'none'}; assertive or alert: ${r.loud.join(', ') || 'none'}; implicit live roles: ${r.implicit.join(', ') || 'none'}`);
 }
 
+/** An entry of the #status history for a check detail: U+00A0 shown as [nbsp], a long text cut in the middle so that
+ *  its start and its end (where a re-announce toggle goes) both show. */
+const statusEntry = (t) => {
+  const s = t.replace(/\u00A0/g, '[nbsp]');
+  return JSON.stringify(s.length > 120 ? `${s.slice(0, 70)} ... ${s.slice(-40)}` : s);
+};
+
+/** R8.3, R8.6: each text of `want` is in the #status history from entry `from` on, in the order given. A text may
+ *  share an entry with the next one, since main.ts writes all the texts of one step at once. */
+async function statusOrderCheck(name, from, want) {
+  stepName = name;
+  const history = await ev(`window.__e2eStatus ? window.__e2eStatus.slice(${Number(from)}) : null`);
+  const all = (history ?? []).join('\n');
+  let ok = history !== null;
+  let at = 0;
+  for (const t of want) {
+    const i = ok ? all.indexOf(t, at) : -1;
+    ok = i >= 0;
+    if (ok) at = i + t.length;
+  }
+  return check(name, ok, history === null ? 'the #status recorder is missing'
+    : `looked for ${want.map((t) => JSON.stringify(t)).join(' then ')}; #status since then: ${history.map(statusEntry).join(', ') || 'no change'}`);
+}
+
 /** R10.1: on the Notice_Screen, before a start button, no audio file is requested, nothing plays, no save is written
  *  (every step writes one) and the caption stays empty. */
 async function nothingBeforeStart() {
@@ -742,10 +782,12 @@ async function setup() {
   for (const domain of ['Network', 'Runtime', 'Log', 'Page']) await page.send(`${domain}.enable`);
   // A fresh game every run: a save or Profile left by an earlier run in the same profile folder would change the path.
   await page.send('Storage.clearDataForOrigin', { origin: ORIGIN, storageTypes: 'local_storage' });
-  // Before the page loads: Reduced_Motion on from the first paint (R7.1), and the observers of INSTRUMENT.
+  // Before the page loads: Reduced_Motion on from the first paint (R7.1), and the observers of INSTRUMENT and
+  // WATCH_STATUS.
   stepName = 'emulate Reduced_Motion and instrument the page';
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH_STATUS });
 }
 
 async function playTower() {
@@ -792,8 +834,14 @@ async function playTower() {
   mark = (await probe()).captions.length;
   await say('one two');
   await waitFor('Tower: a wrong code keeps the door shut', (p) => p.node === 'f1_lobby' && !ended(p) && captionsSince(p, mark).includes(lock.wrong.en.transcript));
+  stepName = 'Tower: read the #status history';
+  const statusMark = await ev('window.__e2eStatus ? window.__e2eStatus.length : 0');
   await say('seven three');
   await waitFor(`Tower: the run ends (end screen with "${EN.again}")`, (p) => p.station === 'tower' && ended(p));
+  // The right code gives the lock's solved line and the escape ending's narration in one step (R8.3, R8.6).
+  const escapeStart = narrationText(TOWER, 'end_escape').split(' ').slice(0, 4).join(' ');
+  await statusOrderCheck("Live_Region: the lock's solved line and the ending text both reach #status (R8.6)", statusMark,
+    [lock.solved.en.transcript, escapeStart]);
   await motionCheck('Reduced motion: the radio and its end screen run no animation or transition');
 }
 

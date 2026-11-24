@@ -5,6 +5,7 @@ import { CREDITS } from '../src/player/credits.generated.ts';
 import { renderCredits } from '../tools/gen-credits.ts';
 import { clearInert, setInertExcept } from '../src/player/inert.ts';
 import { UI } from '../src/player/i18n.ts';
+import { joinLive } from '../src/player/routing.ts';
 import { WebAudioSpatialMixer } from '../src/adapters/web-audio-mixer.ts';
 import { installFakeAudio, type FakeContext, type FakeSource } from './contract/fake-audio.ts';
 
@@ -241,5 +242,26 @@ describe('menu UI_String names the arrow keys, not Tab (haunted-radio-ui task 1.
     const menu: string = UI[lang as keyof typeof UI].menu;
     expect(menu).toMatch(arrows);
     expect(menu).not.toMatch(/\btab\b/i);
+  });
+});
+
+describe('joinLive: one Live_Region text per routed batch (haunted-radio-ui task 14.3 follow-up; R8.3, R8.6)', () => {
+  it('keeps the texts in order, joined with a single space', () => {
+    expect(joinLive(['Two beeps, and the lock gives.', 'You push the door.', '¿Me lo repites?'])).toBe(
+      'Two beeps, and the lock gives. You push the door. ¿Me lo repites?',
+    );
+  });
+
+  it('gives null for an empty list and for blank texts only', () => {
+    expect(joinLive([])).toBeNull();
+    expect(joinLive(['', '  '])).toBeNull();
+  });
+
+  it('adds ". " after a text without final punctuation; a single or last text stays as it is', () => {
+    expect(joinLive(['Options. 1: the front door', 'Say that again?'])).toBe('Options. 1: the front door. Say that again?');
+    expect(joinLive(['Say that again?', 'Your options: 1. the stairs'])).toBe('Say that again? Your options: 1. the stairs');
+    expect(joinLive(['Your options: 1. the stairs'])).toBe('Your options: 1. the stairs');
+    // A colon, or a closing quote after the punctuation, already ends the text.
+    expect(joinLive(['Your options:', 'She said "Run."', 'There are no exits.'])).toBe('Your options: She said "Run." There are no exits.');
   });
 });
