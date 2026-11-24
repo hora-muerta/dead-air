@@ -4,6 +4,7 @@ import { copyrightLine, creditLine, voiceRows } from '../src/player/credits.ts';
 import { CREDITS } from '../src/player/credits.generated.ts';
 import { renderCredits } from '../tools/gen-credits.ts';
 import { clearInert, setInertExcept } from '../src/player/inert.ts';
+import { UI } from '../src/player/i18n.ts';
 import { WebAudioSpatialMixer } from '../src/adapters/web-audio-mixer.ts';
 import { installFakeAudio, type FakeContext, type FakeSource } from './contract/fake-audio.ts';
 
@@ -226,5 +227,19 @@ describe('Credits_Screen inert background (haunted-radio-ui task 14.7, Open Ques
     const radio = { inert: true };
     clearInert(setInertExcept(credits, [skip, credits, notice, radio]));
     expect([credits.inert, skip.inert, notice.inert, radio.inert]).toEqual([false, false, false, true]);
+  });
+});
+
+describe('menu UI_String names the arrow keys, not Tab (haunted-radio-ui task 1.1, task 18 review; R2.3, R2.4, R2.10)', () => {
+  // The Dial is a radio group: the arrow keys pick the Station and Tab leaves the group.
+  // One pattern per locale. A locale in UI with no pattern here fails, so a new locale must add one.
+  const ARROW_WORD: Readonly<Record<string, RegExp>> = { en: /arrow/i, es: /flecha/i };
+
+  it.each(Object.keys(UI))('%s: menu names the arrow keys and does not mention Tab', (lang) => {
+    const arrows = ARROW_WORD[lang];
+    if (!arrows) throw new Error(`locale "${lang}" in UI has no arrow-key pattern in this test`);
+    const menu: string = UI[lang as keyof typeof UI].menu;
+    expect(menu).toMatch(arrows);
+    expect(menu).not.toMatch(/\btab\b/i);
   });
 });
