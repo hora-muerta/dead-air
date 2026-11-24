@@ -525,7 +525,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
     - Append one line to `docs/kiro-journal.md`
     - _Requirements: 2.12, 7.1, 7.3, 8.2, 10.1, 11.2, 12.3, 12.4, 12.5, 12.6_
 
-- [ ] 18. Update `docs/a11y-manual-test.md` for the Radio_UI
+- [x] 18. Update `docs/a11y-manual-test.md` for the Radio_UI
   - Follow design.md, Testing Strategy, Manual: update the steps for the single Live_Region (`#status`; the step that
     says the caption is read by the live region)
   - Add Dial steps: a `fieldset` of radio inputs, arrow keys change Station, wrap-around at both ends

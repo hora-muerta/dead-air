@@ -1046,6 +1046,18 @@
         "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
         "timestamp": 1795547728764
       }
+    ],
+    "18. Update `docs/a11y-manual-test.md` for the Radio_UI": [
+      {
+        "executionId": "9626b82d-1eda-4f8d-9e5b-35fce27bdfb5",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795547754934
+      },
+      {
+        "executionId": "9626b82d-1eda-4f8d-9e5b-35fce27bdfb5",
+        "chatSessionId": "sess_8a1a1995-0e8e-4a0c-81c8-9fd003ff7f35",
+        "timestamp": 1795548988550
+      }
     ]
   }
 }
