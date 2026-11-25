@@ -61,7 +61,7 @@ Station titles in `story/*.json`.
    press Left Arrow (switch to focus mode first if needed, as in step 11) to tune to 88.3 · The Tower. The Tower
    starts again from the top floor, as on the first start, because the end screen removed its save.
 8. Tab to the game surface. Press H for help, R to repeat, L to switch language. Each is announced.
-9. Press an unknown key and then say nonsense twice (if voice is available): numbered options appear and are read.
+9. Say nonsense twice (if voice is available): numbered options appear and are read.
 10. Change the intensity knob with arrow keys: its value is read as mild, tense or dread.
 11. Press Shift+Tab until the screen reader reads the dial: the group "Station" and the radio button
     "88.3 · The Tower", checked, 1 of 3. The dial is a `fieldset` with a legend and three radio buttons in
