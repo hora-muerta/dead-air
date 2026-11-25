@@ -535,7 +535,7 @@ Mixer, knob and Retry examples). The first task that writes a file creates it; l
   - Append one line to `docs/kiro-journal.md`
   - _Requirements: 8.2, 8.3, 2.1, 2.3, 2.4, 2.11, 13.1, 13.2, 13.3, 13.4, 13.7, 13.12_
 
-- [ ] 17. Final checkpoint
+- [x] 17. Final checkpoint
   - Depends on task 0 (the Windows test fixes must be done first) and on task 18 (manual test document)
   - Run `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run validate:world` and
     `npm.cmd run check:content`; all must pass. Ensure all tests pass, ask the user if questions arise.
