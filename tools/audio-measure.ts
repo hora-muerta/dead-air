@@ -19,9 +19,25 @@ export function measureLufs(file: string): number {
   return Number(m[1]);
 }
 
+/** True peak (dBTP) via ffmpeg ebur128. Digital silence gives -Infinity. */
+export function measureTruePeak(file: string): number {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-af', 'ebur128=peak=true:framelog=quiet', '-f', 'null', '-'], { encoding: 'utf8' });
+  const m = [...r.stderr.matchAll(/Peak:\s+(-inf|-?\d+(?:\.\d+)?) dBFS/g)].pop();
+  if (!m) throw new Error(`could not measure true peak of ${file}`);
+  return m[1] === '-inf' ? -Infinity : Number(m[1]);
+}
+
 export function measureDuration(file: string): number {
   const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
   return Number(out.trim());
+}
+
+/** Sample rate (Hz) of the first audio stream. */
+export function measureSampleRate(file: string): number {
+  const out = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', file], { encoding: 'utf8' });
+  const sr = Number(out.trim());
+  if (!Number.isInteger(sr) || sr <= 0) throw new Error(`could not read the sample rate of ${file}`);
+  return sr;
 }
 
 const CHAIN = 'highpass=f=80,lowpass=f=9500,acompressor=threshold=0.09:ratio=2.5:attack=8:release=180';

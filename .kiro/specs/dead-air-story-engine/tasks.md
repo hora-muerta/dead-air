@@ -193,7 +193,7 @@ Requirements 1 to 10 read "Station" as "World" and "scene" as "node" (see the sc
   - [ ] 7.3 Implement the Stability gate
     - `tools/sfx/stability-gate.ts`: refuse to use any Stability AI model unless `docs/terms-accepted.json` records a human acceptance with date and name
     - _Requirements: 6.4_
-  - [ ] 7.4 Implement the loop cutter
+  - [x] 7.4 Implement the loop cutter
     - `tools/sfx/loop.ts`: cut ambience to 30 to 60 s with a crossfade at the seam using the ffmpeg wrapper; reject lengths outside the range; apply the loudness check
     - _Requirements: 6.3, 11.1_
   - [x] 7.5 Add per-world impulse responses
