@@ -8,9 +8,17 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+/* Author display rules (#radio, #options, #credits) must never override the hidden attribute. */
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 18px/1.5 Georgia, 'Times New Roman', serif; }
-.skip { position: absolute; left: -9999px; }
-.skip:focus { left: 1rem; top: 1rem; background: var(--bg); color: var(--focus); padding: .5rem; z-index: 10; }
+
+/* Skip link: off screen until it has focus, then visible at the top left (R8.7). */
+.skip { position: absolute; left: -9999px; top: 1rem; }
+.skip:focus, .skip:focus-visible {
+  left: 1rem; z-index: 10; background: var(--bg); color: var(--focus);
+  padding: .5rem .8rem; border: 1px solid var(--focus); border-radius: 8px;
+}
+
 main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; }
 h1 { font-weight: normal; letter-spacing: .08em; color: var(--amber); font-size: 1.6rem; text-align: center; }
 #notice { max-width: 36rem; }
@@ -30,9 +38,30 @@ summary { cursor: pointer; color: var(--ink); }
 
 #radio { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 1rem; }
 .cabinet { border: 1px solid var(--line); border-radius: 18px; padding: 1rem; background: radial-gradient(ellipse at top, #1a130c, #0b0907 70%); }
-.dial { position: relative; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
-.dial .label { color: var(--dim); margin-right: .5rem; }
-.needle { position: absolute; bottom: -1px; left: var(--needle, 10%); width: 2px; height: 1.2rem; background: var(--amber); transition: left .6s ease; }
+
+/* Dial: a fieldset of three radio inputs in frequency order (R2.1, R2.2). */
+.dial {
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem;
+  margin: 0; padding: 0 0 1rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+}
+.dial legend { color: var(--dim); padding: 0; margin-bottom: .5rem; }
+.dial label {
+  display: flex; align-items: center; gap: .5rem; margin: 0; min-height: 44px; padding: .4rem .6rem;
+  background: #14100b; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+}
+.dial label:has(input:checked) { border-color: var(--amber); color: var(--amber); }
+.dial input[type=radio] { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--amber); cursor: pointer; }
+.dial input[type=radio]:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Needle: decorative, one position per selected Station, centred under its column (R2.14, R7.6). */
+.needle {
+  position: absolute; bottom: -1px; left: calc((100% - 1rem) / 6); width: 2px; height: 1.2rem; margin-left: -1px;
+  background: var(--amber); pointer-events: none; transition: left .6s ease;
+}
+.dial[data-station="tower"] .needle { left: calc((100% - 1rem) / 6); }
+.dial[data-station="maze"] .needle { left: 50%; }
+.dial[data-station="booth"] .needle { left: calc(100% - (100% - 1rem) / 6); }
+
 .knobs { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; padding-top: 1rem; }
 .knobs label { color: var(--dim); }
 input[type=range] { accent-color: var(--amber); width: 8rem; min-height: 44px; }
@@ -42,17 +71,29 @@ input[type=range] { accent-color: var(--amber); width: 8rem; min-height: 44px; }
   touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
 }
 #surface:focus-visible { outline-offset: -3px; }
-.glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, rgba(232,163,61,.10), transparent 45%); animation: breathe 6s ease-in-out infinite; }
-body.listening .glow { background: radial-gradient(circle at 50% 60%, rgba(232,163,61,.28), transparent 50%); }
-@keyframes breathe { 50% { opacity: .55; } }
+
+/* Tube glow: rests at opacity .6 (same look as before), breathes slowly, and the lock_open flourish
+   is one rise to opacity 1 and one return within 800 ms, played once (R7.4, R7.5). */
+.glow {
+  position: absolute; inset: 0; opacity: .6;
+  background: radial-gradient(circle at 50% 60%, rgba(232,163,61,.16), transparent 45%);
+  animation: breathe 6s ease-in-out infinite;
+}
+body.listening .glow { background: radial-gradient(circle at 50% 60%, rgba(232,163,61,.46), transparent 50%); }
+@keyframes breathe { 50% { opacity: .33; } }
+.glow.flourish { animation: flourish 800ms ease-in-out 0s 1 normal none; animation-iteration-count: 1; }
+@keyframes flourish {
+  0% { opacity: .6; }
+  50% { opacity: 1; }
+  100% { opacity: .6; }
+}
+
+/* Visualizer canvas: decorative, ignores pointer input (R5.4, R5.5). */
+.radar { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+
 #caption { min-height: 4.5em; font-size: 1.15rem; color: var(--ink); margin: 0; }
 .status { color: var(--dim); font-size: .9rem; margin: 0; }
 #options { display: flex; flex-direction: column; gap: .5rem; }
-
-@media (prefers-reduced-motion: reduce) {
-  .glow { animation: none; }
-  .needle { transition: none; }
-}
 
 fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
 legend { color: var(--ink); padding: 0 .4rem; }
@@ -61,3 +102,23 @@ input[type=text] { font: inherit; width: 100%; background: #14100b; color: var(-
 #say-form { justify-content: stretch; align-items: end; }
 #say-form label { flex-basis: 100%; }
 #say-form input { flex: 1; }
+
+/* Credits_Screen: plain, dark and warm; no motion of its own (R13). */
+#credits {
+  width: 100%; max-width: 40rem; padding: 1.5rem; background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 18px;
+}
+#credits h2 { margin-top: 0; font-weight: normal; letter-spacing: .06em; font-size: 1.4rem; color: var(--amber); }
+#credits h3 { font-weight: normal; font-size: 1.05rem; color: var(--ink); margin: 1.25rem 0 .4rem; }
+#credits p, #credits li { color: var(--ink); }
+#credits-line { margin-bottom: .25rem; }
+#credits-copyright, #credits-license { color: var(--dim); }
+#credits a { color: var(--amber); text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
+#credits a:hover, #credits a:focus-visible { color: var(--focus); }
+#credits-repo { display: inline-block; padding: .4rem 0; min-height: 44px; }
+#credits ul { margin: 0; padding-left: 1.2rem; }
+#credits li { margin: .25rem 0; }
+#credits-close { margin-top: 1.25rem; }
+
+/* One global block: no animation and no transition anywhere while Reduced_Motion is on (R7.1, R7.6). */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0s !important; } }

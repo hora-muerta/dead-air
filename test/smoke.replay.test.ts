@@ -73,8 +73,9 @@ describe('Replay_Bundle and Browser_Voice (voice-mcp R1.9, R13.3)', () => {
     const using = Object.keys(files).filter((p) => /speechSynthesis|SpeechSynthesisUtterance/.test(files[p]!));
     expect(using).toEqual([join('src', 'adapters', 'web-audio-mixer.ts')]);
     expect(files[using[0]!]!.match(/speechSynthesis\.speak\(/g)).toHaveLength(1);
-    // The only other use is cancel(), which stops speech and sends nothing anywhere.
-    const others = (files[using[0]!]!.match(/speechSynthesis\.(?!speak\()\w+/g) ?? []).filter((m) => m !== 'speechSynthesis.cancel' && m !== 'speechSynthesis.getVoices');
+    // The other uses read or control speech already started (cancel, pause, resume and the state flags); they send nothing anywhere.
+    const allowed = ['cancel', 'getVoices', 'pause', 'resume', 'speaking', 'pending', 'paused'].map((w) => `speechSynthesis.${w}`);
+    const others = (files[using[0]!]!.match(/speechSynthesis\.(?!speak\()\w+/g) ?? []).filter((m) => !allowed.includes(m));
     expect(others).toEqual([]);
   });
   it('in dist (if present), the bundle speaks with the Browser_Voice from one call site', () => {

@@ -71,15 +71,26 @@ describe('Property 20: utterances route to the lock only when nothing else match
 describe('Property 21: the live guide never receives a lock answer or the player name (rule 2, privacy)', () => {
   it('request body has neither', async () => {
     await fc.assert(
-      fc.asyncProperty(arbLockedWorld, arbLang, fc.stringMatching(/^[A-Za-z]{3,12}$/), async ({ world, lockNodeId, code }, lang, name) => {
+      // "zq" marker: absent from the utterance, the lang values and every allowed intent id, so JSON key names cannot match.
+      fc.asyncProperty(arbLockedWorld, arbLang, fc.stringMatching(/^[A-Za-z]{3,12}$/).map((s) => 'zq' + s), async ({ world, lockNodeId, code }, lang, name) => {
         const bodies: string[] = [];
         const spy: typeof fetch = async (_u, init) => { bodies.push(String(init?.body ?? '')); return new Response('{"intent":"none"}'); };
         const m = new LiveLlmMapper('https://guide.test/guide', spy);
         await m.map('please tell me how to get out of here', world.nodes[lockNodeId]!, lang, new AbortController().signal);
         for (const b of bodies) {
-          expect(b.includes(code)).toBe(false);
-          expect(b.toLowerCase().includes(name.toLowerCase()) && !'please tell me how to get out of here'.includes(name.toLowerCase())).toBe(false);
-          expect(Object.keys(JSON.parse(b)).sort()).toEqual(['allowedIntents', 'lang', 'utterance']);
+          const body = JSON.parse(b) as { utterance: unknown; lang: unknown; allowedIntents: unknown };
+          expect(Object.keys(body).sort()).toEqual(['allowedIntents', 'lang', 'utterance']);
+          expect(Array.isArray(body.allowedIntents)).toBe(true);
+          const values: unknown[] = [body.utterance, body.lang];
+          for (const entry of body.allowedIntents as unknown[]) {
+            if (typeof entry === 'object' && entry !== null) values.push(...Object.values(entry));
+            else values.push(entry);
+          }
+          for (const v of values) {
+            if (typeof v !== 'string') continue;
+            expect(v.includes(code)).toBe(false);
+            expect(v.toLowerCase().includes(name.toLowerCase())).toBe(false);
+          }
         }
       }),
       { numRuns: 60 },
@@ -100,5 +111,41 @@ describe('answer and name helpers', () => {
     expect(sanitizeName('  José   María  ')).toBe('José María');
     expect(sanitizeName('')).toBeNull();
     expect(sanitizeName('x'.repeat(100))!.length).toBe(40);
+  });
+  it('sanitizeName is idempotent on known edge cases', () => {
+    const cases = [
+      '가<ᆨ', // stripping leaves a syllable and a final jamo that NFC composes
+      'e\u0301', // decomposed accent keeps the accent
+      '\u0958', // NFC decomposes it into a letter and a mark
+      'x'.repeat(39) + '\u{1F600}', // emoji is stripped
+      'x'.repeat(39) + '\u{1D400}', // cut at 40 would split the astral letter
+      'x'.repeat(39) + ' y', // cut at 40 would end on a space
+    ];
+    for (const raw of cases) expect(sanitizeName(sanitizeName(raw))).toBe(sanitizeName(raw));
+    expect(sanitizeName('가<ᆨ')).toBe('\uAC01');
+    expect(sanitizeName('e\u0301')).toBe('\u00E9');
+    expect(sanitizeName('x'.repeat(39) + '\u{1D400}')).toBe('x'.repeat(39));
+    expect(sanitizeName('x'.repeat(39) + ' y')).toBe('x'.repeat(39));
+  });
+  it('sanitizeName is idempotent and keeps its output contract for any string', () => {
+    const tricky = fc.constantFrom('가', '\u1100', '\u1161', '\u11A8', '<', ' ', '\t', '\u00A0', 'e', '\u0301', '\u0958', '\u{1D400}', '\u{1F600}', '\uD835', '-', "'");
+    const arbRaw = fc.oneof(
+      fc.string({ unit: fc.oneof(tricky, fc.constantFrom('x', 'y')), maxLength: 60 }),
+      fc.string({ unit: 'binary', maxLength: 60 }),
+      fc.string({ unit: 'grapheme', maxLength: 60 }),
+      fc.string({ unit: fc.integer({ min: 0, max: 0xffff }).map((c) => String.fromCharCode(c)), maxLength: 60 }),
+    );
+    fc.assert(
+      fc.property(arbRaw, (raw) => {
+        const once = sanitizeName(raw);
+        expect(sanitizeName(once)).toBe(once);
+        if (once === null) return;
+        expect(once.length).toBeLessThanOrEqual(40);
+        expect(once).toMatch(/^[\p{L}\p{N}'-]([\p{L}\p{N}'-]| (?! ))*$/u);
+        expect(once).toBe(once.trim());
+        expect(once).toBe(once.normalize('NFC'));
+      }),
+      { numRuns: 500 },
+    );
   });
 });

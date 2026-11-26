@@ -14,5 +14,12 @@ export interface SpatialMixer {
   /** 'radio': band-limited 300-3400 Hz with static (the host inside the radio); 'behind': the voice sits behind your head. */
   setNarrationStyle(style: 'radio' | 'behind'): void;
   suspend(): void;
+  /** Undoes suspend(); playback continues from where it stopped (Req 13.11). */
+  resume(): void;
+  /** Pauses the Browser_Voice (the live name line) only if it is speaking or pending and not already paused; returns
+   *  whether it paused. False where the browser has no voice (R13.9, R13.11). */
+  pauseVoice(): boolean;
+  /** Resumes the Browser_Voice; a no-op where the browser has no voice (R13.11). */
+  resumeVoice(): void;
   dispose(): void;
 }

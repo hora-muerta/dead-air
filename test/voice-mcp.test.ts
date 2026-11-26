@@ -2,10 +2,11 @@
 // Later tasks (4.4, 5.4, 6.3) append their own top-level describe blocks below.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clipFile } from '../src/engine/assets.ts';
 import type { Line, ManifestEntry } from '../src/engine/types.ts';
@@ -121,9 +122,20 @@ const BUILD = join(REPO, 'tools/build-audio.ts');
 
 interface Run { code: number | null; stdout: string; stderr: string }
 
+/**
+ * Copy of `env` without the editor's debugger auto-attach variables. Under an editor terminal they make every child
+ * node process try to attach to the debugger, which can hang a test until its timeout.
+ */
+function withoutDebugEnv(env: NodeJS.ProcessEnv): Record<string, string | undefined> {
+  const copy: Record<string, string | undefined> = { ...env };
+  delete copy.NODE_OPTIONS;
+  delete copy.VSCODE_INSPECTOR_OPTIONS;
+  return copy;
+}
+
 function run(cwd: string, args: string[], env: Record<string, string> = {}, nodeArgs: string[] = []): Promise<Run> {
   return new Promise((done, fail) => {
-    const childEnv: Record<string, string | undefined> = { ...process.env, ZONOS3_ACCESS_TOKEN: '', ZONOS3_URL: 'http://127.0.0.1:9', ...env };
+    const childEnv: Record<string, string | undefined> = { ...withoutDebugEnv(process.env), ZONOS3_ACCESS_TOKEN: '', ZONOS3_URL: 'http://127.0.0.1:9', ...env };
     if (!('BUILD_AUDIO_FAIL_AT' in env)) delete childEnv.BUILD_AUDIO_FAIL_AT; // an empty value would count as step 0
     const child = spawn(process.execPath, [...nodeArgs, BUILD, ...args], {
       cwd,
@@ -140,14 +152,17 @@ function run(cwd: string, args: string[], env: Record<string, string> = {}, node
 }
 const lastJson = (r: Run): Record<string, unknown> => JSON.parse(r.stdout.trim().split('\n').pop()!) as Record<string, unknown>;
 
-/** Relative path -> sha1 of every file under `root`. Compares two states of the temp copy. */
+/** Path of `p` relative to `root`, with forward slashes on every platform. */
+const relPosix = (root: string, p: string): string => relative(root, p).split(sep).join('/');
+
+/** Relative path (forward slashes) -> sha1 of every file under `root`. Compares two states of the temp copy. */
 function snapshot(root: string): Map<string, string> {
   const out = new Map<string, string>();
   const walk = (d: string): void => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else out.set(relative(root, p), createHash('sha1').update(readFileSync(p)).digest('hex'));
+      else out.set(relPosix(root, p), createHash('sha1').update(readFileSync(p)).digest('hex'));
     }
   };
   walk(root);
@@ -159,7 +174,7 @@ const changedPaths = (a: Map<string, string>, b: Map<string, string>): string[] 
 const jsonText = (v: unknown, nl = true): string => JSON.stringify(v, null, 2) + (nl ? '\n' : '');
 const readManifestFile = (root: string): ManifestEntry[] => JSON.parse(readFileSync(join(root, 'public/audio/manifest.json'), 'utf8')) as ManifestEntry[];
 
-describe('voice-mcp build-audio (task 4.4)', () => {
+describe('voice-mcp build-audio (task 4.4)', { timeout: 30_000 }, () => {
   let root: string;
   let lines: Line[];
   const byId = (id: string): Line => lines.find((l) => l.id === id)!;
@@ -203,7 +218,7 @@ describe('voice-mcp build-audio (task 4.4)', () => {
     lines = catalog(root);
   });
   afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
   describe('--line', () => {
@@ -268,11 +283,12 @@ const append = fs.appendFileSync;
 fs.renameSync = (a, b) => { append(${JSON.stringify(log)}, a + '>' + b + '\\n'); return rename(a, b); };
 syncBuiltinESMExports();
 `);
-      const r = await run(root, ['--engine', 'fake', '--line', SYS_LINE], {}, ['--import', hook]);
+      // --import takes a URL: a bare Windows absolute path (C:\...) is read as scheme "c:".
+      const r = await run(root, ['--engine', 'fake', '--line', SYS_LINE], {}, ['--import', pathToFileURL(hook).href]);
       expect(r.code, r.stdout + r.stderr).toBe(0);
       const targets = readFileSync(log, 'utf8').trim().split('\n')
         .filter((l) => l.split('>')[0]!.endsWith('.tmp'))
-        .map((l) => relative(root, l.split('>')[1]!));
+        .map((l) => relPosix(root, l.split('>')[1]!));
       expect(targets).toEqual(['public/audio/sys/bulletin_stinger.es.mp3', 'public/audio/manifest.json', 'story/system-lines.json', 'audio-cache/index.json']);
     });
 
@@ -304,13 +320,18 @@ syncBuiltinESMExports();
 
     it('a gate failure leaves no file in public/audio', async () => {
       seed([WORLD_LINE]);
-      const bin = join(root, 'bin');
-      mkdirSync(bin);
-      // ffprobe is used only to read the duration: report 95 s, over the 90 s limit.
-      writeFileSync(join(bin, 'ffprobe'), '#!/bin/sh\necho 95\n');
-      chmodSync(join(bin, 'ffprobe'), 0o755);
+      // The duration read (ffprobe format=duration) reports 95 s, over the 90 s limit. A preload in the child replaces
+      // only that call, so it works on every platform (a fake `ffprobe` shell script on PATH cannot run on Windows).
+      const hook = join(root, 'ffprobe-95.mjs');
+      writeFileSync(hook, `import cp from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+const execFileSync = cp.execFileSync;
+cp.execFileSync = (file, args, ...rest) =>
+  file === 'ffprobe' && Array.isArray(args) && args.includes('format=duration') ? '95\\n' : execFileSync(file, args, ...rest);
+syncBuiltinESMExports();
+`);
       const before = snapshot(root);
-      const r = await run(root, ['--engine', 'fake', '--line', WORLD_LINE], { PATH: `${bin}:${process.env.PATH}` });
+      const r = await run(root, ['--engine', 'fake', '--line', WORLD_LINE], {}, ['--import', pathToFileURL(hook).href]);
       expect(r.code).toBe(1);
       const out = lastJson(r) as { ok: boolean; code: string; reasons: string[] };
       expect(out.ok).toBe(false);
@@ -454,7 +475,7 @@ const callTool = (id: number, name: string, args: unknown): string => rpc(id, 't
 function session(cwd: string, input: (string | Buffer)[], serverFile: string = SERVER): Promise<{ replies: Reply[]; stdout: string; ms: number }> {
   return new Promise((done, fail) => {
     const t0 = Date.now();
-    const child = spawn(process.execPath, [serverFile], { cwd, env: { PATH: process.env.PATH ?? '' }, stdio: ['pipe', 'pipe', 'ignore'] });
+    const child = spawn(process.execPath, [serverFile], { cwd, env: withoutDebugEnv({ PATH: process.env.PATH ?? '' }), stdio: ['pipe', 'pipe', 'ignore'] });
     let stdout = '';
     child.stdout.on('data', (d: Buffer) => { stdout += d.toString(); });
     child.on('error', fail);
@@ -470,7 +491,7 @@ function session(cwd: string, input: (string | Buffer)[], serverFile: string = S
 const byId = (replies: Reply[], id: unknown): Reply => replies.find((r) => r.id === id)!;
 const toolBody = (r: Reply): Record<string, unknown> => r.result!.structuredContent as Record<string, unknown>;
 
-describe('voice-mcp server (task 5.4)', () => {
+describe('voice-mcp server (task 5.4)', { timeout: 30_000 }, () => {
   const temps: string[] = [];
   const tempDir = (name: string): string => {
     const d = mkdtempSync(join(tmpdir(), `voice-mcp-${name}-`));
@@ -478,7 +499,7 @@ describe('voice-mcp server (task 5.4)', () => {
     return d;
   };
   afterEach(() => {
-    for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
+    for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
   describe('JSON-RPC', () => {
@@ -1248,12 +1269,12 @@ describe('voice-mcp lifecycle and render_line (task 6.3)', () => {
   });
 
   // ---- render_line through the server, on a temp copy of the fixtures
-  describe('render_line tool (server with an injected renderer)', () => {
+  describe('render_line tool (server with an injected renderer)', { timeout: 30_000 }, () => {
     const LINE = 'station/bulletin_intro/en'; // long text, shared by two worlds
     const temps: string[] = [];
     let root: string;
     afterEach(() => {
-      for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
+      for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     });
     beforeEach(() => {
       root = mkdtempSync(join(tmpdir(), 'voice-mcp-render-'));

@@ -28,9 +28,16 @@ export function containsAnswer(utterance: string, answer: string): boolean {
   return false;
 }
 
-/** Player names are short free text: strip anything that is not a letter, digit, space, hyphen or apostrophe. */
+/**
+ * Player names are short free text: strip anything that is not a letter, digit, space, hyphen or apostrophe.
+ * Idempotent: sanitizeName(sanitizeName(x)) === sanitizeName(x).
+ */
 export function sanitizeName(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const clean = raw.normalize('NFC').replace(/[^\p{L}\p{N} '-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  // NFC first so a decomposed "José" keeps its accent. Stripping can leave jamo that compose ("가<ᆨ" -> "각"),
+  // so normalize again. Composition only shortens text, so the 40-unit cut comes after it.
+  let clean = raw.normalize('NFC').replace(/[^\p{L}\p{N} '-]/gu, '').replace(/\s+/g, ' ').trim().normalize('NFC').slice(0, 40);
+  if (/[\uD800-\uDBFF]$/.test(clean)) clean = clean.slice(0, -1); // the cut split a surrogate pair
+  clean = clean.trim(); // the cut can end on a space
   return clean.length >= 1 ? clean : null;
 }

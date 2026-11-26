@@ -11,6 +11,11 @@ import { createFailureNotice, playSentence, type SentenceDeps } from '../src/pla
 import { WebAudioSpatialMixer, type NarrationSource } from '../src/adapters/web-audio-mixer.ts';
 import { exitLabelKey, optionNumberKey } from '../src/engine/assets.ts';
 import { UI } from '../src/player/i18n.ts';
+import { INTENSITY_CEILING, clampLevel, intensityIntent, knobText } from '../src/player/intensity.ts';
+import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from '../src/player/loading.ts';
+import { focusSurfaceAfter, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type RouteCtx, type TickGate } from '../src/player/routing.ts';
+import { FADE_MS, MARK_COLOUR, MAX_DISTANCE_M, RING_COLOUR, blipMarks, fadeMarks, paintRadar, type Mark, type RadarContext } from '../src/player/visualizer.ts';
+import type { RadarBlip } from '../src/engine/radar.ts';
 import type { Lang, World } from '../src/engine/types.ts';
 
 const worlds = ['tower', 'maze', 'booth'].map((w) => parseWorld(readFileSync(`story/${w}.json`, 'utf8')));
@@ -89,19 +94,113 @@ describe('keyboard and gestures (Req 3.2, 13.1)', () => {
   });
 });
 
-// WCAG relative luminance contrast (Req 5.2). Palette from src/player/style.css.
+// WCAG relative luminance contrast (Req 5.2; haunted-radio-ui R6.4, R8.1, R8.9). Every colour comes from src/player/style.css.
 function lum(hex: string): number {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 }
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
 
-describe('palette contrast >= 4.5:1 (Req 5.2)', () => {
-  const css = readFileSync('src/player/style.css', 'utf8');
-  const v = (name: string) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))![1]!;
-  for (const fg of ['ink', 'dim', 'amber', 'focus']) {
-    it(`${fg} on bg`, () => { expect(ratio(v(fg), v('bg'))).toBeGreaterThanOrEqual(4.5); });
-    it(`${fg} on button bg`, () => { expect(ratio(v(fg), '#14100b')).toBeGreaterThanOrEqual(4.5); });
+/** style.css as selector -> declarations. Comments stripped; rules inside @media or @keyframes are read as plain rules. */
+function cssRules(css: string): Map<string, Record<string, string>> {
+  const rules = new Map<string, Record<string, string>>();
+  for (const [, sel = '', body = ''] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const key = sel.trim().replace(/\s+/g, ' ');
+    const decls = rules.get(key) ?? {};
+    for (const d of body.split(';')) {
+      const i = d.indexOf(':');
+      if (i > 0) decls[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+    }
+    rules.set(key, decls);
+  }
+  return rules;
+}
+
+describe('palette contrast from style.css (Req 5.2, R6.4, R8.1, R8.9)', () => {
+  const rules = cssRules(readFileSync('src/player/style.css', 'utf8'));
+  const decl = (sel: string, prop: string): string => {
+    const v = rules.get(sel)?.[prop];
+    if (v === undefined) throw new Error(`style.css has no "${sel} { ${prop} }"`);
+    return v;
+  };
+  const solid = (token: string): string => {
+    const m = /^var\((--[\w-]+)\)$/.exec(token);
+    if (m) return solid(decl(':root', m[1]!));
+    if (/^#[0-9a-f]{3}$/i.test(token)) return `#${[...token.slice(1)].map((c) => c + c).join('')}`.toLowerCase();
+    if (/^#[0-9a-f]{6}$/i.test(token)) return token.toLowerCase();
+    throw new Error(`not a solid colour: ${token}`);
+  };
+  /** The colours a value paints: one for a solid colour, every stop for a gradient (its darkest and lightest points). */
+  const colours = (value: string): string[] => {
+    const found = value.match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|var\(--[\w-]+\)/g) ?? [];
+    if (found.length === 0) throw new Error(`no colour in "${value}"`);
+    return found.map(solid);
+  };
+
+  // Text surfaces, each read from the rule that paints it.
+  const BG: Record<string, string> = {
+    page: 'html, body', // body, Notice_Screen, Caption_Area, Option_List area, say form
+    skip: '.skip:focus, .skip:focus-visible',
+    button: 'button', // every button, including the Option_List and credits close button
+    textInput: 'input[type=text]',
+    cabinet: '.cabinet', // radial gradient behind the Dial legend and the knob labels
+    dialTile: '.dial label',
+    surface: '#surface',
+    credits: '#credits',
+  };
+  const bg = (key: string): string[] => colours(decl(BG[key]!, 'background'));
+
+  // Every rule in style.css that sets a text colour, with the surface it sits on.
+  const TEXT: [selector: string, bgKey: string][] = [
+    ['html, body', 'page'], ['h1', 'page'], ['#notice p', 'page'], ['details', 'page'], ['summary', 'page'],
+    ['legend', 'page'], ['label', 'page'], ['.status', 'page'], ['#caption', 'page'],
+    ['.skip:focus, .skip:focus-visible', 'skip'],
+    ['button', 'button'], ['button.primary', 'button'], ['button[aria-pressed=true], button[aria-checked=true]', 'button'],
+    ['button[aria-disabled=true]', 'button'],
+    ['input[type=text]', 'textInput'],
+    ['.dial legend', 'cabinet'], ['.knobs label', 'cabinet'],
+    ['.dial label', 'dialTile'], ['.dial label:has(input:checked)', 'dialTile'],
+    ['#credits', 'credits'], ['#credits h2', 'credits'], ['#credits h3', 'credits'], ['#credits p, #credits li', 'credits'],
+    ['#credits-copyright, #credits-license', 'credits'], ['#credits a', 'credits'],
+    ['#credits a:hover, #credits a:focus-visible', 'credits'],
+  ];
+  const lowest = (fgs: string[], bgs: string[]) => Math.min(...fgs.flatMap((f) => bgs.map((b) => ratio(f, b))));
+  const label = (fgs: () => string[], bgs: () => string[]) => {
+    try { return `${fgs().join('/')} on ${bgs().join('/')} = ${lowest(fgs(), bgs()).toFixed(2)}:1`; } catch (e) { return (e as Error).message; }
+  };
+  const assertAtLeast = (fgs: string[], bgs: string[], min: number, what: string) => {
+    for (const f of fgs) for (const b of bgs) expect(ratio(f, b), `${what}: ${f} on ${b}`).toBeGreaterThanOrEqual(min);
+  };
+
+  for (const fg of ['--ink', '--dim', '--amber', '--focus']) {
+    for (const key of ['page', 'button']) {
+      it(`${fg} on ${key}: ${label(() => [solid(`var(${fg})`)], () => bg(key))}`, () => {
+        assertAtLeast([solid(`var(${fg})`)], bg(key), 4.5, fg);
+      });
+    }
+  }
+
+  for (const [sel, key] of TEXT) {
+    it(`text "${sel}" on ${key}: ${label(() => colours(decl(sel, 'color')), () => bg(key))}`, () => {
+      assertAtLeast(colours(decl(sel, 'color')), bg(key), 4.5, sel);
+    });
+  }
+
+  it('every rule in style.css that sets a text colour is in the checked list', () => {
+    const listed = new Set(TEXT.map(([sel]) => sel));
+    const unlisted = [...rules].filter(([sel, d]) => d.color !== undefined && !listed.has(sel)).map(([sel]) => sel);
+    expect(unlisted).toEqual([]);
+  });
+
+  const outlines = [...rules].filter(([, d]) => d.outline !== undefined && /#|var\(/.test(d.outline)).map(([sel, d]) => [sel, colours(d.outline!)] as const);
+  it('the global :focus-visible outline is drawn in --focus', () => {
+    expect(colours(decl(':focus-visible', 'outline'))).toEqual([solid('var(--focus)')]);
+    expect(outlines.length).toBeGreaterThan(0);
+  });
+  for (const key of Object.keys(BG)) {
+    it(`focus outline on ${key}: ${label(() => [...new Set(outlines.flatMap(([, c]) => c))], () => bg(key))}`, () => {
+      for (const [sel, c] of outlines) assertAtLeast(c, bg(key), 3, `${sel} outline`);
+    });
   }
 });
 
@@ -356,5 +455,284 @@ describe('createFailureNotice', () => {
     expect(retry.hidden).toBe(true);
     n.onMissing();
     expect(out).toEqual(['m', 'm']);
+  });
+});
+
+describe('intensity knob logic (haunted-radio-ui task 3.1)', () => {
+  it('clampLevel gives the nearest level, NaN to 1', () => {
+    expect(INTENSITY_CEILING).toBe(3);
+    expect([NaN, -Infinity, -2, 0, 1.4, 1.5, 2, 2.6, 3, 7, Infinity].map(clampLevel)).toEqual([1, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3]);
+  });
+
+  it('intensityIntent is null with no state or no change, else one set_intensity', () => {
+    expect(intensityIntent(2, null)).toBeNull();
+    expect(intensityIntent(2.2, { intensity: 2 })).toBeNull();
+    expect(intensityIntent(9, { intensity: 1 })).toEqual({ type: 'set_intensity', level: 3 });
+  });
+
+  it('knobText reads intensityText in the given locale', () => {
+    expect(knobText(1, 'en')).toBe(UI.en.intensityText[0]);
+    expect(knobText(3, 'es')).toBe(UI.es.intensityText[2]);
+  });
+});
+
+describe('Loading_State reducer (haunted-radio-ui task 4.1)', () => {
+  const run = (inputs: LoadingInput[], from: LoadingModel = initialLoading) => {
+    let m = from;
+    const kinds: string[][] = [];
+    for (const i of inputs) {
+      const r = loadingStep(m, i);
+      m = r.model;
+      kinds.push(r.effects.map((e) => e.kind));
+    }
+    return { m, kinds };
+  };
+
+  it('first start: one static on the trigger, the text only after 500 ms of silence, ended by onStart', () => {
+    const { m, kinds } = run([
+      { kind: 'trigger', reason: 'first_start' },
+      { kind: 'sentence_start' },
+      { kind: 'delay500', id: 2 },
+      { kind: 'delay500', id: 2 },
+      { kind: 'started', id: 2 },
+    ]);
+    expect(kinds).toEqual([['play_static'], ['watch_id', 'arm_timer'], ['loading_text'], [], []]);
+    expect(m.active).toBeNull();
+    expect(m.watch).toBeNull();
+  });
+
+  it('station: static and text on the trigger, no second text at 500 ms', () => {
+    const { kinds } = run([{ kind: 'trigger', reason: 'station' }, { kind: 'sentence_start' }, { kind: 'delay500', id: 2 }]);
+    expect(kinds).toEqual([['play_static', 'loading_text'], ['watch_id', 'arm_timer'], []]);
+  });
+
+  it('a silent sentence with no Loading_State opens one; a sentence that starts in time gets nothing', () => {
+    const slow = run([{ kind: 'sentence_start' }, { kind: 'delay500', id: 1 }]);
+    expect(slow.kinds).toEqual([['watch_id', 'arm_timer'], ['play_static', 'loading_text']]);
+    expect(slow.m.active?.reason).toBe('sentence');
+    const fast = run([{ kind: 'sentence_start' }, { kind: 'started', id: 1 }, { kind: 'delay500', id: 1 }]);
+    expect(fast.kinds).toEqual([['watch_id', 'arm_timer'], [], []]);
+  });
+
+  it('a new trigger ends the prior Loading_State and drops its watch; stale ids emit nothing', () => {
+    const { m, kinds } = run([
+      { kind: 'trigger', reason: 'first_start' },
+      { kind: 'sentence_start' },
+      { kind: 'trigger', reason: 'retry' },
+      { kind: 'delay500', id: 2 },
+      { kind: 'missing', id: 2 },
+    ]);
+    expect(kinds).toEqual([['play_static'], ['watch_id', 'arm_timer'], ['play_static'], [], []]);
+    expect(m.active).toEqual({ id: 3, reason: 'retry', textShown: false });
+    expect(m.watch).toBeNull();
+  });
+
+  it('missing for the current watch ends the Loading_State and does not mutate the input model', () => {
+    const before = run([{ kind: 'trigger', reason: 'retry' }, { kind: 'sentence_start' }]).m;
+    const copy = structuredClone(before);
+    const r = loadingStep(before, { kind: 'missing', id: 2 });
+    expect(r.effects).toEqual([]);
+    expect(r.model.active).toBeNull();
+    expect(before).toEqual(copy);
+  });
+});
+
+describe('markSentenceStarts (haunted-radio-ui task 4.2)', () => {
+  it('flattens in order and marks only the first item of each non-empty group', () => {
+    expect(markSentenceStarts([['a', 'b'], [], ['c'], ['d', 'e', 'f']])).toEqual([
+      { item: 'a', first: true },
+      { item: 'b', first: false },
+      { item: 'c', first: true },
+      { item: 'd', first: true },
+      { item: 'e', first: false },
+      { item: 'f', first: false },
+    ]);
+  });
+
+  it('returns an empty list for no groups or only empty groups', () => {
+    expect(markSentenceStarts([])).toEqual([]);
+    expect(markSentenceStarts([[], []])).toEqual([]);
+  });
+});
+
+describe('routeEvents (haunted-radio-ui task 5.1)', () => {
+  const labels: Record<string, string> = { stairs: 'the stairs', door: '<b>door</b> & "hall"' };
+  const ctx = (lang: Lang): RouteCtx => ({ lang, ui: UI[lang], nextStation: 'maze', exitLabel: (id) => labels[id] ?? id });
+
+  it('follows the routing table in event order and skips unknown values', () => {
+    const events: unknown[] = [
+      { kind: 'set_scene', nodeId: 'n1' },
+      { kind: 'play_narration', ref: 'r1' },
+      { kind: 'bogus' },
+      null,
+      { kind: 'announce', text: '<script>x</script>' },
+      { kind: 'reask' },
+      { kind: 'offer_options', exitIds: ['stairs', 'door'] },
+      { kind: 'play_cue', cue: 'bump' },
+      { kind: 'lock_open', lockId: 'l' },
+      { kind: 'show_menu' },
+      { kind: 'ending', endingId: 'e', escaped: true },
+    ];
+    const out = routeEvents(events, ctx('en'));
+    expect(out.map((e) => e.kind)).toEqual([
+      'sync_scene', 'speak', 'live', 'speak', 'live', 'speak', 'options', 'live', 'cue', 'flourish', 'live', 'show_menu', 'end',
+    ]);
+    expect(out[1]).toEqual({ kind: 'speak', event: events[1] });
+    expect(out[2]).toEqual({ kind: 'live', text: '<script>x</script>' });
+    expect(out[4]).toEqual({ kind: 'live', text: UI.en.reask });
+    expect(out[6]).toEqual({ kind: 'options', items: [
+      { n: 1, exitId: 'stairs', label: '1. the stairs' },
+      { n: 2, exitId: 'door', label: '2. <b>door</b> & "hall"' },
+    ] });
+    expect(out[7]).toEqual({ kind: 'live', text: `${UI.en.optionsLive} 1. the stairs, 2. <b>door</b> & "hall"` });
+    expect(out[10]).toEqual({ kind: 'live', text: UI.en.menu });
+    expect(out[12]).toEqual({ kind: 'end', endingId: 'e', escaped: true, next: 'maze' });
+  });
+
+  it('clarify lists every candidate label in the current locale', () => {
+    const out = routeEvents([{ kind: 'clarify', candidates: ['go:door', 'global:ayuda', 'advance'] }], ctx('es'));
+    expect(out[0]).toEqual({ kind: 'live', text: `${UI.es.clarify} <b>door</b> & "hall" o ayuda o advance` });
+    expect(out[1]?.kind).toBe('speak');
+  });
+});
+
+describe('routing gates (haunted-radio-ui task 5.2)', () => {
+  it('liveText re-announces an identical text by toggling a trailing U+00A0', () => {
+    expect(liveText('a', 'b')).toBe('b');
+    expect(liveText('a', 'a')).toBe('a\u00A0');
+    expect(liveText('a\u00A0', 'a')).toBe('a');
+    expect(liveText('a\u00A0', 'a\u00A0')).toBe('a');
+    expect(liveText('', '')).toBe('\u00A0');
+  });
+
+  it('shouldTick is true only with every gate open, and listening blocks it', () => {
+    const open: TickGate = { radioShown: true, clipPlaying: false, noticeOpen: false, creditsOpen: false, listening: false, hasState: true, ended: false };
+    expect(shouldTick(open)).toBe(true);
+    for (const k of Object.keys(open) as (keyof TickGate)[]) expect(shouldTick({ ...open, [k]: !open[k] })).toBe(false);
+  });
+
+  it('focusSurfaceAfter skips tick and player-held focus', () => {
+    expect(focusSurfaceAfter('tick', 'surface', false)).toBe(false);
+    expect(focusSurfaceAfter('go', 'surface', true)).toBe(true);
+    expect(focusSurfaceAfter('go', 'options', true)).toBe(false);
+    expect(focusSurfaceAfter('answer', 'say', true)).toBe(false);
+    expect(focusSurfaceAfter('repeat', 'end', true)).toBe(false);
+    expect(focusSurfaceAfter('menu', 'credits', true)).toBe(false);
+    expect(focusSurfaceAfter('go', 'options', false)).toBe(true);
+    expect(focusSurfaceAfter('advance', 'other', true)).toBe(true);
+  });
+
+  it('optionKeyIntent maps keys 1 to 9 only', () => {
+    const shown = Array.from({ length: 12 }, (_, i) => `x${i + 1}`);
+    expect(optionKeyIntent(shown, 1)).toEqual({ type: 'go', exitId: 'x1' });
+    expect(optionKeyIntent(shown, 9)).toEqual({ type: 'go', exitId: 'x9' });
+    expect(optionKeyIntent(shown, 10)).toBeNull();
+    expect(optionKeyIntent(shown, 0)).toBeNull();
+    expect(optionKeyIntent(['a', 'b'], 3)).toBeNull();
+    expect(optionKeyIntent([], 1)).toBeNull();
+  });
+
+  it('sayText trims, gives null when blank and caps at 120', () => {
+    expect(sayText('')).toBeNull();
+    expect(sayText(' \t\n\u00A0')).toBeNull();
+    expect(sayText('  open the door  ')).toBe('open the door');
+    expect(sayText(` ${'a'.repeat(130)} `)).toBe('a'.repeat(120));
+  });
+});
+
+describe('Visualizer core (haunted-radio-ui task 7.1)', () => {
+  const blip = (id: string, azimuthDeg: number, distance: number, gain: number): RadarBlip =>
+    ({ id, soundRef: 's', azimuthDeg, elevationDeg: 30, distance, gain, moving: false });
+
+  it('blipMarks places ahead at top, right at +x, behind at bottom, and clamps radius and gain', () => {
+    expect(MAX_DISTANCE_M).toBe(12);
+    const [ahead, right, behind, far] = blipMarks([blip('a', 0, 6, 0), blip('r', 90, 12, 1), blip('b', 180, 3, 0.5), blip('f', -90, 50, 7)]);
+    expect(ahead!.x).toBeCloseTo(0); expect(ahead!.y).toBeCloseTo(-0.5); expect(ahead!.alpha).toBeCloseTo(0.25);
+    expect(right!.x).toBeCloseTo(1); expect(right!.y).toBeCloseTo(0); expect(right!.alpha).toBeCloseTo(0.85);
+    expect(behind!.x).toBeCloseTo(0); expect(behind!.y).toBeCloseTo(0.25); expect(behind!.alpha).toBeCloseTo(0.55);
+    expect(far!.x).toBeCloseTo(-1); expect(far!.alpha).toBeCloseTo(0.85);
+    expect(blipMarks([])).toEqual([]);
+  });
+
+  it('fadeMarks steps alpha by at most dtMs / FADE_MS, fades absent marks out and drops them at 0', () => {
+    expect(FADE_MS).toBe(400);
+    const target: Mark[] = [{ id: 'a', x: 0.1, y: 0.2, alpha: 0.85 }];
+    const f1 = fadeMarks([], target, 100, false);
+    expect(f1).toEqual([{ id: 'a', x: 0.1, y: 0.2, alpha: 0.25 }]);
+    const f2 = fadeMarks(f1, target, 1000, false);
+    expect(f2[0]!.alpha).toBeCloseTo(0.85);
+    const gone1 = fadeMarks(f2, [], 200, false);
+    expect(gone1).toHaveLength(1); expect(gone1[0]!.alpha).toBeCloseTo(0.35); expect(gone1[0]!.x).toBe(0.1);
+    expect(fadeMarks(gone1, [], 200, false)).toEqual([]);
+    expect(fadeMarks(f1, target, -5, false)).toEqual(f1);
+  });
+
+  it('fadeMarks with reduced motion returns the target as is', () => {
+    const prev: Mark[] = [{ id: 'old', x: 0, y: 0, alpha: 0.5 }];
+    const target: Mark[] = [{ id: 'a', x: 0.3, y: -0.4, alpha: 0.85 }];
+    expect(fadeMarks(prev, target, 16, true)).toEqual(target);
+  });
+});
+
+describe('paintRadar (haunted-radio-ui task 7.2)', () => {
+  type Draw = { op: 'stroke' | 'fill'; x: number; y: number; r: number; alpha: number; colour: string };
+  const fakeContext = () => {
+    const draws: Draw[] = [];
+    let clears = 0;
+    let path: { x: number; y: number; r: number } | null = null;
+    const g: RadarContext = {
+      fillStyle: '', strokeStyle: '', lineWidth: 0, globalAlpha: 1,
+      clearRect: () => { clears++; },
+      beginPath: () => { path = null; },
+      arc: (x, y, r) => { path = { x, y, r }; },
+      fill: () => { draws.push({ op: 'fill', ...path!, alpha: g.globalAlpha, colour: String(g.fillStyle) }); },
+      stroke: () => { draws.push({ op: 'stroke', ...path!, alpha: g.globalAlpha, colour: String(g.strokeStyle) }); },
+    };
+    return { g, draws, clears: () => clears };
+  };
+  // A real 2D context satisfies the minimal interface (compile-time check only).
+  const asRadar = (c: CanvasRenderingContext2D): RadarContext => c;
+  void asRadar;
+
+  it('an empty list clears and draws only the ring, in the fixed ring colour', () => {
+    const f = fakeContext();
+    paintRadar(f.g, 200, 100, []);
+    expect(f.clears()).toBe(1);
+    expect(f.draws).toHaveLength(1);
+    const ring = f.draws[0]!;
+    expect(ring.op).toBe('stroke'); expect(ring.colour).toBe(RING_COLOUR);
+    expect(ring.x).toBe(100); expect(ring.y).toBe(50); expect(ring.r).toBeGreaterThan(0); expect(ring.r).toBeLessThan(50);
+    expect(ring.alpha).toBeLessThan(1);
+  });
+
+  it('draws one glow and one dot per mark at its position and alpha, glow dimmer than the dot', () => {
+    const f = fakeContext();
+    paintRadar(f.g, 100, 100, [{ id: 'a', x: 1, y: 0, alpha: 0.85 }, { id: 'b', x: 0, y: -0.5, alpha: 0.3 }]);
+    const fills = f.draws.filter((d) => d.op === 'fill');
+    expect(fills).toHaveLength(4);
+    const ringR = f.draws[0]!.r;
+    const [glowA, dotA, glowB, dotB] = fills;
+    expect(dotA!.x).toBeCloseTo(50 + ringR); expect(dotA!.y).toBeCloseTo(50); expect(dotA!.alpha).toBeCloseTo(0.85);
+    expect(dotB!.x).toBeCloseTo(50); expect(dotB!.y).toBeCloseTo(50 - ringR / 2); expect(dotB!.alpha).toBeCloseTo(0.3);
+    expect(glowA!.alpha).toBeLessThan(dotA!.alpha); expect(glowA!.r).toBeGreaterThan(dotA!.r);
+    expect(glowB!.alpha).toBeLessThan(dotB!.alpha);
+    for (const d of fills) expect(d.colour).toBe(MARK_COLOUR);
+    expect(f.g.globalAlpha).toBe(1);
+  });
+
+  it('is deterministic: the same marks give the same calls', () => {
+    const marks: Mark[] = [{ id: 'a', x: 0.2, y: 0.4, alpha: 0.5 }];
+    const f1 = fakeContext(); const f2 = fakeContext();
+    paintRadar(f1.g, 120, 80, marks); paintRadar(f2.g, 120, 80, marks);
+    expect(f2.draws).toEqual(f1.draws);
+  });
+
+  it('skips zero-alpha and non-finite marks, and draws nothing but a clear on a zero-size canvas', () => {
+    const f = fakeContext();
+    paintRadar(f.g, 100, 100, [{ id: 'z', x: 0, y: 0, alpha: 0 }, { id: 'n', x: Number.NaN, y: 0, alpha: 0.5 }]);
+    expect(f.draws).toHaveLength(1);
+    const e = fakeContext();
+    paintRadar(e.g, 0, 100, [{ id: 'a', x: 0, y: 0, alpha: 0.5 }]);
+    expect(e.clears()).toBe(1); expect(e.draws).toEqual([]);
   });
 });
