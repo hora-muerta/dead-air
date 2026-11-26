@@ -788,9 +788,11 @@ string with a non-whitespace character, it returns the trimmed text cut to 120 c
 ### Property 26: Focus returns to the Game_Surface
 
 *For any* Intent type and focus holder, `focusSurfaceAfter` is false for `tick`, false when the Option_List, Say_Form,
-end screen or Credits_Screen holds focus by the player's own action, and true otherwise. The Intensity_Knob exception
-of R8.5 is handled outside this function: the knob's change calls `apply` with `moveFocus: false`, so
-`focusSurfaceAfter` is skipped.
+end screen or Credits_Screen holds focus by the player's own action, and true otherwise. The Intensity_Knob and Dial
+exceptions of R8.5 are handled outside this function: the knob's change, and the `repeat` that a Dial selection sends
+for a restored save, call `apply` with `moveFocus: false`, so `focusSurfaceAfter` is skipped. When a `show_menu`
+Engine_Event has moved focus to the Dial (R2.10), `run(events)` reports it and `apply` skips `focusSurfaceAfter` as
+well, so focus stays on the Dial.
 
 **Validates: Requirements 8.5**
 
