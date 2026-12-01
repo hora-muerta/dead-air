@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "contrast-gate",
+      "trigger": "PostFileSave",
+      "action": {
+        "type": "command",
+        "command": "npx vitest --run test/player-units.test.ts test/radio-ui.hygiene.test.ts"
+      },
+      "description": "Re-checks palette contrast and the radio markup rules when the style sheet or the page is saved.",
+      "matcher": "(src/player/style\\.css|index\\.html)$",
+      "timeout": 60,
+      "enabled": true
+    }
+  ]
+}
