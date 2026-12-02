@@ -1,0 +1,1504 @@
+# Design Document: Radio Visual Polish
+
+## Overview
+
+This design turns the Dead Air front end from a black page into a haunted 1940s tube radio, and gives sighted, mouse
+and touch players on-screen controls for every game action. It changes `index.html`, `src/player/style.css`, the DOM
+code in `src/player/main.ts`, the radar painter in `src/player/visualizer.ts`, two small pure helpers in
+`src/player/dial.ts` and `src/player/i18n.ts`, and adds two pure modules (`src/player/exits.ts`, `src/player/map.ts`)
+plus same-origin SVG files under `public/`.
+
+It does not change the Engine (`src/engine/`, including `radar.ts`), the story graph, the audio graph, the proxy, the
+Content Security Policy, any Intent or any Engine_Event. The phase rule (`src/player/phase.ts`) and the event routing
+(`src/player/routing.ts`) stay as they are. Every on-screen control sends the Intent that the keyboard already sends,
+through the same code path, and `#status` stays the only announcer. Every requirement of `haunted-radio-ui` stays true.
+
+The starting point is the source-only baseline B1 to B15 in `requirements.md`. Each component section below says which
+baseline item it closes and which requirements it serves.
+
+### Decisions taken in this design
+
+| # | Topic | Decision | Serves |
+|---|---|---|---|
+| D1 | FM_Scale mapping (requirements Open Question 1) | Not linear. The scale uses a quarter-sine dial law, `p(f) = sin(π/2 × (f − 88) / 20)`, from 0 at 88 MHz to 1 at 108 MHz. The Stations sit at **88.3 → 2.36 %**, **94.7 → 50.23 %**, **101.1 → 85.67 %** of the scale track. A linear 88 to 108 scale puts them at 1.50 %, 33.50 % and 65.50 %, which fails "94.7 near the middle" and "101.1 near the high end" in 4.3. The printed ticks and numerals use the same law, so the Needle always points at its true printed frequency; the ticks crowd toward 108 like a capacitor-tuned dial. | 4.1, 4.3 |
+| D2 | Control_Pad and Exit_Button layout and Tab order (Open Question 2) | One DOM order for every size; CSS grid only re-flows it and never reorders it. The Control_Pad is a cross (Forward on top; Turn left, Act, Turn right in the middle; Back and Listen around at the bottom). The Exit_Buttons sit in a compass (ahead on top, left and right in the middle, behind at the bottom). The pad comes before the compass in the DOM and on screen, so exits that appear or vanish never move the pad under a finger. Full order in "Layout and Tab order". | 6.1, 7.5, 7.9, 15.3 |
+| D3 | `PAD` in `visualizer.ts` | `PAD = 0.12` (was `0.08`). A rim mark with its glow then reaches 0.9724 of the canvas half-size, leaving a 2.76 % margin. Geometry in "Radar and Phosphor_Screen". | 9.5 |
+| D4 | Flash bound for state looks | Every property that a `body[data-phase]` or `body[data-station]` rule changes moves through a transition declared on its base rule with a **350 ms delay** (the "hold"). A change can start only after the attribute has held its value for 350 ms, so any element changes at most 3 times in any 1 second, however fast the phase toggles. Under Reduced_Motion the existing global block makes every duration 0 s and leaves the delay, so each look changes in one step 350 ms after its phase starts, with no intermediate frame. That is a zero-length transition object, which this design reads as compatible with 2.5 ("final form within 1 second", nothing animates); it is the only CSS-only way to keep 2.6 when the phase toggles faster than 3 times a second. Owner review point. | 2.5, 2.6, 10.6, 10.7, 11.6 |
+| D5 | One visible caption | `#status` stays the single polite Live_Region and is hidden visually with the clip pattern (exact CSS in "One visible caption"). Because that also hides system messages that have no caption ("Listening.", "Microphone is off…", "Tuning in…", "This station could not be tuned…", "The voice audio did not load…"), a new non-live `#sysline` (`aria-hidden="true"`) shows those messages, and only those, so sighted players without a screen reader keep them. Narration, hint and bulletin text appear only in `#caption`. | 14.1 to 14.6 |
+| D6 | Known_Exit source | The Known_Exit set is folded from `s.events` only, the events the Engine produced. The touch-choices offer that `main.ts` builds itself after repeated misses already shows its own Option_List buttons and is not counted. | 7.1, 7.10 |
+| D7 | Visited_Map scale | The map's bounds come from the visited nodes only, never from the whole world, so its framing reveals nothing about unvisited places. | 8.1, 8.2 |
+| D8 | Radar Trail under Reduced_Motion | With motion, the Trail comes from a short history of drawn positions (one `soundRadar` call per frame). With Reduced_Motion, each still snapshot draws a still tail from a few extra `soundRadar` samples taken at that snapshot only, never per frame. The snapshot is redrawn after every non-tick step; a tick changes neither `nodeId` nor `facingDeg`, so its redraw would only move orbiting sources, which is the motion Reduced_Motion removes. | 9.3, 9.6, 9.7 |
+| D9 | Display_Font | Gated. A `--display` token holds the current serif stack and is used only by selectors at 1.25 rem or larger. No font file, no `@font-face` and no `THIRD_PARTY.md` row until the engine owner approves Limelight. | 18 |
+| D10 | Reading of 3.4 | The Cabinet's own drawn parts (grille, glow, magic eye, lamp, badge, trim, scale) add no focusable element. The controls the Cabinet holds (3.1) keep their own Tab stops. | 3.1, 3.4 |
+
+Open Questions 3 (credits shortcut), 4 (Spanish credit line) and 5 (blip elevation) of `requirements.md` stay untouched:
+this design adds no key, keeps the Credit_Line in English, and draws no elevation.
+
+## Architecture
+
+### Layers
+
+| Layer | Modules | Role in this spec |
+|---|---|---|
+| Engine (unchanged) | `src/engine/step.ts`, `src/engine/radar.ts` | Produces `GameState` and `s.events`; `soundRadar` gives Blips. Not edited. |
+| Input adapter (unchanged) | `src/adapters/touch-keyboard.ts` | `keyToAction` is the only key-to-action map. The Control_Pad reuses it as is. |
+| Pure view logic | `src/player/phase.ts` (unchanged), `src/player/dial.ts` (+ `fmPosition`, `fmTicks`), `src/player/exits.ts` (new), `src/player/map.ts` (new), `src/player/visualizer.ts` (+ geometry, Trail, painter), `src/player/i18n.ts` (+ strings) | Pure functions with no DOM, no storage, no clock and no I/O. Each one is unit and property tested in Node. |
+| Shell | `src/player/main.ts` | The only module that touches the DOM. Calls the pure functions after each step and writes text with `textContent`, classes, `data-*` and SVG geometry attributes. |
+| Markup | `index.html` | Static structure. Every decorative part carries `aria-hidden="true"` and holds no focusable element. |
+| Looks | `src/player/style.css` | Every visual state. Reads `body[data-phase]`, `body[data-station]`, `body[data-intensity]`, `.dial[data-station]`, and the classes and `data-*` that `main.ts` puts on elements it creates. |
+| Assets | `public/*.svg` | Same-origin images: logo, favicon, three Station silhouettes, the static grain. |
+
+### Data flow
+
+```mermaid
+flowchart LR
+  subgraph Input
+    KEYS["Keys and gestures on the Game_Surface"]
+    PAD["Control_Pad button (data-key)"]
+    EXB["Exit_Button (exitId)"]
+  end
+  KEYS --> KTA["touch-keyboard.ts keyToAction"]
+  PAD --> KTA
+  KTA --> DOA["main.ts doAction"]
+  DOA --> APPLY["main.ts apply: step(world, s, intent)"]
+  EXB --> APPLY
+  APPLY --> STATE[("GameState s and s.events")]
+  STATE --> RUN["run: routeEvents, interpret"]
+  RUN --> LIVE["status: the one Live_Region (visually hidden)"]
+  RUN --> CAP["caption via playSentence"]
+  STATE --> KNOWN["exits.ts knownExitsStep, exitButtons"] --> EXDOM["Exit_Buttons in the compass"]
+  STATE --> MAP["map.ts projectMap"] --> MAPDOM["svg Visited_Map"]
+  STATE --> RADAR["radar.ts soundRadar"] --> VIS["visualizer.ts marks, Trail, painter"] --> CANVAS["canvas.radar"]
+  PHASE["phase.ts phaseOf"] --> BODY["body data-phase, data-station, data-intensity"]
+  BODY --> CSS["style.css looks"]
+  SYS["main.ts system messages"] --> LIVE
+  SYS --> SYSLINE["sysline (aria-hidden)"]
+```
+
+The Engine side of the diagram is unchanged. The new boxes are the three pure view functions (`knownExitsStep` with
+`exitButtons`, `projectMap`, and the Trail functions), the Control_Pad and Exit_Button inputs, and `#sysline`.
+
+### How values reach the screen without inline style
+
+The CSP has `style-src 'self'`, and Requirement 2.3 forbids `style` attributes in markup and from script. Values reach
+the screen through three channels only:
+
+1. **Attribute-keyed CSS for fixed positions.** The Needle (three rules on `.dial[data-station]`), the
+   Intensity_Pointer (three rules on `body[data-intensity]`), the Station_Silhouettes (`body[data-station]`) and every
+   state look (`body[data-phase]`). The attribute values come from `main.ts` as today; this spec adds no writer.
+2. **SVG geometry attributes for computed positions.** FM_Scale ticks (`x1`, `x2` as percentages), Station pips and
+   numerals (`cx`, `x` as percentages), Visited_Map points (`cx`, `cy` in viewBox units) and the facing arrow
+   (`transform`). These are presentation attributes, not `style`; `style-src` does not govern them.
+3. **Canvas drawing** for the radar.
+
+There is no `style` attribute, no `element.style`, no `setAttribute('style', …)` and no CSSOM write. `main.ts` creates
+SVG children with `document.createElementNS(svg.namespaceURI, …)`, taking the namespace from the inline `<svg>` that
+the HTML parser already placed in the SVG namespace. No namespace URL string appears in script or in `index.html` (the
+inline SVGs carry no `xmlns`), so the source scanner, which reports `http(s)://` strings in `src/player` and
+`index.html`, has nothing to report. Standalone files under `public/` carry `xmlns` as SVG files must; they are not
+scanned sources, and they use presentation attributes only (no `<style>` element, no `style` attribute, no external
+reference).
+
+### Page structure after the change
+
+Only the parts that change are spelled out; `…` keeps today's markup exactly. Fixture anchors that the hygiene test
+edits (for example `<p id="caption"></p>`, `<div class="glow" aria-hidden="true">`,
+`<canvas class="radar" aria-hidden="true" tabindex="-1"></canvas>`, `<div class="needle" aria-hidden="true">`, the
+three Dial `<label>` lines, `<legend id="dial-label"></legend>`, `<details>` and the credits buttons) keep their exact
+text.
+
+```html
+<body data-phase="notice">
+  <a id="skip" class="skip" href="#surface">Skip to the game</a>
+  <main id="app">
+    <section id="notice" aria-labelledby="notice-title">
+      <img class="logo" src="/logo.svg" alt="" aria-hidden="true" width="96" height="96" />
+      <h1 id="notice-title">…</h1>
+      … (every Notice element, unchanged and in today's order) …
+      <button id="btn-credits-notice" type="button"></button>
+    </section>
+
+    <section id="radio" hidden aria-label="Radio">
+      <div class="silhouette" aria-hidden="true">
+        <span class="sil sil-tower"></span><span class="sil sil-maze"></span><span class="sil sil-booth"></span>
+      </div>
+      <div class="cabinet">
+        <div class="cabinet-top" aria-hidden="true">
+          <span class="on-air"><span id="on-air-text"></span></span>
+          <img class="badge" src="/logo.svg" alt="" width="48" height="48" />
+          <span class="magic-eye"></span>
+        </div>
+        <fieldset class="dial" data-station="tower">
+          <legend id="dial-label"></legend>
+          <div class="dial-window" aria-hidden="true">
+            <div class="fm-track">
+              <svg id="fm-scale" class="fm-scale"></svg>
+              <div class="needle" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="dial-stations">
+            <label><input id="dial-tower" … /><span id="dial-tower-text"></span></label>
+            <label><input id="dial-maze" … /><span id="dial-maze-text"></span></label>
+            <label><input id="dial-booth" … /><span id="dial-booth-text"></span></label>
+          </div>
+        </fieldset>
+        <div class="knobs">
+          <div class="knob">
+            <label for="intensity" id="intensity-label"></label>
+            <span class="knob-body">
+              <input id="intensity" type="range" min="1" max="3" step="1" value="1" />
+              <span class="knob-pointer" aria-hidden="true"></span>
+            </span>
+            <span class="knob-scale" aria-hidden="true"><span id="knob-l1"></span><span id="knob-l2"></span><span id="knob-l3"></span></span>
+          </div>
+          <button id="btn-lang" …></button> <button id="btn-talk" …></button> <button id="btn-help" …></button>
+          <button id="btn-repeat" …></button> <button id="btn-credits-radio" type="button"></button>
+        </div>
+        <div class="grille">
+          <div id="surface" tabindex="0" role="application" aria-roledescription="game" aria-describedby="caption">
+            <div class="glow" aria-hidden="true"></div>
+            <canvas class="radar" aria-hidden="true" tabindex="-1"></canvas>
+            <div class="phosphor" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="deck">
+          <svg id="visited-map" class="visited-map" viewBox="0 0 100 100" aria-hidden="true"></svg>
+          <div id="pad" role="group" aria-labelledby="pad-label">
+            <p id="pad-label" class="deck-label"></p>
+            <div class="pad-grid">
+              <button id="pad-forward" class="key" type="button" data-key="ArrowUp"></button>
+              <button id="pad-left" class="key" type="button" data-key="ArrowLeft"></button>
+              <button id="pad-act" class="key" type="button" data-key="Enter"></button>
+              <button id="pad-right" class="key" type="button" data-key="ArrowRight"></button>
+              <button id="pad-back" class="key" type="button" data-key="ArrowDown"></button>
+              <button id="pad-listen" class="key" type="button" data-key="e"></button>
+            </div>
+          </div>
+          <div id="exits" role="group" aria-labelledby="exits-label">
+            <p id="exits-label" class="deck-label"></p>
+            <div class="compass">
+              <div class="exit-cell" data-dir="ahead"></div>
+              <div class="exit-cell" data-dir="left"></div>
+              <div class="exit-cell" data-dir="right"></div>
+              <div class="exit-cell" data-dir="behind"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p id="caption"></p>
+      <p id="sysline" class="sysline" aria-hidden="true"></p>
+      <div id="options" role="group" hidden></div>
+      <form id="say-form" …> … </form>
+      <p id="status" class="status" aria-live="polite"></p>
+      <button id="btn-retry" type="button" hidden></button>
+    </section>
+
+    <section id="credits" role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden> … unchanged … </section>
+  </main>
+  <script type="module" src="/src/player/main.ts"></script>
+</body>
+```
+
+Structural notes that keep existing checks true:
+
+- `#surface` moves inside the Cabinet (3.1). The skip link still targets it, `#surface canvas.radar` and
+  `#surface .glow` still match, and there is still exactly one `<canvas>` (the hygiene test requires one
+  `canvas.radar`), which is why the Visited_Map is an inline SVG.
+- New elements live inside `#notice` or `#radio`, so the inert list `['skip', 'notice', 'radio']` still covers every
+  sibling of `#credits` and of its ancestors.
+- `#caption` and `#sysline` move up to right after the Cabinet. Neither is focusable, so the Tab order does not change;
+  the reading order becomes radio, caption, then the Option_List and Say_Form.
+- `body` gains `data-phase="notice"` (Requirement 17). The hygiene fixture that inserts a button after `<body>` moves
+  its anchor to `<body data-phase="notice">`.
+
+### Layout and Tab order
+
+The Tab order is the DOM order and is the same at every width and zoom (15.3). No CSS `order`, no `tabindex` above 0,
+and no grid placement that puts an element before one that comes earlier in the DOM.
+
+1. Skip link
+2. Dial (one stop for the radio group; arrows move the selection)
+3. Intensity_Knob
+4. Language button, Talk_Button, Help, Repeat, Credits
+5. Game_Surface
+6. Control_Pad: Forward, Turn left, Act, Turn right, Back, Listen around
+7. Exit_Buttons that are shown: ahead, then left, right, behind (several in one direction keep Known_Exit order)
+8. Option_List or end screen buttons, when shown
+9. Say_Form field and its send button
+10. Retry, when shown
+
+Wide layout, viewport at least 56em (896 CSS px; media-query `em` is 16 px):
+
+```
+┌──────────────────────── Cabinet (bakelite) ─────────────────────────┐
+│ (ON AIR lamp)                  (badge)                (magic eye)   │
+│ Station                                                             │
+│ ┌──────────────────── Dial_Window (backlit glass) ────────────────┐ │
+│ │ 88        92           96          100              108         │ │
+│ │ |   |   |   |   |   |   |   |  |  | | | |    |    |      |      │ │
+│ │ •88.3                   •94.7                 •101.1            │ │
+│ │                           ┃ Needle                              │ │
+│ └─────────────────────────────────────────────────────────────────┘ │
+│ (o) 88.3 · The Tower   ( ) 94.7 · The Mirror Maze   ( ) 101.1 · …  │
+│ (knob) Intensity  mild · tense · dread  [Language][Hold to talk]…  │
+│ ┌──── grille ──────────────────┐  ┌──── deck ─────────────────────┐ │
+│ │      ( round phosphor        │  │ [Visited_Map]                 │ │
+│ │        radar = Game_Surface ) │  │ Move:    [Forward]            │ │
+│ │                              │  │  [Turn left][Act][Turn right] │ │
+│ │                              │  │          [Back][Listen around]│ │
+│ └──────────────────────────────┘  │ Ways you know: compass        │ │
+│                                   └───────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────┘
+Caption (large)            · sysline (small, dim)
+Option_List / end screen · Say_Form · Retry
+```
+
+Narrow layout, below 56em (390 px phones and 1280 px windows at 200 % zoom, which give a 640 CSS px viewport): one
+column in the same order. Cabinet top, Dial_Window, the three Station tiles stacked one per row, knob row (wraps),
+grille with the radar, deck (map, pad, compass), then caption, sysline, Option_List, Say_Form, Retry. The page may
+scroll vertically; it never scrolls sideways.
+
+### Files that change
+
+**Requirement 1 comes first.** The edit to `.kiro/steering/team-boundaries.md` is the first change of this spec. Its
+commit holds that edit and the `.playwright-mcp/` line in `.gitignore`, nothing else, and lands before any task
+touches a file it grants (1.4, 1.5). The `.gitignore` line is the owner's choice for baseline B14 (requirements
+"Resolved during analysis", item 11), so no requirement changes; `/.kiro` is never added to `.gitignore`.
+
+| File | New or edited | What changes | Requirements |
+|---|---|---|---|
+| `.kiro/steering/team-boundaries.md` | edited, first commit | A section that lets this spec edit `index.html`, `src/player/style.css`, `public/*.svg`, `src/player/visualizer.ts`, `src/player/main.ts`, the contrast block of `test/player-units.test.ts` and `test/radio-ui.hygiene.test.ts`; every other boundary and the ask-first list stay. | 1.1 to 1.5 |
+| `.gitignore` | edited, in the group 0 commit | One line, `.playwright-mcp/`, so Playwright MCP captures can never be committed. `/.kiro` is never added. | none (owner's choice for baseline B14, requirements "Resolved during analysis" item 11) |
+| `index.html` | edited | `data-phase="notice"` on `body`; Cabinet structure; `#surface` inside the grille; Dial_Window; knob body; Control_Pad; compass; Visited_Map SVG; Phosphor_Screen; silhouettes; logo images; caption and sysline order. | 3, 4, 5, 6, 7, 8, 9.1, 11, 12, 14, 16, 17 |
+| `src/player/style.css` | edited | Palette tokens; Cabinet, grille, glow, magic eye, lamp; Dial_Window and Needle; knob; keys, pad, compass; Phosphor_Screen; silhouettes; phase looks with the hold; Notice card and warm-up; Credits overlay; `#status` hidden; sysline; responsive rules; `--display` token. | 2.3, 2.5, 2.6, 3 to 5, 6.1, 6.8, 7.11, 8.7, 9.1, 10 to 15, 18 |
+| `src/player/main.ts` | edited | Builds the FM_Scale once; wires the Control_Pad through `keyToAction`; keeps the Known_Exit set and renders Exit_Buttons; renders the Visited_Map; keeps the radar Trail and the still tail; writes `#sysline`; writes the new UI strings. No new writer of `data-phase`, `data-station` or `data-intensity`. | 4.1, 5.4, 6, 7, 8, 9.3, 9.6, 9.7, 10.1, 14 |
+| `src/player/visualizer.ts` | edited | `PAD = 0.12`; `radarGeometry`; Range_Rings, Degree_Ticks, Listener_Head; Trail functions; `RadarContext` gains `moveTo`, `lineTo`, `closePath`. | 9.2 to 9.10 |
+| `src/player/dial.ts` | edited | `fmPosition`, `fmTicks` (pure). | 4.1, 4.3 |
+| `src/player/exits.ts` | new | `exitDirection`, `noKnownExits`, `knownExitsStep`, `exitButtons` (pure). | 7.1 to 7.8 |
+| `src/player/map.ts` | new | `mapMode`, `projectMap` (pure). | 8.1 to 8.5, 8.8 |
+| `src/player/i18n.ts` | edited | Strings for the six Navigation_Buttons, the pad and compass labels, the locked suffix and the lamp, in English and Spanish. | 6.6, 7.6, 7.8, 10.2 |
+| `public/logo.svg` | new | The project mark. | 16.1, 16.3, 16.4 |
+| `public/favicon.svg` | edited | Same mark, simplified. | 16.2, 16.4 |
+| `public/silhouette-tower.svg`, `public/silhouette-maze.svg`, `public/silhouette-booth.svg` | new | The three backdrops. | 11.1 to 11.4 |
+| `public/static-grain.svg` | new | A still noise tile for the loading look. | 10.4 |
+| `test/radio-visual.units.test.ts` | new | Examples for the new pure functions, the pad mapping and the painter. | 2.10, 4.3, 6.2 to 6.4, 7, 8, 9 |
+| `test/radio-visual.properties.test.ts` | new | fast-check properties of this design. | 2.10, 4.3, 7, 8, 9 |
+| `test/player-units.test.ts` | edited | The contrast block (granted by 1.2) gains the new surfaces and text colours; the `paintRadar` examples of `haunted-radio-ui` task 7.2 follow the new scope (rings, ticks, head). | 2.8, 9.2, 9.10 |
+| `test/radio-ui.hygiene.test.ts` | edited | New markup and CSS checks; fixture anchors that this design moves (`<body>`, the two Needle rules). | 2.3, 2.5, 2.7, 4, 10, 12.4, 13, 14, 17 |
+| `docs/front-contract.md` | edited | Section 8: `index.html` now carries `data-phase="notice"`; a line that `#status` is visually hidden and `#sysline` mirrors system messages. | 14, 17 |
+| `docs/kiro-journal.md` | one new top line per task | As `CONTRIBUTING.md` describes. | (tech steering) |
+| `public/fonts/Limelight-Regular.ttf`, `public/fonts/OFL.txt`, a `THIRD_PARTY.md` row | new, **only after the owner approves** | The Display_Font. | 18 |
+| `tools/e2e/play-all.mjs` | edited, optional (approved by the engine owner) | The new e2e assertions of "End-to-end" under Testing Strategy; skipped in the first pass. | 2.5, 6.2, 6.3, 7.1, 7.2, 7.4, 7.7, 10.7, 13.1, 13.2, 14.1, 15.1 to 15.3 |
+
+Not changed: `src/engine/`, `src/intent/`, `src/adapters/` (the Control_Pad uses `touch-keyboard.ts` as it is),
+`src/player/phase.ts`, `src/player/routing.ts`, `story/`, `proxy/`, `deploy/` (the CSP stays
+`default-src 'self'`, `style-src 'self'`, `img-src 'self' data:`), `package.json` (no dependency) and `tools/` other than `tools/e2e/play-all.mjs`.
+
+### Delivery groups
+
+tasks.md will order the work by impact for tomorrow's demo video. Each component section below is written so that its
+group can ship, be tested and be reviewed on its own, on top of the groups before it.
+
+| Group | Contents | Review checkpoint |
+|---|---|---|
+| 0 | Requirement 1: one commit that holds the team-boundaries edit and the `.playwright-mcp/` line in `.gitignore` | none |
+| 1 | Cabinet (with the lamp and magic eye at rest, the badge), Logo and favicon, Dial (window, FM_Scale, Needle, tiles), one visible caption with `#sysline`, the responsive skeleton (Cabinet grid, narrow layout) | visual-review checkpoint 1 |
+| 2 | Control_Pad, Exit_Buttons (with `exits.ts` and the strings) | checkpoint 2 |
+| 3 | Radar painter, Phosphor_Screen and Trail; Station_Silhouettes | checkpoint 3 |
+| 4 | State looks; Intensity_Knob; Visited_Map; Notice card and warm-up; Credits overlay; first-paint phase; the 200 % zoom pass; the Display_Font gate | checkpoint 4 (full capture list) |
+
+## Components and Interfaces
+
+### Shared visual rules
+
+These rules apply to every component below. Each component section only names the parts it adds.
+
+**Palette.** Today's tokens stay (`--bg #070605`, `--ink #eadfca`, `--dim #a99c86`, `--amber #e8a33d`, `--line
+#3a2f22`, `--focus #ffd27a`). New tokens in `:root`, with the lowest text contrast each text-bearing surface gives
+(WCAG ratios computed with the `lum` and `ratio` helpers of the contrast block):
+
+| Token | Value | Used for | Lowest text contrast on it |
+|---|---|---|---|
+| `--bakelite-0`, `--bakelite-1`, `--bakelite-2` | `#110b07`, `#1f140c`, `#2e1d10` | Cabinet body stops (darkest to lightest) | `--dim` 5.99, `--amber` 7.49, `--ink` 12.24 on `--bakelite-2` |
+| `--brass`, `--brass-dark` | `#a8834f`, `#5c4528` | trim lines and borders, never text | n/a |
+| `--glass-0`, `--glass-1` | `#1a1108`, `#4a2f14` | Dial_Window edge and backlit centre | `--dial-ink` 9.94, `--focus` 8.64 on `--glass-1` |
+| `--dial-ink` | `#f3e6c9` | FM numerals and ticks | see above |
+| `--needle` | `#ff7a3d` | Needle, never text | n/a |
+| `--key-0`, `--key-1` | `#2a1b0f`, `#1d130b` | key caps (pad, compass, knob row, Option_List) | `--amber` 7.72, `--ink` 12.60 on `--key-0` |
+| `--lamp-off`, `--lamp-on-0`, `--lamp-on-1`, `--lamp-ink` | `#24110b`, `#8a2e16`, `#7a2914`, `#f6d2b0` | ON AIR lamp | `--lamp-ink` 5.95 on `--lamp-on-0`, 12.73 on `--lamp-off` |
+| `--panel-0`, `--panel-1` | `#1a120b`, `#120d09` | Notice card and Credits panel | `--dim` 6.86, `--amber` 8.58, `--ink` 14.01 on `--panel-0` |
+| `--display` | `Georgia, 'Times New Roman', serif` | Dial legend and titles (Requirement 18) | n/a |
+
+**Contrast rule.** Every surface that holds text uses the `background` shorthand with hex or `var(--…)` stops only, so
+the contrast block can read every stop; its darkest and lightest stops bound the luminance of the whole surface.
+Overlays drawn on a text-bearing surface (the speaking backlight, the loading grain on the Dial_Window) use colours
+whose luminance lies between that surface's darkest and lightest listed stops, so every mix keeps the checked ratio.
+`rgba()` colours appear only on parts that hold no text (glow, phosphor, shadows, silhouettes). Every new rule that sets
+`color` is added to the checked list of the contrast block (that test already fails on an unlisted `color` rule).
+
+**The hold (D4).** A look that `body[data-phase]` or `body[data-station]` selects is written as two rules:
+
+```css
+.x { opacity: 0; transition: opacity 600ms ease 350ms; }   /* base rule: the only place the transition is declared */
+body[data-phase="speaking"] .x { opacity: 1; }              /* look rule: changes the target value only */
+```
+
+The transition parameters come from the after-change style, so declaring them only on the base rule gives the 350 ms
+delay in both directions. If the attribute changes back during the delay, the browser cancels the pending transition
+and nothing visible changes. Each visible change is therefore preceded by at least 350 ms of stillness, so in any
+1 second window at most three changes can touch an element (the one running at the start of the window, then one at
+least 350 ms later, then one at least 700 ms later; a fourth would start at 1050 ms or later). 334 ms is the smallest
+hold that gives this bound; 350 ms leaves margin. Under Reduced_Motion the unchanged global block
+(`transition-duration: 0s !important`) turns each change into one step at the end of its hold.
+
+**Keys.** One rule styles every key cap: `.key, .knobs button, #options button { … }` with a bakelite gradient
+(`--key-0` to `--key-1`), a `--brass-dark` edge, `min-height: 44px; min-width: 44px`, `overflow-wrap: anywhere` and a
+pressed look on `:active` (an inset shadow, no transition). The existing `button[aria-pressed=true]` rule keeps the
+Talk_Button's amber pressed look. Focus stays the global `:focus-visible { outline: 3px solid var(--focus) }`, which
+the contrast block checks at 3:1 on every surface. This closes baseline B15 (the Option_List as plain buttons) without
+changing its behavior.
+
+**Decorative parts.** Every new decorative element carries `aria-hidden="true"`, has no `tabindex`, contains no
+focusable element and has `pointer-events: none` where it overlaps a control. Text that a decorative part shows (lamp,
+knob scale, FM numerals) is a UI string or a number and is never the only place a piece of game information appears.
+
+### Cabinet (Requirement 3; baseline B1)
+
+**Parts.** `.cabinet` is the radio body and the layout grid. `.cabinet-top` (`aria-hidden="true"`) holds the ON AIR
+lamp, the maker's badge and the Magic_Eye. `.grille` wraps the Game_Surface; the Speaker_Grille is its background, so it
+has no element of its own (3.2). The Tube_Glow is the existing `.glow` inside `#surface`.
+
+**Markup.** As in "Page structure after the change". `#surface` moves from after `.cabinet` to inside `.grille`
+(3.1). The lamp text goes in `#on-air-text`; the badge is `<img class="badge" src="/logo.svg" alt="">`.
+
+**CSS.**
+
+- `.cabinet`: `position: relative; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "top" "dial" "knobs" "screen" "deck"`, padding `clamp(.75rem, 2.5vw, 1.5rem)`, a radio-shaped
+  outline (`border-radius: 2.25rem 2.25rem 1.25rem 1.25rem`), a `--brass-dark` border, an inner trim ring through two
+  inset box-shadows, and the bakelite body as layered gradients: a vertical sheen
+  `linear-gradient(180deg, var(--bakelite-2), var(--bakelite-1) 40%, var(--bakelite-0))` over a faint wood grain
+  `repeating-linear-gradient(100deg, #24170d 0 3px, var(--bakelite-1) 3px 7px)`. All stops sit between
+  `--bakelite-0` and `--bakelite-2`, so the existing `.cabinet` entry of the contrast block bounds them.
+- From `@media (min-width: 56em)`: `grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-areas: "top
+  top" "dial dial" "knobs knobs" "screen deck"`. `#radio` grows to `max-width: 64rem` so the radio fills a 1280 px
+  window (3.3). `html, body` keep the black `--bg`.
+- `.grille`: `grid-area: screen`, the speaker cloth as a dot grid,
+  `radial-gradient(circle, #3a2716 0 1.2px, transparent 1.6px) 0 0 / 7px 7px` over
+  `linear-gradient(#1a110a, #0f0a06)`, a rounded inset shadow, and centred content.
+- `.cabinet-top`: a three-column flex row (lamp, badge, eye) with `pointer-events: none`.
+- ON AIR lamp `.on-air`: a small pill with `isolation: isolate`, background `var(--lamp-off)`, text
+  `color: var(--lamp-ink)`, `font-variant: small-caps`, letter spacing. Its lit layer `.on-air::before` (gradient
+  `var(--lamp-on-0)` to `var(--lamp-on-1)`, `z-index: -1`) rests at `opacity: 0` with
+  `transition: opacity 500ms ease 350ms` (the hold). The State looks section lights it.
+- Magic_Eye `.magic-eye`: a 2.25 rem disc. A registered property
+  `@property --eye-shadow { syntax: '<angle>'; inherits: false; initial-value: 64deg; }` drives a conic gradient: a
+  dark wedge of `--eye-shadow` degrees at the top (`#140d07`) and an amber fan for the rest (`#d9a441`), inside a dark
+  glass ring (radial gradient). It rests at 64 degrees with `transition: --eye-shadow 600ms ease 350ms` (the hold). A
+  browser without `@property` support shows the same angles as a step.
+- Tube_Glow `.glow`: unchanged rest opacity `.6`, the 6 s `breathe` cycle (inside the 2 s minimum) and the `.flourish`
+  rule and keyframes byte for byte (the hygiene test reads them).
+
+**Script.** `renderTexts()` writes `#on-air-text` from `ui().onAir` ("ON AIR", "AL AIRE"). Nothing else.
+
+**Accessibility and motion.** The lamp, badge and eye sit in the `aria-hidden` top row; the badge image has `alt=""`;
+nothing in the Cabinet's drawn parts is focusable (3.4, D10). The only animations on the Cabinet are `breathe`, the
+one-shot `flourish` and the Notice warm-up; the global Reduced_Motion block stops all three, so the Cabinet shows its
+final form (3.5). Gradients are still; `breathe` changes once every 6 s and `flourish` rises and returns once (3.6).
+
+**Requirements.** 3.1 to 3.6; 2.3, 2.7 (no `style`, decorative `aria-hidden`).
+
+**Tests.** Hygiene: `.cabinet-top` is `aria-hidden="true"` and holds no focusable element; `#surface` is a descendant
+of `.cabinet`; `.grille` has no role and no text; the `.flourish` and Reduced_Motion checks stay green. Contrast: the
+`.cabinet` stops with `.dial legend`, `.knobs label`, `.knob-scale` and `.deck-label`; `.on-air` text on
+`.on-air` and on `.on-air::before`.
+
+**Ships in** group 1. The lamp and eye show their rest look; their phase looks come with group 4.
+
+### Dial (Requirement 4; baselines B2, B3)
+
+**Parts.** The fieldset stays the Dial (4.2). After its legend come the Dial_Window (`aria-hidden="true"`), which holds
+the FM_Scale and the Needle on a `.fm-track`, then `.dial-stations` with the three radio tiles in today's exact markup.
+
+**FM_Scale law (D1).** `fmPosition(mhz)` in `src/player/dial.ts` gives the fraction along the track,
+`sin(π/2 × clamp((mhz − 88) / 20, 0, 1))`. Printed positions:
+
+| MHz | 88 | 88.3 | 90 | 92 | 94.7 | 96 | 100 | 101.1 | 104 | 108 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Track position | 0.00 % | **2.36 %** | 15.64 % | 30.90 % | **50.23 %** | 58.78 % | 80.90 % | **85.67 %** | 95.11 % | 100.00 % |
+
+Ticks: every 1 MHz from 88 to 100, then 102, 104 and 108 (at 106 the spacing would drop under 4 px on a 300 px track).
+Long ticks and numerals at 88, 92, 96, 100 and 108 (104 is too close to 108 for a numeral). Station pips at the three
+Station frequencies read from `world.dial`.
+
+**Markup.** `<div class="dial-window" aria-hidden="true"><div class="fm-track"><svg id="fm-scale" class="fm-scale">
+</svg><div class="needle" aria-hidden="true"></div></div></div>`. The SVG is empty in the markup; `main.ts` fills it
+once at boot (the radio is hidden until a start button, so the first paint never shows it empty).
+
+**Script.** One new function in `main.ts`:
+
+```ts
+/** Builds the FM_Scale once at boot (D1): one <line> per fmTicks() entry, one <text> per labelled tick and one <circle>
+ *  per Dial Station, at fmPosition as a percentage of the track. Children are created with the namespace of
+ *  #fm-scale itself, and only geometry attributes, classes and data-station are set. The parent is aria-hidden. */
+function buildFmScale(): void;
+```
+
+Ticks are `<line class="fm-tick" x1="P%" x2="P%" y1="38%" y2="58%">` (`fm-tick major` runs to 66 %), numerals are
+`<text class="fm-num" x="P%" y="26%">` with `text-anchor` `start` at 88, `end` at 108 and `middle` otherwise, and pips
+are `<circle class="fm-pip" data-station="tower" cx="2.36%" cy="82%" r="4">`. Percentages resolve against the SVG
+width, and the SVG has no `viewBox`, so text and pips keep their size at every width and zoom.
+
+**CSS.**
+
+- `.dial`: resets the generic `fieldset` border and padding; `display: grid; gap: .75rem`. `.dial legend` keeps
+  `color: var(--dim)` and uses `font: 1.25rem/1.2 var(--display)` (18.1).
+- `.dial-window`: `position: relative; overflow: hidden; padding: .5rem 1.5rem; border: 2px solid var(--brass-dark);
+  border-radius: 1rem 1rem .6rem .6rem`, background
+  `radial-gradient(ellipse at 50% 115%, var(--glass-1), var(--glass-0) 72%)` with a glass sheen layer
+  `linear-gradient(170deg, #5a3a1a 0 6%, var(--glass-0) 30%)`, and an inset shadow for depth. Its `::before` (speaking
+  backlight) and `::after` (loading grain) are added by the State looks section.
+- `.fm-track`: `position: relative; height: 4.25rem`. The 1.5 rem side padding of the window leaves room for the "88"
+  and "108" numerals at 0 % and 100 %.
+- `.fm-scale`: `position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: var(--dial-ink)`.
+  `.fm-tick { stroke: currentColor; stroke-width: 1px; }`, `.fm-num { fill: currentColor; font: .8rem/1 Georgia,
+  serif; }` (under 1.25 rem, so not the Display_Font), `.fm-pip { fill: var(--brass-dark); transition: fill 300ms ease
+  350ms; }` and `.dial[data-station="tower"] .fm-pip[data-station="tower"] { fill: var(--amber); }` for each Station.
+- Needle: `.needle { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background:
+  linear-gradient(var(--needle), #b8461f); box-shadow: 0 0 .4rem #ff7a3d80; pointer-events: none; transition: left .6s
+  ease; }`, and the three position rules the hygiene test reads:
+
+  ```css
+  .dial[data-station="tower"] .needle { left: 2.36%; }
+  .dial[data-station="maze"] .needle { left: 50.23%; }
+  .dial[data-station="booth"] .needle { left: 85.67%; }
+  ```
+
+- Station tiles: `.dial-stations { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }`, three columns
+  `repeat(3, minmax(0, 1fr))` from 56em. `.dial label` becomes a key-cap tile (background `var(--key-1)`, which keeps
+  the `dialTile` entry of the contrast block) with `overflow-wrap: anywhere`; `.dial label:has(input:checked)` keeps
+  its amber look. The native radio stays visible with `accent-color: var(--amber)`.
+
+**Two lines at 390 px (4.7, 15.4).** Below 56em the tiles stack one per row, so each label has about 290 px of text
+width at 390 px. The longest label, "94.7 · El Laberinto de Espejos", is about 260 px at 18 px Georgia, so it fits on
+one line and never needs more than two.
+
+**Accessibility and motion.** The radio group, its legend, the three radios, their order and their accessible names do
+not change (4.2). The Dial_Window, FM_Scale and Needle are `aria-hidden`, hold nothing focusable and only repeat what
+the checked radio already reports (4.4, 4.8). The Needle slides with a 600 ms ease (4.6); under Reduced_Motion the
+global block zeroes the duration and the Needle appears at its new position in one step (4.5). A Needle slide moves a
+3 px line and changes no area's brightness; the pip colour obeys the hold.
+
+**Requirements.** 4.1 to 4.8, 15.4, 18.1; 2.3 (no `style`), 2.7.
+
+**Tests.** Unit: `fmPosition` at 88, 88.3, 94.7, 101.1 and 108 (to two decimals), clamping and `NaN`; `fmTicks` holds
+the tick list and the five labels. Property: `fmPosition` strictly increases on [88, 108] and stays in [0, 1]. CSS check
+(hygiene): each `.dial[data-station="X"] .needle` rule gives `left` equal to `(fmPosition(world.dial) × 100).toFixed(2)`
+percent for the world `X` read from `story/X.json`, and the three values are distinct; the two Needle fixture anchors
+in the hygiene test move to the new rules. E2E: at 390×844, each tile's label box is at most two line heights tall.
+
+**Ships in** group 1.
+
+### Intensity_Knob (Requirement 5; baseline B4)
+
+**Parts.** `.knob` holds the existing label, a `.knob-body` with the native range input and a decorative
+`.knob-pointer`, and a decorative `.knob-scale` with the three level words. The input stays the control: `min` 1,
+`max` 3, `step` 1, in the Tab order, with its `change` handler and `aria-valuetext` as today (5.1, 5.4).
+
+**CSS.** The input itself is drawn as the knob face, so the focused element is the visible one and keeps the global
+focus ring:
+
+```css
+#intensity {
+  -webkit-appearance: none; appearance: none; width: 4.5rem; height: 4.5rem; margin: 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #4a3320, var(--bakelite-1) 60%, var(--bakelite-0));
+  border: 2px solid var(--brass-dark); box-shadow: 0 .3rem .6rem #000, inset 0 0 0 .35rem var(--key-0); cursor: pointer;
+}
+#intensity::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+#intensity::-webkit-slider-thumb { -webkit-appearance: none; width: 1px; height: 100%; opacity: 0; }
+#intensity::-moz-range-track { background: transparent; }
+#intensity::-moz-range-thumb { width: 1px; height: 100%; border: 0; opacity: 0; }
+.knob-body { position: relative; display: inline-grid; place-items: center; }
+.knob-pointer { position: absolute; inset: 0; pointer-events: none; transform: rotate(-120deg); transition: transform .4s ease; }
+.knob-pointer::before { content: ""; position: absolute; left: 50%; top: .45rem; width: 4px; height: 1.2rem;
+  margin-left: -2px; border-radius: 2px; background: var(--amber); }
+body[data-intensity="2"] .knob-pointer { transform: rotate(0deg); }
+body[data-intensity="3"] .knob-pointer { transform: rotate(120deg); }
+.knob-scale { display: flex; justify-content: space-between; gap: .5rem; color: var(--dim); font-size: .85rem; }
+@media (forced-colors: active) { #intensity { -webkit-appearance: auto; appearance: auto; } }
+```
+
+The Intensity_Pointer points to about 8 o'clock at level 1, 12 o'clock at level 2 and 4 o'clock at level 3 (5.3). It
+reads `body[data-intensity]`, which `main.ts` already keeps equal to the game's level, or to the knob's level before a
+game starts; with no attribute yet the base rule shows level 1, the markup value. The old `input[type=range]` rule is
+replaced. A tap on the left, centre or right third of the knob sets level 1, 2 or 3 and a horizontal drag moves through
+them, as the native range does; the arrow keys, Home and End work as today.
+
+**Script.** `renderTexts()` writes `#knob-l1` to `#knob-l3` from `ui().intensityText`. The level words are decorative
+copies; the accessible level text stays `aria-valuetext` (5.4).
+
+**Accessibility and motion.** The pointer rotates with a 400 ms ease, and in one step under Reduced_Motion (5.5). No
+colour or brightness changes with the level, so a level change cannot flash (5.6). In forced-colors mode the native
+slider comes back so the control never disappears.
+
+**Requirements.** 5.1 to 5.6; 2.3.
+
+**Tests.** Hygiene CSS: three `body[data-intensity]` pointer rules with distinct transforms (the base rule counts as
+level 1); `#intensity` keeps `type="range" min="1" max="3" step="1"`. Contrast: `.knob-scale` on `.cabinet`. E2E: the
+knob takes focus by Tab and arrows change the level as before.
+
+**Ships in** group 4 (it is self-contained and can move to group 1 if time allows).
+
+### Control_Pad (Requirement 6)
+
+**Parts.** `#pad` is a `role="group"` labelled by its visible `#pad-label` ("Move", "Moverse"). Its `.pad-grid` holds
+six native `<button type="button" class="key">`, each with a `data-key` that names the key it stands for:
+
+| Button | `data-key` | `keyToAction` gives | `doAction` sends | Label en / es |
+|---|---|---|---|---|
+| `#pad-forward` | `ArrowUp` | `forward` | `{ type: 'advance' }` | Forward / Avanzar |
+| `#pad-left` | `ArrowLeft` | `turn_left` | `{ type: 'turn', deltaDeg: -90 }` | Turn left / Girar a la izquierda |
+| `#pad-act` | `Enter` | `act` | `{ type: 'act' }` | Act / Actuar |
+| `#pad-right` | `ArrowRight` | `turn_right` | `{ type: 'turn', deltaDeg: 90 }` | Turn right / Girar a la derecha |
+| `#pad-back` | `ArrowDown` | `back` | `go` toward the exit behind, or the `bump` cue | Back / Atrás |
+| `#pad-listen` | `e` | `listen` | `{ type: 'listen' }` | Listen around / Escuchar alrededor |
+
+"Listen around" names the `listen` action (describe the exits) and keeps it apart from "Hold to talk", the
+Talk_Button that alone starts speech recognition (6.5).
+
+**Script.**
+
+```ts
+/** Control_Pad (R6): a button's data-key goes through keyToAction, the one key map in touch-keyboard.ts, then doAction,
+ *  exactly as the same key on the Game_Surface does (6.2 to 6.4). No announce here: the Live_Region text comes from
+ *  the step's Engine_Events (6.7). */
+function wirePad(): void {
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#pad button[data-key]')) {
+    b.addEventListener('click', () => {
+      const a = keyToAction(b.dataset.key ?? '');
+      if (a && s) doAction(a);
+    });
+  }
+}
+```
+
+`boot()` calls it once. `renderTexts()` writes the six labels and `#pad-label` from new `ui()` strings with
+`textContent` (6.6). `doAction` already ignores input while the Credits_Screen is open, and `back` already resolves to a
+`go` or a `bump` (6.3). After the step, `apply()` moves focus to the Game_Surface as haunted-radio-ui R8.5 requires (the
+pad is not in that rule's list of exceptions); a keyboard player then has the arrow keys there, and a pointer player
+sees no focus ring. A held Enter that repeats on the Game_Surface is ignored, because `keyToAction` drops repeats.
+
+**CSS.**
+
+```css
+.pad-grid { display: grid; gap: .5rem; max-width: 24rem; margin-inline: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: ". fwd ." "left act right" ". back listen"; }
+#pad-forward { grid-area: fwd; } #pad-left { grid-area: left; } #pad-act { grid-area: act; }
+#pad-right { grid-area: right; } #pad-back { grid-area: back; } #pad-listen { grid-area: listen; }
+```
+
+The grid reads row by row in DOM order (Forward; Turn left, Act, Turn right; Back, Listen around), so the visual order
+and the Tab order match at every size. Each key shows a direction glyph above its text through
+`#pad-forward::before { content: "\2191" / ""; color: var(--amber); }` and the like (↑ ← ● → ↓ ◎); the empty
+alternative text keeps the glyph out of the accessible name, and a browser that does not support that syntax drops the
+declaration and shows the text alone. Keys are at least 44 by 44 px (6.1). No transition or animation (6.8).
+
+**Requirements.** 6.1 to 6.8; 2.4 (`textContent`).
+
+**Tests.** Unit (reads `index.html` as text): exactly six `#pad button[data-key]`, and `keyToAction` of their keys
+gives `forward`, `turn_left`, `act`, `turn_right`, `back`, `listen`, in DOM order; no `data-key` names a key that
+`keyToAction` maps to `talk_start`, `help`, `repeat`, `toggle_lang`, `menu` or `option`. Source check: `main.ts`
+contains no `case 'ArrowUp'`-style key switch outside `touch-keyboard.ts` (the only map). Contrast: `.key` text and the
+glyph colour on `.key`. E2E: pressing each pad button gives the same Live_Region text as pressing its key from the same
+state.
+
+**Ships in** group 2.
+
+### Exit_Buttons (Requirement 7)
+
+**Parts.** `#exits` is a `role="group"` labelled by its visible `#exits-label` ("Ways you know", "Caminos que
+conoces"). Its `.compass` holds four static cells, `.exit-cell[data-dir="ahead|left|right|behind"]`, in that DOM
+order. `main.ts` puts one native button per Known_Exit into the cell of its Exit_Direction.
+
+**Logic (pure, `src/player/exits.ts`; signatures in Data Models).**
+
+- `knownExitsStep(prev, worldId, nodeId, events)` folds one step's `s.events`. A `set_scene` whose `nodeId` differs
+  from the model's node empties the set and moves it to that node; a `set_scene` to the same node (sent by `listen` and
+  by `act` with nothing to open) keeps it. `offer_options` adds each `exitId`; `announce` with
+  `sys: { kind: 'exit', exitId }` adds that id; `announce` with `sys: { kind: 'options', exitIds }` adds each id. Every
+  other event, and any malformed value, changes nothing. Ids keep the order in which they were first named, with no
+  duplicates. A different `worldId` starts from an empty set, and if the folded node is not `nodeId` at the end, the
+  set is emptied for `nodeId` (a safety net; the Engine always emits `set_scene` when the node changes) (7.1, 7.3).
+- `exitButtons(node, known, state)` turns the set into button models: only ids that are exits of the current node and
+  only while `known.nodeId` is the current node; `direction = exitDirection(exit.headingDeg, state.facingDeg)`;
+  `label = exit.phrases[lang][0] ?? exit.id`, as `main.ts` labels exits today; `locked` when `requiresLock` is set and
+  not in `state.unlocked`. Sorted by direction (ahead, left, right, behind), then by Known_Exit order (7.2, 7.5, 7.6,
+  7.8).
+- `exitDirection(headingDeg, facingDeg)` takes `(headingDeg − facingDeg + 360) mod 360` and maps 0 to ahead, 90 to
+  right, 180 to behind, 270 to left; any other angle goes to the nearest quarter, and a non-finite input gives ahead.
+  It agrees with `main.ts`'s back rule, which picks the exit whose heading is `(facingDeg + 180) % 360` (7.5).
+
+**Maze rule (7.4).** No Station-specific code is needed: in every Station only exits the Engine has named appear. In
+the Mirror Maze the Engine names an exit when the player turns to face it (`announce` with `sys.kind 'exit'`) or asks
+for the options (`listen`, `help`, a second miss), so a button never shows a direction before the audio has given it.
+At the Maze start (`m_entrance`, facing 0) the first state names no exit, so the compass is empty; turning away and
+back to face `in` adds one "ahead" button.
+
+**Script.**
+
+```ts
+/** The Known_Exit set of the current node (D6). Reset by beginGame and restart; folded in run() from s.events. */
+let known: KnownExits = noKnownExits(world.id, world.startNodeId);
+/** Rebuilds the Exit_Buttons from exitButtons(): one native button per model in its direction cell, the label with
+ *  textContent, and for a locked exit a decorative .lock-mark and a visually hidden ", <locked>" text so the accessible
+ *  name says it is locked (7.8). A click sends one { type: 'go', exitId } through apply (7.7). No announce (7.9). */
+function renderExits(): void;
+```
+
+`run(events)` sets `known = knownExitsStep(known, world.id, s.nodeId, events)` and then calls `renderExits()`;
+`beginGame()` and `restart()` reset `known` for the new state; `renderTexts()` calls `renderExits()` so labels follow a
+locale change. A button is `<button type="button" class="key exit">` with child spans `.exit-label`, and when locked
+`.lock-mark` (`aria-hidden="true"`) and `.vh` (`, locked` or `, bajo llave`). It stays operable when locked, so the
+player can try the exit and hear the lock prompt (7.8).
+
+**CSS.**
+
+```css
+.compass { display: grid; gap: .5rem; min-height: calc(3 * 44px + 1rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: ". ahead ." "left you right" ". behind ."; }
+.exit-cell { display: flex; flex-direction: column; gap: .4rem; }
+.exit-cell[data-dir="ahead"] { grid-area: ahead; } .exit-cell[data-dir="left"] { grid-area: left; }
+.exit-cell[data-dir="right"] { grid-area: right; } .exit-cell[data-dir="behind"] { grid-area: behind; }
+.compass::after { content: ""; grid-area: you; place-self: center; width: .9rem; height: .9rem; border-radius: 50%;
+  background: var(--amber); box-shadow: 0 0 .5rem #e8a33d80; }
+```
+
+The centre dot marks the player and is generated content with no text. `.lock-mark` draws a small amber padlock from a
+box and a `::before` shackle (borders only). The compass keeps its height when empty, so the Option_List and caption
+below do not jump when exits appear. Cells read in DOM order (ahead; left, right; behind), matching the grid rows, so
+the Tab order matches the picture (7.9, 15.3). No transition or animation (7.11).
+
+**Requirements.** 7.1 to 7.11; 2.4, 2.10 (pure tests).
+
+**Tests.** Unit: `exitDirection` table for all 16 heading and facing pairs; the Maze start example above; the Tower
+lobby `front_door` shows a Lock_Mark and the accessible name "…, locked" until `keypad` is in `unlocked`;
+`knownExitsStep` keeps the set on `set_scene` to the same node and empties it on a different node. Properties:
+Known_Exit model check and the button view model (Correctness Properties 1 to 3). E2E: in the Maze, no Exit_Button
+exists before the first exit announcement; clicking one sends the player through as `go` does.
+
+**Ships in** group 2.
+
+### Visited_Map (Requirement 8)
+
+**Parts.** `<svg id="visited-map" class="visited-map" viewBox="0 0 100 100" aria-hidden="true">`, first in the deck.
+`main.ts` rebuilds its children after each step from `projectMap()`.
+
+**Projection (pure, `src/player/map.ts`).**
+
+- Mode: `mapMode(world.id)` is `'stacked'` for the Tower and `'plan'` for every other Station (8.5).
+- Raw coordinates in metres. Plan: `u = x`, `v = z`, a top-down plan with forward (−z) up. Stacked: `v = −y`, so a
+  higher floor is higher on the map, and `u = x − 0.5 × z`, which spreads the rooms of one floor sideways (on the Tower,
+  the lobby at `z = −6` and the front door ending at `z = −14` no longer overlap). The vertical position depends on
+  `y` only, so floors never cross.
+- Scale: bounds from the visited nodes only (D7). One scale for both axes, `span = max(du, dv, 6 m)`, centred, with a
+  12 % margin, into the unit square (`+y` down). A single visited node sits in the centre.
+- Output: one point per distinct visited id that is a node of this world (duplicates and unknown ids are ignored),
+  `current` on the current node, the facing marker at the current point with `deg = facingDeg` (0 up, clockwise, the
+  same compass convention as the radar), and in stacked mode the screen `y` of each visited floor
+  (`round(y / 3) × 3`, one floor is 3 m) for faint floor lines.
+
+**Script.**
+
+```ts
+/** Rebuilds the Visited_Map from projectMap(world, s.visited, s.nodeId, s.facingDeg): floor lines, one circle per
+ *  point (current larger, with a ring), the facing arrow as a path with a transform attribute. Children are created
+ *  with the namespace of #visited-map; geometry goes in attributes (cx, cy, r, x1, y1, x2, y2, transform). */
+function renderMap(): void;
+```
+
+Called where `syncRadar()` is called after a non-tick step, and in `beginGame()` (Station switch, first start) and
+`restart()`. A tick changes neither `visited`, `nodeId` nor `facingDeg`, so it needs no redraw. A Station switch draws
+only the new world's state, whose `visited` holds only that world's nodes (8.8).
+
+**CSS.** `.visited-map { width: min(100%, 10rem); aspect-ratio: 1; justify-self: center; border-radius: .75rem;
+border: 1px solid var(--brass-dark); background: radial-gradient(#1a120b, #0d0906); }`, `.map-floor { stroke:
+var(--line); stroke-width: .6; }`, `.map-node { fill: #8a6a42; }`, `.map-current { fill: var(--amber); }`,
+`.map-ring { fill: none; stroke: var(--amber); stroke-width: .8; }`, `.map-facing { fill: var(--amber); }`. No text.
+
+**Accessibility and motion.** The map is `aria-hidden`, holds no focusable element, and only redraws what the Engine's
+`announce` and the scene audio already said (8.6). It has no transition or animation (8.7). It changes once per player
+step and never repeats a change by itself; its largest moving part, the facing arrow, covers well under 1 % of the
+screen.
+
+**Requirements.** 8.1 to 8.8; 2.7, 2.10.
+
+**Tests.** Unit: the Tower after visiting `f6_landing`, `f5_landing`, `f4_landing` puts floor 6 above floor 5 above
+floor 4; a Maze plan with `m_entrance` and `m_hall` puts the hall above the entrance; one visited node lands at the
+centre. Properties: visited-only output and floor order (Correctness Properties 5 and 6). Hygiene: `#visited-map` is
+`aria-hidden="true"` and holds no focusable element.
+
+**Ships in** group 4.
+
+### Radar and Phosphor_Screen (Requirement 9; baselines B7, B13)
+
+**Parts.** The painter in `src/player/visualizer.ts` draws the scope (Range_Rings, Degree_Ticks, Listener_Head), the
+Trail and the marks on `canvas.radar`. `#surface` becomes a round scope inside the grille, and a new
+`<div class="phosphor" aria-hidden="true">` after the canvas lays the Phosphor_Screen over it. `src/engine/radar.ts`
+does not change.
+
+**Geometry and `PAD` (D3).** `radarGeometry(width, height)` returns the centre `(cx, cy)`, the rim radius
+`R = H × (1 − PAD)` with `H = min(width, height) / 2`, the dot radius `dot = max(1, R × DOT_SCALE)` and the glow radius
+`glow = dot × GLOW_SCALE`, or `null` when `R` is not a positive finite number. With today's `DOT_SCALE = 0.035` and
+`GLOW_SCALE = 3`, a mark on the rim reaches `R + glow = R × 1.105` from the centre (once `R × DOT_SCALE ≥ 1`).
+
+| `PAD` | Rim radius | Rim mark with glow reaches | Result |
+|---|---|---|---|
+| 0.08 (today) | 0.92 H | 1.0166 H (the glow passes the ring by 0.0966 H) | clipped by 1.66 % of H |
+| 0.0950 | 0.905 H | 1.0000 H | touches the edge |
+| **0.12** | 0.88 H | 0.9724 H | 2.76 % of H free |
+
+At the smallest scope the layout allows (about 300 CSS px at 390 px width, so `H ≥ 150` device px) the free margin is
+at least 4 px, more than the 0.5 px half-stroke of the rim ring and a pixel of anti-aliasing. With the 1 px minimum dot,
+the fit holds for any `H` of 30 device px or more. Degree_Ticks are drawn inward from the rim, and the Trail stays inside
+the unit disc with a smaller dot and no glow, so neither needs more room (9.5).
+
+**What the painter draws.** `paintRadar(g, width, height, marks, trail = [])`, in this order, with `globalAlpha` reset
+to 1 at the end:
+
+1. `clearRect` of the whole canvas.
+2. Range_Rings: three circles at `R/3`, `2R/3` and `R` (4, 8 and 12 m, since `MAX_DISTANCE_M = 12`), `RING_COLOUR`,
+   alpha 0.6 for the rim and 0.35 for the inner two, line width 1 device px.
+3. Degree_Ticks: twelve ticks every 30 degrees from the rim inward, `0.07 R` long at 0, 90, 180 and 270 degrees and
+   `0.035 R` otherwise, `RING_COLOUR` at alpha 0.5.
+4. Listener_Head: a small chevron at the centre pointing up, the way the player faces (the radar is drawn in listener
+   space), `0.06 R` tall, `MARK_COLOUR` at alpha 0.7.
+5. Trail: one dot of radius `dot × TRAIL_DOT` per Trail point at `trailAlpha(point)`, `MARK_COLOUR`, no glow.
+6. Marks: as today, the glow at `alpha × GLOW_SHARE`, then the dot at `alpha`. Position and brightness still come from
+   `blipMarks`: angle from `azimuthDeg` (0 top, +90 right, −90 left, 180 bottom), radius non-decreasing in `distance`,
+   brightness non-decreasing in `gain` (9.4, unchanged and already covered by haunted-radio-ui Property 14).
+
+Every scope alpha is a constant, so the scope never changes brightness. `RadarContext` gains `moveTo`, `lineTo` and
+`closePath` for the ticks and the chevron; a real `CanvasRenderingContext2D` still satisfies it. An empty mark list
+draws the scope and nothing else, with no error (9.10).
+
+**Trail (D8).** Pure functions in `visualizer.ts`:
+
+- `trailStep(prev, marks, moving, dtMs)` ages every point by `dtMs` (negative or non-finite counts as 0), drops points
+  aged `TRAIL_MS` (700 ms) or more, and adds a point at the current position of each mark whose id is in `moving` and
+  whose newest point is at least `TRAIL_SPACING_MS` (80 ms) old or missing. A new point stores
+  `alpha0 = clamp01(mark.alpha) × TRAIL_SHARE` (0.45).
+- `trailAlpha(p) = p.alpha0 × (1 − p.ageMs / TRAIL_MS)`, clamped to [0, 1].
+- `stillTrail(samples, moving)` builds the still tail for Reduced_Motion: `samples[k]` are the marks at
+  `(k + 1) × TRAIL_SPACING_MS` before the snapshot, giving points of age `(k + 1) × 80 ms` for the ids in `moving`.
+- `movingIds(blips)` is the set of ids whose `moving` is true.
+
+A Trail point never moves and its alpha only falls. It is born where the brighter mark dot was a moment before, and it
+is smaller than that dot, so a pixel on the path only gets darker after the mark passes. The Maze bells orbit once every
+8 s, so a pixel on their path is passed once every 8 s. The Trail therefore cannot repeat a luminance change (9.3,
+9.8).
+
+**Frame loop and Reduced_Motion (`main.ts`).** `drawRadar(dtMs, still)` keeps one `soundRadar` call per frame (9.6):
+
+```ts
+const t = ctx.currentTime;
+const blips = soundRadar(world, s, t); // the one call of this frame (9.6)
+marks = fadeMarks(marks, blipMarks(blips), dtMs, still);
+const moving = movingIds(blips);
+trail = still
+  ? stillTrail(Array.from({ length: STILL_TRAIL_SAMPLES }, (_, k) =>
+      blipMarks(soundRadar(world, s, t - ((k + 1) * TRAIL_SPACING_MS) / 1000))), moving) // per snapshot only (9.7)
+  : trailStep(trail, marks, moving, dtMs);
+paintRadar(gfx.g, gfx.canvas.width, gfx.canvas.height, marks, trail);
+```
+
+With motion on, the existing animation-frame loop runs, and `fadeMarks` limits each mark's change to `dtMs / 400 ms`
+(9.6). With Reduced_Motion on, the loop stays stopped and `syncRadar()` paints one still snapshot after each non-tick
+step, after a Station change, after a restart and when the Credits_Screen closes. The eight extra samples
+(`STILL_TRAIL_SAMPLES = 8`, spanning 640 ms) are taken only at that snapshot, never per frame (9.7, resolving
+haunted-radio-ui Open Question 7 as a snapshot). `clearRadar()` and a `fresh` sync also empty `trail`.
+
+**Phosphor_Screen (9.1) and the scope.**
+
+```css
+#surface { position: relative; width: min(100%, 28rem, 70vh); aspect-ratio: 1; margin-inline: auto; border-radius: 50%;
+  background: radial-gradient(circle, #1c1006, #070402 70%); overflow: hidden; touch-action: none; user-select: none;
+  -webkit-user-select: none; box-shadow: inset 0 0 2rem #000, 0 0 0 .4rem var(--bakelite-0), 0 0 0 .55rem var(--brass-dark); }
+.phosphor { position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(150deg, rgba(255, 220, 160, .07), transparent 40%),          /* glass tint */
+              radial-gradient(circle, transparent 58%, rgba(0, 0, 0, .7) 100%),           /* vignette */
+              repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px); /* scanlines */ }
+```
+
+The scanlines do not roll; nothing on the Phosphor_Screen moves. The old `height: 46vh; min-height: 220px` goes; the
+`70vh` term keeps the scope inside a 450 px tall viewport at 200 % zoom. `#surface` keeps the `background` shorthand
+that the contrast block reads, its `role`, `tabindex`, `aria-describedby` and gesture handlers, and its focus ring,
+which follows the round border. The canvas keeps `aria-hidden="true"`, `tabindex="-1"` and `pointer-events: none`
+(9.9).
+
+**Requirements.** 9.1 to 9.10; 2.7, 2.10.
+
+**Tests.** Unit: `radarGeometry` examples and `null` for a zero-size canvas; `paintRadar` on a fake context draws three
+rings, twelve ticks and one head for an empty list, then trail dots and marks; `trailStep` adds, ages and drops points;
+`stillTrail` ages. The `paintRadar` examples of haunted-radio-ui task 7.2 in `test/player-units.test.ts` change
+accordingly (an empty list now draws the scope, not only one ring). Properties: geometry fits (Property 7), Trail fades
+once (Property 8), painter brightness is bounded (Property 9). Existing haunted-radio-ui Property 15 (`fadeMarks`) stays.
+
+**Ships in** group 3.
+
+### Station_Silhouettes (Requirement 11)
+
+**Parts.** `<div class="silhouette" aria-hidden="true">` is the first child of `#radio`, with three empty spans
+`.sil-tower`, `.sil-maze`, `.sil-booth`. Each shows one same-origin SVG as a CSS background.
+
+**CSS.**
+
+```css
+#radio { position: relative; isolation: isolate; }
+.silhouette { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.sil { position: absolute; inset: auto 0 0 0; height: min(70vh, 40rem); background: no-repeat 50% 100% / contain;
+  opacity: 0; transition: opacity 900ms ease 350ms; }
+.sil-tower { background-image: url(/silhouette-tower.svg); }
+.sil-maze { background-image: url(/silhouette-maze.svg); }
+.sil-booth { background-image: url(/silhouette-booth.svg); }
+body[data-station="tower"] .sil-tower, body[data-station="maze"] .sil-maze, body[data-station="booth"] .sil-booth { opacity: .55; }
+```
+
+`isolation: isolate` on `#radio` makes it a stacking context, so `z-index: -1` paints the backdrop above the black body
+background and below the radio. `position: fixed` lets it fill the whole window behind the Cabinet. Each layer
+cross-fades with the hold, so a fast run through the Dial still changes each layer at most three times a second, and
+under Reduced_Motion each swap is one step (11.6).
+
+**Assets.** Each file is a wide SVG (`viewBox="0 0 1600 700"`), presentation attributes only, no text element:
+
+- `silhouette-tower.svg`: a tall apartment block against the night, rows of dark windows, one window high up lit in
+  dim amber (`#7a5424`) (11.2).
+- `silhouette-maze.svg`: a dark fairground carousel, a striped cone roof, poles and three horse shapes, unlit (11.3).
+- `silhouette-booth.svg`: a studio wall with a boxed "ON AIR" sign whose letters are drawn as paths (no font), in dim
+  red-amber (`#6b2414` on `#24110b`) (11.4).
+
+Fills stay between `#120c08` and `#2a1c10` except the lit window and the sign, so at 0.55 opacity the backdrop stays
+faint. The silhouettes hold no text a player needs; the Dial radios report the Station (11.5).
+
+**Requirements.** 11.1 to 11.6; 2.3, 2.7.
+
+**Tests.** Hygiene: `.silhouette` is `aria-hidden="true"` and holds nothing focusable; each `.sil-X` background URL is
+same-origin and the file exists under `public/`; each SVG file has no `<style`, no `style=` and no reference to another
+origin. CSS check: the hold (see State looks tests).
+
+**Ships in** group 3.
+
+### State looks (Requirement 10)
+
+Every look is CSS keyed on `body[data-phase]`, which `main.ts` already writes from `phase.ts`; this spec adds no writer
+(10.1). Each look changes only pre-drawn layers, with the hold on their base rules (D4).
+
+| `data-phase` | Look | Properties changed (base value → look value) |
+|---|---|---|
+| `waiting` | rest | none |
+| `speaking` | the ON AIR lamp lights and the dial backlight rises (10.2) | `.on-air::before` opacity 0 → 1; `.on-air` `text-shadow` none → `0 0 .6em #ff6a3d`; `.dial-window::before` opacity .45 → 1 |
+| `listening` | the Magic_Eye closes and the tube glow rises (10.3) | `.magic-eye` `--eye-shadow` 64deg → 10deg; `.glow::after` opacity 0 → 1 |
+| `loading` | still static on the glass and the scope (10.4) | `.dial-window::after` opacity 0 → .55; `.phosphor::before` opacity 0 → .4 |
+| `ending` | the set goes cold (10.5) | `.phosphor::after` opacity 0 → 1; `.dial-window::before` → .15; `.magic-eye` `--eye-shadow` → 150deg |
+| `notice`, `credits` | no radio look (the radio is hidden, or behind the overlay) | none |
+
+Base rules added (the look rules change only the values in the table):
+
+```css
+.dial-window::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 110%, var(--glass-1), var(--glass-0) 65%); opacity: .45;
+  transition: opacity 600ms ease 350ms; }
+.dial-window::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: url(/static-grain.svg) 0 0 / 160px 160px; opacity: 0; transition: opacity 400ms linear 350ms; }
+.fm-track { z-index: 1; } /* numerals and Needle above both overlays */
+.on-air { text-shadow: none; transition: text-shadow 500ms ease 350ms; }
+.glow::after { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 60%, rgba(232, 163, 61, .46), transparent 50%); opacity: 0;
+  transition: opacity 500ms ease 350ms; }
+.phosphor::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: url(/static-grain.svg) 0 0 / 160px 160px; opacity: 0; transition: opacity 400ms linear 350ms; }
+.phosphor::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(circle, transparent 20%, rgba(20, 6, 2, .85) 70%); opacity: 0;
+  transition: opacity 900ms ease 350ms; }
+```
+
+Notes:
+
+- The listening glow that `body.listening .glow` drew as an instant background swap becomes `.glow::after`, so it now
+  moves with the same hold as the Magic_Eye and the two stay in step (10.3). `main.ts` still sets `body.listening`
+  exactly as the front contract says; no CSS needs it any more. `.glow` itself, its `breathe` animation and the
+  `.flourish` rule do not change.
+- `public/static-grain.svg` is a still `feTurbulence` noise tile whose colours are mapped into `#0d0906` to `#4a2f14`
+  (never lighter than `--glass-1`), so the grain over the Dial_Window keeps the numeral contrast. There is no keyframe;
+  the grain does not move, so it stays visible under Reduced_Motion (10.4). No spinner, no progress bar, and no keyframe
+  whose name contains `load`, `spin`, `rotat` or `progress` (the hygiene test checks this).
+- The speaking backlight uses `--glass-0` and `--glass-1`, the Dial_Window's own stops, so every mix keeps the checked
+  numeral contrast.
+- With motion on, a look reaches its final value 350 ms plus its duration after the phase starts. With Reduced_Motion
+  on, it jumps to its final value at 350 ms. The look starts at the same moment in both modes, and in both it holds
+  through phases shorter than 350 ms (10.7, D4).
+- Every look is a decorative layer over the controls; what it shows is already in the Live_Region and the audio:
+  speaking is the narration itself, listening is the `mic_on` cue and "Listening.", loading is the Static_Cue and
+  "Tuning in.", ending is the ending narration and the end screen (10.8).
+
+**Requirements.** 10.1 to 10.8; 2.5, 2.6.
+
+**Tests.** Hygiene CSS checks: (1) no rule whose selector holds `[data-phase=` or `body[data-station=` declares
+`transition` or `animation`; (2) every property such a rule sets (with its target element, the selector after
+`body[...]`) appears in that element's base rule `transition`, with a delay of at least 350 ms; (3) `.glow` still has
+no `transition` and the `.flourish` check stays green; (4) the existing single Reduced_Motion block is unchanged; (5)
+no keyframe looks like a loading indicator. Each check also runs on broken copies (a look rule that declares
+`transition`, a base rule with a 100 ms delay) and must report them. E2E with Reduced_Motion emulated: every visible
+element's computed `transition-duration` is 0 s and its animation is none (haunted-radio-ui R7.1 as written).
+
+**Ships in** group 4.
+
+### Notice_Screen as a broadcast card (Requirement 12; baselines B8, B11)
+
+**Markup.** One addition at the top of `#notice`: `<img class="logo" src="/logo.svg" alt="" aria-hidden="true"
+width="96" height="96" />`. Every Notice element keeps its markup and reading order: title, content notice,
+headphones advice, privacy line, language buttons, name and city fields, the two start buttons, the controls
+`<details>`, the Credits button (12.1).
+
+**CSS.**
+
+- `#notice`: `max-width: 38rem; padding: clamp(1rem, 4vw, 2rem); border-radius: 1.25rem; border: 1px solid
+  var(--brass-dark); background: linear-gradient(180deg, var(--panel-0), var(--panel-1))`, and a station-card double
+  rule from two inset box-shadows (`inset 0 0 0 .3rem var(--panel-1), inset 0 0 0 calc(.3rem + 1px) var(--brass-dark)`).
+- `.logo` centred above the title; `h1` uses `var(--display)` at 1.6 rem in `--amber` with wide letter spacing and a
+  thin `--brass-dark` rule under it; the content notice in `--ink`; the privacy and profile help lines keep `.status`
+  in `--dim`.
+- `#notice button` joins the key-cap rule; `button.primary` keeps its amber edge and text.
+- `#btn-credits-notice { display: block; margin: 1.25rem auto 0; }`. The `<details>` above it has no bottom margin, so
+  the gap is 1.25 rem, above the 1 rem minimum (12.4).
+
+**Warm-up (12.2, 12.3).**
+
+```css
+@keyframes warmup { from { filter: brightness(.3) saturate(.5); } to { filter: none; } }
+#radio:not([hidden]) .cabinet { animation: warmup 1.6s ease-out 1 both; }
+```
+
+The animation starts when a start button removes `hidden` from `#radio`, which happens once per session, and it is
+one monotone rise in 1.6 s, inside the 2 s limit, with no Flash. Under Reduced_Motion the global block sets
+`animation: none !important`, so the radio appears in its final form at once. The name `warmup` passes the
+loading-keyframe check.
+
+**Accessibility.** Texts are still written by `renderTexts()` with `textContent` (12.5). The card is a new text surface,
+so the contrast block checks `h1`, `#notice p`, `details`, `summary`, `legend`, `label`, `.status`, the inputs and the
+keys on `#notice` as well as on the page (12.5). No animation on the Notice_Screen itself (12.6).
+
+**Requirements.** 12.1 to 12.6.
+
+**Tests.** Hygiene: the privacy-before-start and two-fields checks stay green; the Notice order check lists the ids in
+order; `#btn-credits-notice` has `margin-top` of at least 1 rem and the element before it has no bottom margin; the
+warm-up keyframes are one rise ending at `filter: none`, played once, at most 2 s. Contrast: the notice surface. E2E:
+the gap between the `<details>` and the Credits button is at least 18 px (1 rem) at 1280×900 and 390×844.
+
+**Ships in** group 4.
+
+### Credits_Screen as a modal overlay (Requirement 13; baseline B6)
+
+**CSS only.** The markup and the script (`openCredits`, `closeCredits`, the inert list, the focus moves) do not change
+(13.2 to 13.4).
+
+```css
+#credits {
+  position: fixed; inset: 0; z-index: 30; margin: auto; width: min(40rem, calc(100% - 2rem)); height: fit-content;
+  max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain;
+  padding: 1.5rem; color: var(--ink); background: linear-gradient(180deg, var(--panel-0), var(--panel-1));
+  border: 1px solid var(--brass-dark); border-radius: 18px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / .8), 0 1.5rem 3rem #000;
+}
+```
+
+The first shadow, spread over `100vmax`, is the dimmed overlay. It covers the radio, and the Notice_Screen when the
+dialog opens from there, and it is not an element: it holds nothing focusable and announces nothing (13.1, 13.4). A
+box shadow adds no scroll area. A click on the dim area lands on the page behind, which `openCredits` has made inert,
+so nothing happens. The panel is centred by `inset: 0; margin: auto; height: fit-content`, and a long voice list
+scrolls inside the panel at 200 % zoom. The existing `#credits h2`, `h3`, `p`, `li` and link colours stay, and the
+`#credits` entry of the contrast block reads the new hex stops. No transition or animation (13.5); CSS only, no
+`style` attribute (13.6). The Credit_Line, Repository_Link, license, copyright and voice list stay text (13.3).
+
+**Requirements.** 13.1 to 13.6.
+
+**Tests.** Hygiene: the existing Credits checks stay green; `#credits` is `position: fixed` with a spread shadow and no
+`transition` or `animation`. E2E: when open, the panel is inside the viewport at 1280×900 and at 640×450, the heading
+has focus, and Tab stays inside the dialog.
+
+**Ships in** group 4.
+
+### One visible caption (Requirement 14; baseline B5)
+
+**Markup.** `#caption` (no `aria-live`) and `#status` (`aria-live="polite"`, class `status`) keep their markup; the
+hygiene test still finds exactly one live region (14.2, 14.3). New `<p id="sysline" class="sysline"
+aria-hidden="true"></p>` right after `#caption`.
+
+**CSS: the exact visually-hidden technique.**
+
+```css
+/* Hidden from sight, kept in the accessibility tree, so the Live_Region keeps announcing (D5). Never display: none,
+   visibility: hidden, the hidden attribute, aria-hidden, or a zero font size, which would remove it or silence it. */
+#status, .vh {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.sysline { min-height: 1.5em; margin: 0; color: var(--dim); font-size: .95rem; }
+```
+
+`clip-path: inset(50%)` clips the 1 px box to nothing; `overflow: hidden` and the 1 px size keep any long text from
+showing; `white-space: nowrap` stops some screen readers from reading a 1 px wide line word by word. `#radio` is
+`position: relative`, so the box stays inside the radio section. `.vh` reuses the same technique for the locked suffix
+of an Exit_Button.
+
+**Script (`main.ts`).**
+
+```ts
+/** A system message that has no caption (D5): the Live_Region announces it through announce(), and #sysline shows it
+ *  to sighted players. Used for micOn, micOff, micDenied, noVoice, the loading text, tuneFailed and audioFailed.
+ *  Never used for narration, hint or bulletin text, which only #caption shows (14.1). */
+function announceSystem(text: string): void {
+  announce(text);
+  $('sysline').textContent = text;
+}
+```
+
+- `startTalking()` and its session end call `announceSystem` where they call `announce` today; `feedLoading()` does so
+  for the `loading_text` effect; `tuneFailed()` does; `createFailureNotice` receives `announce: announceSystem`.
+- `interpret()` keeps calling `announce(joinLive(…))`, one write per routed batch (14.6). Those texts are narration,
+  hint, bulletin and system lines that `playSentence` captions, the options list whose buttons are shown, and the
+  Station-list text that comes with focus on the Dial.
+- `speak()` empties `#sysline` when a new sentence starts, so a stale message does not sit under a new caption.
+
+**Why this keeps haunted-radio-ui R6 and R8 (14.4, 14.5).** `playSentence`, `liveText`, `joinLive` and `announce` do not
+change, so the caption timing, the hold until the next clip, the locale switch, the single polite region and the
+re-announce of identical text all behave as today. `#caption` stays visible in every locale and motion state with no
+control to hide it. The text that leaves the screen (the copy in `#status`) is still exposed to assistive technology.
+
+**Requirements.** 14.1 to 14.6.
+
+**Tests.** Hygiene: the single-live-region check stays green; a CSS check that `#status` has the clip pattern
+(`position: absolute`, 1 px size, `overflow: hidden`, `clip-path: inset(50%)`) and that no rule sets `display: none`,
+`visibility: hidden` or `aria-hidden` on it; `#sysline` is `aria-hidden="true"` and not live. Source check: `main.ts`
+writes `#sysline` only inside `announceSystem` and `speak`. E2E: while a narration plays, its transcript is in
+`#caption`, `#status` holds it too, `#status` has a 1×1 bounding box, and no other visible element holds that text.
+
+**Ships in** group 1.
+
+### Responsive layout (Requirement 15)
+
+The layout rules, collected:
+
+- One DOM order; grid areas follow it; no CSS `order`; no positive `tabindex` (15.3).
+- One breakpoint, `@media (min-width: 56em)` (896 CSS px, since media-query `em` is 16 px): two Cabinet columns and
+  three Station tiles in a row. Below it everything is one column. 1280×900 at 100 % is wide; 390×844 and 1280×900 at
+  200 % (a 640×450 CSS px viewport) are narrow.
+- `main` padding `clamp(.75rem, 3vw, 1.5rem)`; grids use `minmax(0, …)` tracks; flex rows wrap; tiles and keys use
+  `overflow-wrap: anywhere`.
+- Every width over 20 rem is capped with `min()` against `100%`: `#radio` 64 rem, `#notice` 38 rem, `#credits`
+  `min(40rem, 100% − 2rem)`, `#surface` `min(100%, 28rem, 70vh)`, `.pad-grid` 24 rem, `.visited-map` 10 rem.
+- Text sizes are in `rem`, so browser zoom scales them.
+- Decorative full-window layers (the silhouettes, the Credits shadow) add no scroll width.
+- Media queries change layout only, never a colour, so the contrast checks hold at every size (15.5).
+
+**Requirements.** 15.1 to 15.5 (15.4 is the Dial rule in the Dial section).
+
+**Tests.** E2E at 1280×900, 390×844 and 640×450 with device scale factor 2 (the CSS-pixel equivalent of 1280×900 at
+200 % zoom): `document.documentElement.scrollWidth` is at most `innerWidth`; every control and `#caption` has a
+non-empty bounding box inside the viewport width; the Tab sequence of element ids is the same at all three sizes.
+Visual-review captures at 390×844 at each checkpoint.
+
+**Ships in** group 1 (the skeleton) and group 4 (the 200 % pass).
+
+### Logo and favicon (Requirement 16; baseline B10)
+
+- `public/logo.svg` (`viewBox="0 0 128 128"`): an arched cathedral-radio cabinet in `#1f140c` with a `#a8834f` edge, an
+  amber (`#e8a33d`) dial arc with a needle, three grille slots, and a small glowing tube dot (`#ffb347`). No text, no
+  `<style>`, no `style` attribute, no reference to another file or origin; presentation attributes and the `xmlns`
+  declaration only (16.1).
+- `public/favicon.svg` (`viewBox="0 0 64 64"`): the same arch and dial arc with thicker strokes on `#070605`, replacing
+  today's ring-and-needle mark (16.2).
+- Shown twice, both decorative: on the Notice card (`<img class="logo" … alt="" aria-hidden="true">`) and as the
+  Cabinet badge inside the `aria-hidden` top row (`alt=""`). Neither is a link or focusable (16.3).
+- Both load from the same origin; `img-src 'self' data:` and `<link rel="icon" href="/favicon.svg">` already allow
+  them (16.4).
+
+**Tests.** Hygiene: both files exist; neither holds `<style`, `style=`, `href=` or `xlink:href`, nor any `http` text
+other than the `xmlns` value; every `<img>` in `index.html` has a same-origin `src`, `alt=""`, and sits in an
+`aria-hidden` subtree or carries `aria-hidden="true"`.
+
+**Ships in** group 1 (the badge uses it).
+
+### First-paint phase (Requirement 17; baseline B9)
+
+`index.html` opens the body as `<body data-phase="notice">`, with no other `data-phase` value, no inline script and no
+`style` (17.1, 17.3). At boot, `showPhase()` writes `phaseOf(initialPhase)`, which is `notice`; `setData` writes only
+on a change, so the first write is a no-op and the value already matches (17.2). `docs/front-contract.md` section 8
+drops the line that says `body` has no attribute at first paint.
+
+**Tests.** Hygiene: `body` has exactly `data-phase="notice"`, and that value equals `phaseOf(initialPhase)` imported
+from `src/player/phase.ts`; the `skipLinkFirst` fixture anchor moves to `<body data-phase="notice">`.
+
+**Ships in** group 4.
+
+### Display_Font gate (Requirement 18; baseline B12)
+
+- **Until the engine owner approves:** `:root { --display: Georgia, 'Times New Roman', serif; }`. The token is used
+  only by `h1` (1.6 rem), `#credits h2` (1.4 rem) and `.dial legend` (1.25 rem). Body text keeps the current serif
+  stack. No `@font-face`, no font file, no `THIRD_PARTY.md` change (18.1, 18.3).
+- **After approval** (one separate task that records the approval in the journal line):
+  `public/fonts/Limelight-Regular.ttf` (the original TTF, unmodified, not subset, not converted) and
+  `public/fonts/OFL.txt` beside it; in `style.css`
+  `@font-face { font-family: 'Limelight'; src: url(/fonts/Limelight-Regular.ttf) format('truetype'); font-display: swap; }`
+  and `--display: 'Limelight', Georgia, 'Times New Roman', serif`; a `THIRD_PARTY.md` row naming Limelight, Nicole
+  Fally / Sorkin Type Co, SIL OFL 1.1 and the Reserved Font Name "Limelight" (18.2, 18.4, 18.5). Fonts fall under
+  `default-src 'self'`, so the CSP does not change. Colours do not change, so contrast holds (18.6). With
+  `font-display: swap`, text shows in the serif stack until the file loads and stays in it if the file fails (18.7).
+
+**Tests.** CSS check: every rule that uses `var(--display)` sets a font size of at least 1.25 rem; `@font-face` appears
+only when both font files exist under `public/fonts/`.
+
+**Ships in** group 4 (the token); the font task waits for approval.
+
+## Data Models
+
+All new logic lives in pure modules: no DOM, no storage, no clock, no randomness, no I/O. They import only engine types
+and `RadarBlip`, so they run in a Node test. `main.ts` is the only caller that touches the DOM.
+
+### `src/player/dial.ts` additions (Requirement 4)
+
+```ts
+/** Fraction along the FM_Scale track for a frequency, quarter-sine dial law (D1):
+ *  sin(π/2 × clamp((mhz − 88) / 20, 0, 1)). Always in [0, 1]; strictly increasing on [88, 108]; NaN → 0. */
+export function fmPosition(mhz: number): number;
+
+export interface FmTick { mhz: number; major: boolean; label: string | null }
+/** The ticks to draw: every 1 MHz from 88 to 100, then 102, 104, 108; major (with a numeral) at 88, 92, 96, 100, 108.
+ *  A pure constant table, independent of the Stations. */
+export function fmTicks(): FmTick[];
+```
+
+### `src/player/exits.ts` (new, Requirement 7)
+
+```ts
+import type { EngineEvent, GameState, Heading, Node } from '../engine/types.ts';
+
+export type ExitDir = 'ahead' | 'right' | 'behind' | 'left';
+
+/** (headingDeg − facingDeg + 360) mod 360 → ahead 0, right 90, behind 180, left 270; any other angle to the nearest
+ *  quarter; a non-finite input → 'ahead'. Agrees with main.ts's back rule (headingDeg === (facingDeg + 180) % 360). */
+export function exitDirection(headingDeg: number, facingDeg: number): ExitDir;
+
+/** The Known_Exit set of one node: which node it belongs to and the exit ids named so far, in first-named order. */
+export interface KnownExits { worldId: string; nodeId: string; ids: readonly string[] }
+
+/** An empty set for a node (beginGame, restart, and the reset inside knownExitsStep). */
+export function noKnownExits(worldId: string, nodeId: string): KnownExits;
+
+/** Folds one step's events into the set (D6, 7.1, 7.3). A set_scene to a different node (or a different worldId)
+ *  starts a fresh empty set at that node before reading the rest of the events; a set_scene to the same node keeps
+ *  the set. offer_options adds each exitId; announce {sys:{kind:'exit',exitId}} adds that id; announce
+ *  {sys:{kind:'options',exitIds}} adds each id. Ids are de-duplicated, first-named order kept. Any other event or
+ *  malformed value changes nothing. If the final node is not `nodeId`, an empty set at `nodeId` is returned (safety). */
+export function knownExitsStep(prev: KnownExits, worldId: string, nodeId: string, events: readonly EngineEvent[]): KnownExits;
+
+export interface ExitButton { exitId: string; direction: ExitDir; label: string; locked: boolean }
+
+/** The buttons to show (7.2, 7.5, 7.6, 7.8): one per Known_Exit id that is an exit of `node`, only while
+ *  known.nodeId === node.id; direction = exitDirection(exit.headingDeg, state.facingDeg); label =
+ *  exit.phrases[state.lang][0] ?? exit.id; locked = requiresLock set and not in state.unlocked. Sorted by direction
+ *  (ahead, left, right, behind) then Known_Exit order. */
+export function exitButtons(node: Node, known: KnownExits, state: Pick<GameState, 'facingDeg' | 'lang' | 'unlocked'>): ExitButton[];
+```
+
+### `src/player/map.ts` (new, Requirement 8)
+
+```ts
+import type { GameState, World } from '../engine/types.ts';
+
+export type MapMode = 'plan' | 'stacked';
+/** 'stacked' for the Tower (floors by y), 'plan' for every other Station (top-down x/z). */
+export function mapMode(worldId: string): MapMode;
+
+export interface MapPoint { id: string; x: number; y: number; current: boolean } // x, y in 0..100 viewBox units, +y down
+export interface MapModel { points: MapPoint[]; facing: { x: number; y: number; deg: number } | null; floors: number[] }
+
+/** Projects the visited nodes only (D7, 8.1, 8.2, 8.5): one point per distinct visited id that is a node of `world`
+ *  (unknown ids and duplicates dropped); current on `nodeId`; bounds from the visited points only; one shared scale,
+ *  span at least 6 m, 12 % margin; stacked mode places a higher-y node higher on screen (smaller y). `facing` is the
+ *  current point with deg = facingDeg (0 up, clockwise), or null when the current node is not visited. `floors` holds
+ *  the distinct screen-y of visited floors in stacked mode, empty in plan mode. Empty `visited` → empty model. */
+export function projectMap(world: World, visited: readonly string[], nodeId: string, facingDeg: number): MapModel;
+```
+
+### `src/player/visualizer.ts` additions (Requirement 9)
+
+```ts
+export const PAD = 0.12;              // was 0.08 (D3): a rim mark with its glow stays inside the canvas
+export const TRAIL_MS = 700;          // a Trail point's lifetime
+export const TRAIL_SPACING_MS = 80;   // minimum gap between a moving mark's Trail points
+export const TRAIL_SHARE = 0.45;      // a Trail point's birth alpha, as a share of the mark's alpha
+export const TRAIL_DOT = 0.7;         // a Trail dot's radius, as a share of a mark dot
+export const STILL_TRAIL_SAMPLES = 8; // extra soundRadar samples for the Reduced_Motion still tail
+
+export interface RadarGeometry { cx: number; cy: number; radius: number; dot: number; glow: number }
+/** Centre, rim radius R = (min(w,h)/2)(1 − PAD), dot = max(1, R·DOT_SCALE), glow = dot·GLOW_SCALE; null when R is not
+ *  a positive finite number. A rim mark with its glow reaches R + glow ≤ min(w,h)/2 (9.5). */
+export function radarGeometry(width: number, height: number): RadarGeometry | null;
+
+export interface TrailPoint { id: string; x: number; y: number; ageMs: number; alpha0: number } // unit radar coords
+/** Ages points by dtMs (negative/non-finite → 0), drops those at TRAIL_MS or older, adds a point for each id in
+ *  `moving` whose newest point is missing or at least TRAIL_SPACING_MS old. alpha0 = clamp01(mark.alpha)·TRAIL_SHARE. */
+export function trailStep(prev: readonly TrailPoint[], marks: readonly Mark[], moving: ReadonlySet<string>, dtMs: number): TrailPoint[];
+/** p.alpha0 × (1 − p.ageMs / TRAIL_MS), clamped to [0, 1]; monotone non-increasing in ageMs. */
+export function trailAlpha(p: TrailPoint): number;
+/** The still tail for Reduced_Motion: samples[k] are the marks TRAIL_SPACING_MS·(k+1) before the snapshot; a point
+ *  per id in `moving`, aged (k+1)·TRAIL_SPACING_MS. Built once per snapshot, never per frame (9.7). */
+export function stillTrail(samples: readonly (readonly Mark[])[], moving: ReadonlySet<string>): TrailPoint[];
+/** The ids of the Blips whose `moving` is true. */
+export function movingIds(blips: readonly RadarBlip[]): Set<string>;
+
+/** RadarContext gains moveTo, lineTo and closePath for the Degree_Ticks and the Listener_Head chevron. */
+export interface RadarContext { /* …existing… */ moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; closePath(): void }
+/** Draws the scope (Range_Rings, Degree_Ticks, Listener_Head), then the Trail, then the marks; empty marks draw only
+ *  the scope (9.2, 9.10). Brightness comes only from constant scope alphas, trailAlpha and mark alpha. */
+export function paintRadar(g: RadarContext, width: number, height: number, marks: readonly Mark[], trail?: readonly TrailPoint[]): void;
+```
+
+`blipMarks`, `fadeMarks`, `Mark`, `MAX_DISTANCE_M`, `FADE_MS`, `RING_COLOUR` and `MARK_COLOUR` do not change.
+
+### `src/player/i18n.ts` additions (one key set per locale)
+
+`onAir` ("ON AIR" / "AL AIRE"), `move` ("Move" / "Moverse"), `waysYouKnow` ("Ways you know" / "Caminos que conoces"),
+`navForward`, `navLeft`, `navRight`, `navAct`, `navBack`, `navListen` (the six Navigation_Button labels), and
+`lockedSuffix` (", locked" / ", bajo llave"). English and Spanish, matching the existing `UI` shape.
+
+## Correctness Properties
+
+*A property is a characteristic or behavior that should hold true across all valid executions of a system — essentially
+a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications
+and machine-verifiable correctness guarantees.*
+
+These nine properties cover the input-varying logic this spec adds. The rest of the spec is CSS, markup and
+accessibility, which the Testing Strategy covers with hygiene example tests, contrast checks and e2e; those are not
+property-based (a stylesheet is not a function over inputs). Requirement 2.10 asks for property tests over Exit_Direction
+(Property 2), the Known_Exit set with the Maze case (Properties 1 and 3, and the Maze example) and the Map_Projection
+with Tower floors stacked and unvisited never drawn (Properties 5 and 6); all are present.
+
+### Property 1: The Known_Exit set never exceeds what the Engine named, and resets on a node change
+
+*For all* sequences of `EngineEvent` lists folded by `knownExitsStep` over a fixed world, the resulting `ids` are a
+subset of the exit ids the events carry (through `offer_options`, `announce` `sys.kind` `exit`, and `announce`
+`sys.kind` `options`), hold no duplicate, keep first-named order, and contain only ids named since the last `set_scene`
+to a node different from the current one; after such a `set_scene` the set belongs to the new node.
+
+**Validates: Requirements 7.1, 7.3, 7.4**
+
+### Property 2: Exit_Direction is the relative heading
+
+*For all* `Heading` values `headingDeg` and `facingDeg`, `exitDirection(headingDeg, facingDeg)` equals the mapping of
+`(headingDeg − facingDeg + 360) mod 360` to ahead (0), right (90), behind (180), left (270), and equals `'behind'`
+exactly when `headingDeg === (facingDeg + 180) mod 360`, agreeing with the back-exit rule in `main.ts`.
+
+**Validates: Requirements 7.5**
+
+### Property 3: Exit_Buttons show every Known_Exit of the node and nothing more
+
+*For all* worlds, nodes and folded Known_Exit sets, the `exitId`s that `exitButtons` returns equal the Known_Exit ids
+that are exits of that node, with one button each; no button is produced for an id the Engine did not name or for an
+exit of another node; each button's `locked` is true exactly when the exit's `requiresLock` is set and absent from
+`state.unlocked`; each button's `direction` is `exitDirection(exit.headingDeg, state.facingDeg)`.
+
+**Validates: Requirements 7.2, 7.4, 7.8**
+
+### Property 4: FM_Scale position is monotone and bounded
+
+*For all* frequencies in [88, 108], `fmPosition` returns a value in [0, 1], gives 0 at 88 and 1 at 108, and is strictly
+increasing, so the three Station frequencies 88.3 < 94.7 < 101.1 map to three increasing, distinct positions with 94.7
+above the midpoint and 101.1 in the upper part of the scale.
+
+**Validates: Requirements 4.3**
+
+### Property 5: The Visited_Map draws visited nodes only
+
+*For all* worlds and lists of visited ids, the point ids `projectMap` returns equal the set of distinct visited ids that
+are nodes of that world; no unvisited node and no unknown id produces a point; exactly the point on the current node
+is marked `current` (and `facing` is non-null) when the current node is visited.
+
+**Validates: Requirements 8.1, 8.2**
+
+### Property 6: Tower floors stack by height
+
+*For all* pairs of visited Tower nodes at different `y`, `projectMap` in stacked mode gives the higher-`y` node the
+smaller screen `y` (drawn higher), and a node's screen `y` depends only on its `y`, so floors never cross.
+
+**Validates: Requirements 8.5**
+
+### Property 7: A rim Blip fits inside the canvas
+
+*For all* canvas sizes with a positive finite smaller side, `radarGeometry` returns a rim radius `R > 0` such that a
+mark on the rim with its glow, `R + glow`, is at most `min(width, height) / 2`, so no rim mark, glow, Degree_Tick or
+Trail point is clipped.
+
+**Validates: Requirements 9.5**
+
+### Property 8: The Trail only fades and never flashes
+
+*For all* sequences of mark lists, moving-id sets and frame intervals, every `trailStep` point's `trailAlpha` lies in
+[0, 1] and does not increase as the point ages; a point dropped at `TRAIL_MS` never reappears; and a point is born dimmer
+than the mark that spawned it, so a pixel on a Trail path changes luminance at most once as a mark passes, below the
+three-per-second Flash limit.
+
+**Validates: Requirements 9.3, 9.8**
+
+### Property 9: The painter's brightness is bounded and input-independent
+
+*For all* mark lists and Trail lists, every drawing `paintRadar` issues uses an alpha that is either a fixed scope
+constant (Range_Rings, Degree_Ticks, Listener_Head) or a value derived only from a mark's or Trail point's own alpha
+(never from time or frame count), and every alpha stays in [0, 1]; drawing the same marks and trail twice issues the
+same calls.
+
+**Validates: Requirements 9.3, 9.8**
+
+## Error Handling
+
+The engine, routing and phase code already handle game errors (missing clips, failed `localStorage`, a failed Station
+switch, unknown events). This spec adds only view code, and keeps every path defensive so a drawing glitch never breaks
+play, which stays possible with no screen.
+
+| Situation | Handling | Requirement |
+|---|---|---|
+| A malformed or unknown value in `s.events` while folding the Known_Exit set | `knownExitsStep` reads only the three known shapes and ignores anything else, as `routeEvents` already does; the set is unchanged | 7.1 |
+| A Known_Exit id that is no longer an exit of the node (stale data) | `exitButtons` keeps only ids that are real exits of the current node, so no button points nowhere | 7.2 |
+| A non-finite or unexpected `headingDeg`/`facingDeg` | `exitDirection` snaps to the nearest quarter and returns `'ahead'` for a non-finite input; never throws | 7.5 |
+| `visited` holds an unknown id, a duplicate, or is empty | `projectMap` drops unknown ids and duplicates and returns an empty model for empty `visited`; `renderMap` then clears the SVG | 8.1, 8.2 |
+| A zero-size or not-yet-laid-out canvas (`radarGeometry` returns `null`) | `paintRadar` clears and draws nothing, as today; the game is unaffected | 9.10 |
+| The radar canvas, its 2D context or the `AudioContext` is missing | `drawRadar` returns false and the loop stops, as today; the Trail and marks reset cleanly | 9.6, 9.9 |
+| `#fm-scale`, `#visited-map` or a pad button is missing from the DOM (a bad edit) | each builder guards its lookup and returns; the game still runs, and the hygiene test catches the missing element in CI | 4.1, 6.1, 8.1 |
+| `@property` or the `content: … / ""` glyph syntax is unsupported | the declaration is dropped; the Magic_Eye shows its angle as a step and a pad key shows its text with no glyph | 5.5, 6.6 |
+| `prefers-reduced-motion` unknown to the browser | the CSS media query simply does not match (motion stays on in CSS); `main.ts` already treats a missing `matchMedia` as motion off | 9.7 |
+| The Display_Font file fails to load | `font-display: swap` keeps the serif stack; no text is lost | 18.7 |
+| A browser in forced-colors mode | the Intensity_Knob falls back to the native slider (`@media (forced-colors: active)`); every control stays operable | 5.1 |
+
+No new code throws on bad input; every pure function returns a safe default, matching the engine's "never break the
+invariant" style.
+
+## Testing Strategy
+
+Dual approach: fast-check properties for the input-varying pure logic, and example-based unit, hygiene, contrast and
+e2e tests for concrete behavior, structure and looks. No new runtime dependency; fast-check and Vitest are already dev
+dependencies, and `npm test` and `CHROME=/usr/bin/google-chrome-stable npm run e2e` must stay green with every change
+(2.9).
+
+### Property-based tests (`test/radio-visual.properties.test.ts`, new)
+
+fast-check, at least 100 runs each (`fc.assert(fc.property(...), { numRuns: 100 })` or more), one test per property,
+each tagged with a comment:
+
+```
+// Feature: radio-visual-polish, Property 1: The Known_Exit set never exceeds what the Engine named, and resets on a node change
+```
+
+| Property | Generators | Oracle |
+|---|---|---|
+| 1 | random lists of events built from a real world's exit ids: `offer_options`, `announce` exit, `announce` options, `set_scene` to any node, and noise events | fold, then compare `ids` to the union named since the last differing `set_scene`; subset, no duplicates, order |
+| 2 | `fc.constantFrom(0, 90, 180, 270)` for both angles, plus a few non-`Heading` and non-finite values | the mod formula and the `main.ts` back-rule equality |
+| 3 | a real world node, a folded Known_Exit set, random `facingDeg` and `unlocked` subsets | button ids = named ∩ node exits; `locked` and `direction` match |
+| 4 | `fc.double({ min: 88, max: 108 })` pairs | range [0,1], endpoints, strict monotonicity; the three Stations distinct and ordered |
+| 5 | random subsets (with duplicates and unknown ids) of a real world's node ids as `visited`, a current id, a facing | point ids = distinct visited ∩ nodes; current flag; no unvisited point |
+| 6 | random subsets of Tower node ids at distinct `y` | screen-y order is the reverse of node-y order; screen-y a function of y only |
+| 7 | `fc.nat` widths and heights, including 0 and huge values | `R > 0` and `R + glow ≤ min(w,h)/2` when the smaller side is positive and finite; `null` otherwise |
+| 8 | sequences of mark lists, `moving` sets and `dtMs` in 1..100 (and some negative/non-finite) | each point's `trailAlpha` in [0,1] and non-increasing in age; dropped points do not return; birth alpha < mark alpha |
+| 9 | random mark and trail lists through a recording fake `RadarContext` | every issued alpha in [0,1] and equal to a scope constant or a function of the item's own alpha; determinism on a repeat |
+
+### Unit tests (`test/radio-visual.units.test.ts`, new, and additions to `test/player-units.test.ts`)
+
+- `fmPosition` at 88, 88.3, 94.7, 101.1, 108 to two decimals; `NaN`; clamping below 88 and above 108. `fmTicks` list
+  and the five labelled ticks.
+- `exitDirection` table for all 16 `Heading` pairs, plus `NaN`.
+- `knownExitsStep`: empties on a `set_scene` to a different node; keeps the set on a `set_scene` to the same node (the
+  `listen`/`act` case); the Maze start example (empty at `m_entrance`, then `{ in }` after facing it); first-named
+  order with a duplicate.
+- `exitButtons`: the Tower lobby `front_door` is locked with the "…, locked" accessible name until `keypad` is in
+  `unlocked`, then operable and unlocked; ids outside the node are dropped.
+- `projectMap`: the Tower with `f6_landing`, `f5_landing`, `f4_landing` stacks 6 above 5 above 4; the Maze plan with
+  `m_entrance` and `m_hall`; a single visited node at the centre; an empty model for empty `visited`.
+- `radarGeometry` examples and `null` for a zero side; `paintRadar` on the recording fake context draws three rings,
+  twelve ticks and one Listener_Head for an empty list, then trail dots and marks for a non-empty one; `trailStep`
+  adds, ages and drops points; `stillTrail` ages by sample index. The existing `paintRadar` examples of
+  `haunted-radio-ui` task 7.2 in `test/player-units.test.ts` are updated to the new scope (empty list now draws the
+  scope, not just one ring).
+- The Control_Pad mapping, read from `index.html` as text: six `#pad button[data-key]`, and `keyToAction` of each key
+  gives `forward`, `turn_left`, `act`, `turn_right`, `back`, `listen` in DOM order; none maps to `talk_start`.
+
+### Contrast checks (contrast block of `test/player-units.test.ts`, granted by Requirement 1.2)
+
+Extend `BG` and `TEXT` so every new text surface and colour is checked at 4.5:1 and every focus outline at 3:1 (2.8):
+the Cabinet stops with the Dial legend, knob labels, `.knob-scale` and `.deck-label`; `.on-air` text on both lamp
+states; the Dial_Window stops with the FM numerals; the key caps with their text and direction glyph; the compass and
+pad labels; the Notice card and Credits panel stops with their text; the `.lock-mark` colour is decorative (no text).
+The block's own guard ("every rule that sets a `color` is listed") forces every new `color` rule into the check.
+
+### Hygiene and markup checks (`test/radio-ui.hygiene.test.ts`, extended; granted by Requirement 1)
+
+Each check runs on the real file (expects none) and on broken copies (expects some), as the file already does. New or
+updated:
+
+- Fixture anchors this design moves: the `skipLinkFirst` body insert → `<body data-phase="notice">`; the two Needle
+  rules → the new percentages.
+- `body` carries exactly `data-phase="notice"` and it equals `phaseOf(initialPhase)` from `phase.ts` (17.1, 17.2).
+- `#surface` is inside `.cabinet`; `.cabinet-top`, `.silhouette`, `.phosphor`, `#visited-map` and `.needle` are
+  `aria-hidden="true"` and hold nothing focusable; still exactly one `canvas.radar` (3.4, 8.6, 9.1, 9.9).
+- The Dial_Window, FM_Scale (`#fm-scale`) and tiles exist; the three `.dial[data-station] .needle` rules give the
+  `fmPosition`-derived percentages and are distinct (4.1, 4.3).
+- Six `#pad button[data-key]`; four `.exit-cell[data-dir]` in order ahead, left, right, behind (6.1, 7.9).
+- The hold (10.6, 2.5): no `[data-phase=`/`body[data-station=` rule declares `transition` or `animation`; every
+  property such a rule changes has a base-rule `transition` on the same element with a delay ≥ 350 ms; the single
+  Reduced_Motion block is unchanged; the `.flourish` and no-spinner-keyframe checks stay green; broken copies (a look
+  rule with its own `transition`, a 100 ms delay) are reported.
+- `#status` has the clip pattern and no `display:none`/`visibility:hidden`/`aria-hidden`; `#sysline` is
+  `aria-hidden="true"` and not live; exactly one `aria-live` remains (14.2, 14.3).
+- `#credits` is `position: fixed` with a spread box-shadow overlay and no `transition`/`animation` (13.1, 13.5).
+- The warm-up keyframes are one monotone rise, played once, ≤ 2 s (12.2); the Credits gap ≥ 1 rem (12.4).
+- `public/logo.svg`, `favicon.svg`, the three silhouettes and `static-grain.svg` exist, hold no `<style`, no `style=`,
+  no `href`/`xlink:href`/`url(http…)` to another origin (16.1, 16.4, 11.1); every `<img>` in `index.html` is
+  same-origin, `alt=""`, and `aria-hidden` (16.3). The Radio_UI source scanner over `index.html`, `src/player/*` and
+  the browser adapters stays at zero findings (2.3, 2.4), including the new `main.ts` code (no `innerHTML`, no cross-
+  origin URL, SVG children made with the parsed element's namespace, text via `textContent`).
+- Every rule that uses `var(--display)` sets `font-size` ≥ 1.25 rem; `@font-face` appears only when the font files
+  exist (18.1, 18.4).
+
+### End-to-end (`CHROME=/usr/bin/google-chrome-stable npm run e2e`, existing harness; 2.9)
+
+The assertions below are optional and deferred: the engine owner approved adding them to `tools/e2e/play-all.mjs`,
+and the first pass skips them. The existing e2e suite runs unchanged at every visual-review checkpoint, so nothing
+that passes today breaks (2.9).
+
+Added assertions, driven through the existing script, not the keyboard shortcuts under test where parity is the point:
+
+- Control_Pad parity: from the same state, each pad button produces the same Live_Region text as its key (6.2, 6.3).
+- Exit_Buttons: in the Maze, no Exit_Button exists before the first exit announcement; clicking one moves the player
+  as `go` does (7.2, 7.4, 7.7).
+- One caption: during a narration, `#caption` holds the transcript, `#status` holds it too with a 1×1 box, and no
+  other visible element holds it (14.1).
+- Responsive: at 1280×900, 390×844 and a 1280×900 viewport at device-scale 2 (the 200 % case), `scrollWidth ≤
+  innerWidth`, every control and `#caption` has a visible box inside the viewport, and the Tab-order id sequence is
+  identical (15.1, 15.2, 15.3).
+- Reduced_Motion emulated: every visible element's computed animation is none and transition-duration is 0 s, in the
+  notice, loading, speaking, listening, waiting, ending and credits phases (2.5, 10.7, 7.1).
+- Credits overlay: open from the radio, the heading has focus, the panel is inside the viewport at 1280×900 and
+  640×450, Tab stays inside, and closing restores focus (13.1, 13.2).
+
+### Visual-review checkpoints
+
+The `visual-review` skill runs at the end of each delivery group (`npm run dev`, then the Playwright MCP, captures at
+1280×900 and 390×844, judged against `visual-design.md` and `accessibility.md`). Every checkpoint, 1 to 4, also runs
+`npm test` and the existing e2e suite with `CHROME=/usr/bin/google-chrome-stable npm run e2e`, and both pass (2.9):
+
+- Checkpoint 1 (group 1): the Notice card in English and Spanish, the Cabinet at rest, the Dial with the Needle on each
+  Station, the one visible caption, the phone layout.
+- Checkpoint 2 (group 2): the Control_Pad, Exit_Buttons in each direction including a locked exit.
+- Checkpoint 3 (group 3): the radar with rings, ticks, head and a Trail on the Maze bells; each Station silhouette.
+- Checkpoint 4 (group 4): the speaking, listening, loading and ending looks; the Intensity_Knob at each level; the
+  Visited_Map; the Credits overlay; an ending screen; the radar at 390×844; the full capture list for the demo video.
+
+Captures stay out of the repository (they are scratch output).
