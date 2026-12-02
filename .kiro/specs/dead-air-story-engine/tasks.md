@@ -364,6 +364,28 @@ Requirements 1 to 10 read "Station" as "World" and "scene" as "node" (see the sc
     - Use `soundRadar` for the visualizer; keep the rules of the contract
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6, 5.1, 5.2, 5.3, 12.3_
 
+- [x] 23. Game state attributes for CSS (engine side; no file the front end owns)
+  - [x] 23.1 Write the pure phase rule
+    - `src/player/phase.ts`: `PHASES`, `PhaseModel`, `PhaseInput`, `initialPhase`, `phaseStep`, `phaseOf` as in the design addendum of 1 Dec 2026
+    - _Requirements: 22.1 to 22.10, 22.12, 22.13_
+  - [x]* 23.2 Write the unit tests
+    - `test/phase.test.ts`: one example per criterion, no mutation, and a source check: `phase.ts` imports nothing and names no DOM, clock or media-query API; `main.ts` writes `dataset.phase` in one place
+    - _Requirements: 22.2 to 22.10, 22.12, 22.13_
+  - [x]* 23.3 Write the property test
+    - **Property 23: exactly one phase, and the Credits_Screen gives back the phase before it**
+    - **Validates: Requirements 22.1, 22.9, 22.10**
+  - [x] 23.4 Apply the rule in `src/player/main.ts`
+    - Send each input from the call site in the design table; write `data-phase`, `data-intensity` and `data-station` on `document.body`; write `.dial[data-station]` and `body[data-station]` from one helper; keep `body.listening`
+    - _Requirements: 22.1 to 22.11, 22.13, 22.14_
+  - [x]* 23.5 Check the attributes in Chrome
+    - `tools/e2e/play-all.mjs`: record every change of the three attributes and `body.listening`, and check them as in the design's test list, with Reduced_Motion on
+    - _Requirements: 22.1 to 22.11, 22.13_
+  - [x] 23.6 Document the attributes for the front end
+    - `docs/front-contract.md`: a section on the three attributes, the seven phases, when each starts and ends, the order, and CSS examples
+    - _Requirements: 22.15_
+  - [x] 23.7 Checkpoint: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` and `CHROME=/usr/bin/google-chrome-stable npm run e2e` pass; `git diff` shows no file the front end owns
+    - _Requirements: 22.14_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP

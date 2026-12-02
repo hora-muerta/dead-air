@@ -165,3 +165,25 @@ The front end and visual design belong to the designer; requirements 17 to 21 ar
 2. THE proxy SHALL bound the memory used for rate limiting and SHALL provide a kill switch.
 3. THE public bundle SHALL contain no development pages and no secrets.
 4. THE first screen SHALL tell players that browser speech recognition may send audio to the browser vendor.
+
+## Scope update (1 Dec 2026): game state for styling
+Terms from the `haunted-radio-ui` glossary: Notice_Screen, Credits_Screen, Loading_State, Narration_Sentence, Mixer,
+Engine_Event, Dial, Reduced_Motion, Flash. The phase is the value of the `data-phase` attribute on `document.body`.
+
+### 22. Game state attributes for CSS
+**User story:** As the front-end owner, I can style every game state with CSS only, with no new logic on my side.
+1. FROM boot on, THE Player SHALL keep a `data-phase` attribute on `document.body` whose value is exactly one of `notice`, `loading`, `speaking`, `waiting`, `listening`, `ending`, `credits`.
+2. WHEN the page boots, THE Player SHALL set the phase to `notice` and SHALL keep it until a start button closes the Notice_Screen.
+3. WHILE a Loading_State runs (haunted-radio-ui Requirement 3), THE Player SHALL set the phase to `loading`. The phase SHALL leave `loading` when the Mixer calls `onStart` or returns `missing` for a clip, when the sentence the Loading_State waits for is stopped with no sentence after it, or when the Station switch that started it fails.
+4. WHEN the Mixer calls `onStart` for a clip of a Narration_Sentence, THE Player SHALL set the phase to `speaking` and SHALL keep it until the speech ends: its last clip ends, it is stopped with no new sentence after it, or one of its clips is missing.
+5. WHEN a player action stops a sentence and starts a new one, THE Player SHALL keep the phase it had until the new sentence's first clip starts, a Loading_State starts or a clip is missing. Reason: each key press during a sentence would otherwise give a `speaking`, `waiting`, `speaking` change, and four presses in one second would be a Flash for any style that differs between the two.
+6. WHILE the Engine waits for the player, that is, when no other phase applies, THE Player SHALL set the phase to `waiting`.
+7. WHILE a push-to-talk session is on, THE Player SHALL set the phase to `listening` and SHALL keep the existing `listening` class on `document.body`.
+8. WHEN the `ending` Engine_Event arrives, THE Player SHALL set the phase to `ending` and SHALL keep it, also while the ending's narration plays, until a new game starts (Play again or a Station switch).
+9. WHILE the Credits_Screen is open, THE Player SHALL set the phase to `credits`. WHEN it closes, THE Player SHALL give back the phase it had before it opened. An event that arrives while it is open SHALL count as if the Credits_Screen had not opened. For example, opening it ends push-to-talk (haunted-radio-ui R13.9), so after closing it the phase is not `listening`.
+10. WHERE more than one phase applies, THE Player SHALL use the first of `credits`, `notice`, `listening`, `loading`, `ending`, `speaking`, `waiting`.
+11. THE Player SHALL keep `data-intensity` on `document.body` equal to the current Intensity level (1 to 3; the Intensity_Knob's level before a game state exists), and `data-station` equal to the selected Station id, the same value as `.dial[data-station]`, written in the same task.
+12. THE phase rule SHALL be a pure function in a `src/player` logic module, with no DOM, no clock and no Reduced_Motion input, covered by unit tests and one property test (always exactly one phase; closing the Credits_Screen gives back the phase before it). `src/player/main.ts` SHALL only feed it inputs and write its result.
+13. WHERE Reduced_Motion is on, THE Player SHALL set the same attributes, with the same values, at the same moments as with it off.
+14. THE change SHALL make no visual change and SHALL NOT edit `index.html`, `src/player/style.css` or any other file the front end owns (`.kiro/steering/team-boundaries.md`).
+15. `docs/front-contract.md` SHALL document the three attributes, their values, when each phase starts and ends, and the order of criterion 10.

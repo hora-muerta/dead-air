@@ -678,3 +678,73 @@ Sources: `docs/research/03-team-proposal-merge.md`, `docs/story-bible.md`, `docs
 - Property 20: authored phrases keep their intent at a lock node; only unmatched text becomes an answer. Validates: Requirements 17.6.
 - Property 21: the live guide request never contains a lock answer or the player's name. Validates: Requirements 17.5, 18.2.
 - Property 22: orbiting sources keep their radius and period; fixed sources never move. Validates: Requirements 19.5.
+
+## Addendum (1 Dec 2026): game state attributes for CSS (Requirement 22)
+
+Goal: the front end styles every game state with CSS only. `main.ts` writes three attributes on `document.body`; the
+front end reads them and adds no logic. Nothing visual changes: `index.html` and `style.css` are not edited.
+
+### Requirements analysis
+Kiro's Analyze Requirements is an IDE action that the agent cannot start, so the agent checked Requirement 22 by hand
+against `main.ts`, `loading.ts` and the Mixer before this design. Findings and how the criteria resolve them:
+- The Credits_Screen ends push-to-talk when it opens (`openCredits` calls `stopTalking`, haunted-radio-ui R13.9), and
+  the session ends later, while the screen is open. "The previous phase comes back" cannot mean `listening` then.
+  Criterion 22.9: an event during the Credits_Screen counts as if it had not opened.
+- A key press during a sentence stops the clip and starts the next sentence a few milliseconds later. A literal rule
+  gives `speaking`, `waiting`, `speaking` on each press, which repeated quickly is a Flash. Criterion 22.5 keeps the phase.
+- `loading.ts` keeps a Loading_State active when the clip it watches is stopped before it starts (the Mixer returns
+  `played` with no `onStart`), until the next watched clip starts. A phase mirrored from it would stay `loading` while
+  the game waits. Criterion 22.3 ends `loading` when its sentence is stopped or its Station switch fails.
+- `ending` and `speaking` both hold while the ending's narration plays. Criterion 22.8 and the order in 22.10 give `ending`.
+
+### Module `src/player/phase.ts`
+Pure: no DOM, no clock, no timers, no Reduced_Motion input.
+- `PHASES`: the seven values. `Phase`: their union.
+- `PhaseModel`: six flags, `notice`, `loading`, `speaking`, `listening`, `ended`, `credits`. `initialPhase` has only `notice` set.
+- `phaseStep(model, input)`: returns a new frozen model, or the same model when nothing changes. Never mutates.
+- `phaseOf(model)`: the first of credits, notice, listening, loading, ending, speaking; `waiting` when none applies.
+
+| Input | Flags | Sent by `main.ts` |
+|---|---|---|
+| `notice_closed` | notice off | `start()`, when the Notice_Screen is hidden |
+| `loading_started` | loading on | `feedLoading`, on a `play_static` or `loading_text` effect |
+| `loading_cancelled` | loading off | `tune()`, when `mixer.init` fails for the current selection |
+| `clip_started` | loading off, speaking on | `clipStarted`, the `onStart` wrapper of every clip, for the current speech only |
+| `clip_missing` | loading off, speaking off | `speak()`, the `onMissing` of the current speech |
+| `audio_idle` | loading off, speaking off | `speak()` when the current speech played to its end; `stopSentence()` |
+| `listen_started`, `listen_ended` | listening on, off | `startTalking()`, next to `body.classList` add and remove of `listening` |
+| `ending` | ended on | `interpret()`, on the `end` effect of the `ending` Engine_Event |
+| `game_started` | ended off | `beginGame()` and `restart()` |
+| `credits_opened`, `credits_closed` | credits on, off | `openCredits()`, `closeCredits()` |
+
+A speech that a newer one replaces sends no input: `apply()` stops the clip and `run()` starts the next speech, and the
+old `speak()` call returns false. So the phase holds until the next `clip_started`, `loading_started` or `clip_missing`
+(22.5). Only `speak()` calls for the current `speechToken` send inputs.
+
+### Writing the attributes
+- `feedPhase(input)` steps the model and `showPhase()` writes `phaseOf` to `body.dataset.phase`, the only writer.
+- `showIntensity()` writes `s.intensity`, or the knob's clamped level before a game state exists. Called at boot, after
+  each `step` in `apply()`, in `beginGame()` and in `restart()`.
+- `showStation()` writes `world.id` to `.dial[data-station]` and `body[data-station]` together. It replaces the two
+  existing writes of the Dial's attribute, in `renderTexts()` and `tuneFailed()`, so the two values always match.
+- A value is written only when it changes. Boot writes all three after world validation; before `main.ts` runs, and
+  on the validation error page, `body` has none.
+- No input depends on `reducedMotion`, and `phase.ts` has no motion input, so the values and their moments are the
+  same with Reduced_Motion on or off (22.13).
+
+### Correctness property added
+- Property 23: for any input sequence, the phase is exactly one of the seven values, and every phase while the
+  Credits_Screen is open is `credits`. For any sequences `a` and `b` with no Credits_Screen input in `b`, the phase after
+  `a`, open, `b`, close equals the phase after `a`, `b`; with `b` empty, it is the phase before the Credits_Screen
+  opened. Validates: Requirements 22.1, 22.9, 22.10.
+
+### Tests
+- `test/phase.test.ts`: examples for each criterion (start, Loading_State, speech, a replaced speech, a missing clip,
+  push-to-talk, ending, Credits_Screen from each phase, order), no mutation, Property 23 with fast-check, and a source
+  check that `phase.ts` imports nothing and names no DOM, clock or media-query API, and that `main.ts` writes
+  `dataset.phase` in one place only.
+- `tools/e2e/play-all.mjs`: records every change of the three attributes and of `body.listening` from before the page's
+  scripts run. It checks the values in every record, the start order notice, loading, speaking, `waiting` after the
+  Tower's wrong-code line, `listening` exactly while `body.listening` is set, `ending` at each Station's end, the
+  Credits_Screen on the Tower end screen (credits, then ending again), the Station and Intensity order, and all seven
+  phases while Reduced_Motion is on.

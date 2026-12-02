@@ -10,6 +10,9 @@
 // request, console message, page URL or title (R11.2); Reduced_Motion emulated from before the Notice_Screen loads and
 // switched during play (R7.1, R7.3); nothing plays and no Intent before a start button (R10.1); the Dial while a clip
 // plays and while the Option_List is shown (R2.12); markup Game_Text shown literally and creating no element (R12.6).
+// Body attributes for CSS (dead-air-story-engine R22): every change of body[data-phase], [data-intensity],
+// [data-station] and body.listening is recorded from before the page's scripts run; the values, the order of the
+// phases, the Credits_Screen round trip on the Tower end screen and all seven phases with Reduced_Motion on are checked.
 // The instrumentation only observes: scripts that run before the page's own scripts record securitypolicyviolation
 // events, audio starts and the #status texts, and one push-to-talk session gets a stand-in for the browser's speech
 // service (headless Chrome recognizes nothing), so a recognized transcript with markup reaches main.ts. No file in src/
@@ -417,6 +420,43 @@ const WATCH_STATUS = `(() => {
   }).observe(document, { childList: true, characterData: true, subtree: true });
 })();`;
 
+/** Runs before the page's own scripts, like INSTRUMENT. __e2eBody gets one entry per change of body[data-phase],
+ *  [data-intensity], [data-station], .dial[data-station] or body.listening, read when the observer's callback runs, with
+ *  the Reduced_Motion state at that moment (dead-air-story-engine R22). Equal consecutive entries are kept once. */
+const WATCH_BODY = `(() => {
+  const log = [];
+  Object.defineProperty(window, '__e2eBody', { value: log, configurable: true });
+  const read = () => {
+    const b = document.body;
+    if (!b) return null;
+    const dial = document.querySelector('fieldset.dial');
+    return {
+      t: Math.round(performance.now()),
+      phase: b.getAttribute('data-phase'),
+      intensity: b.getAttribute('data-intensity'),
+      station: b.getAttribute('data-station'),
+      dial: dial ? dial.getAttribute('data-station') : null,
+      listening: b.classList.contains('listening'),
+      reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    };
+  };
+  const keys = ['phase', 'intensity', 'station', 'dial', 'listening', 'reduce'];
+  new MutationObserver(() => {
+    const now = read();
+    const last = log[log.length - 1];
+    if (now && !(last && keys.every((k) => last[k] === now[k]))) log.push(now);
+  }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-phase', 'data-intensity', 'data-station', 'class'] });
+})();`;
+
+/** The body attributes now (dead-air-story-engine R22). */
+const BODY_NOW = `(() => ({
+  phase: document.body.getAttribute('data-phase'),
+  intensity: document.body.getAttribute('data-intensity'),
+  station: document.body.getAttribute('data-station'),
+  dial: document.querySelector('fieldset.dial')?.getAttribute('data-station') ?? null,
+  credits: document.getElementById('credits')?.hidden === false,
+}))()`;
+
 /** Records every element added under #app, except the ones main.ts adds by design: the #options buttons (Option_List
  *  and end screen) and the list items of #controls-list and #credits-voices (R12.6). */
 const WATCH_APP = `(() => {
@@ -542,6 +582,7 @@ const FINAL = `(() => {
     csp: window.__e2eCsp ? window.__e2eCsp.slice() : null,
     added: window.__e2eAdded ? window.__e2eAdded.slice() : null,
     tags: [...document.querySelectorAll('img, b, iframe, object, embed, svg, style, script:not([src])')].map(label),
+    body: window.__e2eBody ? window.__e2eBody.slice() : null,
     handlers,
     title: document.title,
     href: location.href,
@@ -818,6 +859,82 @@ async function nothingBeforeStart() {
     + `audio sources started ${r.sources}, speech ${r.speaks}; storage keys ${saved.join(', ') || 'none'}; caption "${r.caption}"; instrumentation ${r.ready === true ? 'on' : r.ready}`);
 }
 
+// ---------- body attributes (dead-air-story-engine R22) ----------
+const PHASES = ['notice', 'loading', 'speaking', 'waiting', 'listening', 'ending', 'credits'];
+const STATIONS = ['tower', 'maze', 'booth'];
+/** Consecutive equal values kept once. */
+const runs = (values) => values.filter((v, i) => i === 0 || v !== values[i - 1]);
+
+/** R22.2, R22.11: the attributes main.ts writes at boot, on the Notice_Screen. */
+async function bootAttributesCheck() {
+  const name = 'Phase: on the Notice_Screen body has data-phase=notice, data-intensity=1, data-station=tower like .dial (R22.2, R22.11)';
+  stepName = name;
+  const b = await ev(BODY_NOW);
+  return check(name, b.phase === 'notice' && b.intensity === '1' && b.station === 'tower' && b.dial === 'tower', JSON.stringify(b));
+}
+
+/** Polls body[data-phase] until it is `want`. */
+async function phaseWait(name, want, ms = STEP_MS) {
+  stepName = name;
+  let last = null;
+  const ok = await until(async () => { last = await ev(BODY_NOW); return last.phase === want; }, ms);
+  return check(name, ok === true, `data-phase=${last?.phase ?? 'unread'}`);
+}
+
+/** R22.8, R22.9: on the Tower end screen the Credits_Screen shows credits while open and gives back ending; the
+ *  Station and the Intensity stay. */
+async function creditsPhaseCheck() {
+  const name = 'Phase: the Credits_Screen on the Tower end screen gives credits, then ending again; Station and Intensity stay (R22.8, R22.9)';
+  stepName = name;
+  await until(async () => (await ev(BODY_NOW)).phase === 'ending', STEP_MS);
+  const before = await ev(BODY_NOW);
+  const opened = await ev(`(() => { document.getElementById('btn-credits-radio').click(); return document.body.getAttribute('data-phase'); })()`);
+  await sleep(300);
+  const during = await ev(BODY_NOW);
+  const closed = await ev(`(() => { document.getElementById('credits-close').click(); return document.body.getAttribute('data-phase'); })()`);
+  await sleep(300);
+  const after = await ev(BODY_NOW);
+  return check(name, before.phase === 'ending' && opened === 'credits' && during.credits && during.phase === 'credits'
+    && closed === 'ending' && !after.credits && after.phase === 'ending' && after.station === before.station && after.intensity === before.intensity,
+  `before ${JSON.stringify(before)}; at the open click ${opened}; open ${JSON.stringify(during)}; at the close click ${closed}; after ${JSON.stringify(after)}`);
+}
+
+/** The checks on the whole record of body attribute changes (R22.1, R22.2 to R22.11, R22.13). */
+function phaseChecks(final) {
+  stepName = 'body attribute checks';
+  const log = final?.body ?? null;
+  if (log === null || log.length === 0) {
+    check('Phase: body attribute changes were recorded', false, log === null ? 'the recorder is missing' : 'no change recorded');
+    return;
+  }
+  const show = (r) => `${r.t} ms ${r.phase}/${r.intensity}/${r.station}/dial=${r.dial}${r.listening ? '/listening-class' : ''}${r.reduce ? '' : '/motion'}`;
+  const bad = log.filter((r) => !PHASES.includes(r.phase) || !['1', '2', '3'].includes(r.intensity) || !STATIONS.includes(r.station) || r.station !== r.dial);
+  check('Phase: in every recorded change data-phase is one of the seven values, data-intensity 1 to 3, data-station a Station equal to .dial[data-station] (R22.1, R22.11)',
+    bad.length === 0, `${log.length} changes; wrong: ${bad.slice(0, 5).map(show).join(', ') || 'none'}`);
+
+  const phases = runs(log.map((r) => r.phase));
+  check('Phase: the run starts notice, loading, speaking (R22.2 to R22.4)',
+    phases[0] === 'notice' && phases[1] === 'loading' && phases[2] === 'speaking', phases.slice(0, 8).join(' > '));
+
+  const listenBad = log.filter((r) => (r.phase === 'listening') !== r.listening && !(r.phase === 'credits' && r.listening));
+  const listened = log.filter((r) => r.phase === 'listening').length;
+  check('Phase: data-phase is listening exactly while body.listening is set (R22.7)', listened > 0 && listenBad.length === 0,
+    `${listened} listening changes; mismatches: ${listenBad.slice(0, 5).map(show).join(', ') || 'none'}`);
+
+  const endings = phases.filter((p, i) => p === 'ending' && phases[i - 1] !== 'credits').length;
+  check('Phase: data-phase becomes ending once at the end of each Station (R22.8)', endings === 3, `${endings} endings in: ${phases.join(' > ')}`);
+
+  const stations = runs(log.map((r) => r.station));
+  const levels = runs(log.map((r) => r.intensity));
+  check('Phase: data-station follows the Dial (tower, maze, booth, maze, booth) and data-intensity the knob (1, 2, 3, 2, 1) (R22.11)',
+    stations.join() === 'tower,maze,booth,maze,booth' && levels.join() === '1,2,3,2,1', `stations ${stations.join(', ')}; intensity ${levels.join(', ')}`);
+
+  const reduced = new Set(log.filter((r) => r.reduce).map((r) => r.phase));
+  const missing = PHASES.filter((p) => !reduced.has(p));
+  check('Phase: with Reduced_Motion on, data-phase took all seven values (R22.13)', missing.length === 0,
+    `seen with reduce: ${[...reduced].join(', ')}; missing: ${missing.join(', ') || 'none'}; changes with motion on: ${log.filter((r) => !r.reduce).length}`);
+}
+
 // ---------- the run ----------
 async function setup() {
   stepName = `start the test server on ${ORIGIN}`;
@@ -845,12 +962,14 @@ async function setup() {
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH_STATUS });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH_BODY });
 }
 
 async function playTower() {
   stepName = 'open the page';
   await page.send('Page.navigate', { url: `${ORIGIN}/` });
   if (!(await waitBoot())) throw new Error('the page did not load');
+  await bootAttributesCheck();
   await motionCheck('Reduced motion: the Notice_Screen runs no animation or transition (emulated before it loaded)');
   stepName = 'watch #app for new elements';
   await ev(WATCH_APP);
@@ -891,6 +1010,7 @@ async function playTower() {
   mark = (await probe()).captions.length;
   await say('one two');
   await waitFor('Tower: a wrong code keeps the door shut', (p) => p.node === 'f1_lobby' && !ended(p) && captionsSince(p, mark).includes(lock.wrong.en.transcript));
+  await phaseWait('Phase: data-phase is waiting once the wrong-code line ends (R22.4, R22.6)', 'waiting');
   stepName = 'Tower: read the #status history';
   const statusMark = await ev('window.__e2eStatus ? window.__e2eStatus.length : 0');
   await say('seven three');
@@ -900,6 +1020,7 @@ async function playTower() {
   await statusOrderCheck("Live_Region: the lock's solved line and the ending text both reach #status (R8.6)", statusMark,
     [lock.solved.en.transcript, escapeStart]);
   await motionCheck('Reduced motion: the radio and its end screen run no animation or transition');
+  await creditsPhaseCheck();
 }
 
 /** Plays one Station from its first scene to an ending. `tune(world, label)` selects the Station and returns `mark`,
@@ -1085,6 +1206,7 @@ try {
     const final = await readFinal();
     networkChecks();
     browserChecks(final);
+    phaseChecks(final);
   }
   clearTimeout(hardTimer);
   cleanup();

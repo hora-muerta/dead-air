@@ -28,6 +28,7 @@ import { CREDITS } from './credits.generated.ts';
 import { clearInert, CREDITS_BACKGROUND_IDS, setInertExcept } from './inert.ts';
 import { soundRadar } from '../engine/radar.ts';
 import { blipMarks, fadeMarks, paintRadar, type Mark } from './visualizer.ts';
+import { initialPhase, phaseOf, phaseStep, type PhaseInput, type PhaseModel } from './phase.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -72,6 +73,8 @@ let voiceDisabled = false;
 let creditsOpen = false;
 /** The one tick interval of the session; 0 until the first start(). */
 let tickTimer = 0;
+/** The phase rule's model (phase.ts); body[data-phase] shows phaseOf(phaseModel) (dead-air-story-engine R22). */
+let phaseModel: PhaseModel = initialPhase;
 
 const mixer = new WebAudioSpatialMixer();
 const narration = new ManifestNarration(() => mixer.audioContext);
@@ -102,7 +105,7 @@ function renderTexts(): void {
     $(`dial-${st.id}-text`).textContent = stationLabel(st, lang); // frequency and title (R2.1, R2.9)
     $<HTMLInputElement>(`dial-${st.id}`).checked = st.id === world.id;
   }
-  document.querySelector<HTMLElement>('fieldset.dial')!.dataset.station = world.id; // Needle position (CSS)
+  showStation(); // Needle position (CSS) and body[data-station]
   $('profile-legend').textContent = ui().profileLegend;
   $('profile-help').textContent = ui().profileHelp;
   $('p-name-label').textContent = ui().nameLabel;
@@ -135,6 +138,30 @@ function renderTexts(): void {
     ...CREDITS.voices.map((v) => Object.assign(document.createElement('li'), { textContent: `${v.asset}: ${v.license}`, lang: 'en' })),
   );
   $('credits-close').textContent = ui().close;
+}
+
+// ---------- body attributes for CSS (dead-air-story-engine R22) ----------
+/** Writes one data-* attribute only when its value changes. */
+function setData(el: HTMLElement, key: 'phase' | 'intensity' | 'station', value: string): void {
+  if (el.dataset[key] !== value) el.dataset[key] = value;
+}
+/** body[data-phase]: the one phase the rule in phase.ts gives. The only writer of data-phase (R22.1, R22.12). */
+function showPhase(): void {
+  setData(document.body, 'phase', phaseOf(phaseModel));
+}
+/** One input to the phase rule, then its result on body. main.ts decides no phase itself (R22.12). */
+function feedPhase(input: PhaseInput): void {
+  phaseModel = phaseStep(phaseModel, input);
+  showPhase();
+}
+/** body[data-intensity]: the game state's Intensity, or the knob's level before a game state exists (R22.11). */
+function showIntensity(): void {
+  setData(document.body, 'intensity', String(s ? s.intensity : clampLevel(Number($<HTMLInputElement>('intensity').value))));
+}
+/** The selected Station on the Dial (the Needle's CSS hook) and on body, written together so they match (R22.11). */
+function showStation(): void {
+  setData(document.querySelector<HTMLElement>('fieldset.dial')!, 'station', world.id);
+  setData(document.body, 'station', world.id);
 }
 
 // ---------- Live_Region ----------
@@ -184,8 +211,11 @@ function feedLoading(input: LoadingInput, label: string | null = null): number {
   let watchId = 0;
   for (const fx of r.effects) {
     switch (fx.kind) {
-      case 'play_static': mixer.playCue('ui/static'); break;
-      case 'loading_text': announce(label === null ? ui().tuning : `${label}. ${ui().tuning}`); break;
+      case 'play_static': mixer.playCue('ui/static'); feedPhase({ kind: 'loading_started' }); break;
+      case 'loading_text':
+        announce(label === null ? ui().tuning : `${label}. ${ui().tuning}`);
+        feedPhase({ kind: 'loading_started' }); // R22.3
+        break;
       case 'arm_timer': {
         const id = fx.id;
         window.setTimeout(() => {
@@ -207,10 +237,12 @@ function readPause(ms: number, token: number): Promise<void> {
   });
 }
 
-/** onStart for every clip: the first clip that starts after Retry hides the Retry button (R3.10). */
-function clipStarted(onStart: () => void): () => void {
+/** onStart for every clip: the first clip that starts after Retry hides the Retry button (R3.10). A clip of the
+ *  speech `token`, while it is the current one, is `clip_started` for the phase rule (R22.4). */
+function clipStarted(onStart: () => void, token: number): () => void {
   return () => {
     if (retryPending) { retryPending = false; failure.reset(); }
+    if (token === speechToken) feedPhase({ kind: 'clip_started' });
     onStart();
   };
 }
@@ -226,7 +258,7 @@ async function playWatched(ref: string, l: Lang, text: string, onStart: () => vo
     settle();
     feedLoading({ kind: 'started', id });
     onStart();
-  }));
+  }, token));
   settle();
   if (result === 'missing') feedLoading({ kind: 'missing', id });
   return result;
@@ -246,13 +278,18 @@ async function speak(groups: readonly (readonly Segment[])[]): Promise<boolean> 
     playNarration: (ref, l, text, onStart) =>
       marked[call++]?.first === true
         ? playWatched(ref, l, text, onStart, token)
-        : mixer.playNarration(ref, l, text, clipStarted(onStart)),
+        : mixer.playNarration(ref, l, text, clipStarted(onStart, token)),
     caption: $('caption'),
     isCurrent: () => token === speechToken,
-    onMissing: failure.onMissing,
+    onMissing: () => {
+      if (token === speechToken) feedPhase({ kind: 'clip_missing' }); // no sound for this segment (R22.4)
+      failure.onMissing();
+    },
     pause: (ms) => readPause(ms, token),
   });
   if (done) narrating = false;
+  // The speech played to its end. A speech that a newer one replaced sends nothing, so the phase holds (R22.5).
+  if (done && token === speechToken) feedPhase({ kind: 'audio_idle' });
   return done;
 }
 
@@ -263,6 +300,7 @@ function stopSentence(): void {
   mixer.stopNarration();
   speechToken++;
   narrating = false;
+  feedPhase({ kind: 'audio_idle' }); // nothing plays and nothing is requested (R22.3, R22.4)
 }
 
 /** Retry (R3.1 (c), R3.10): reload the Manifest, start the Retry Loading_State with its static, then replay the
@@ -392,7 +430,7 @@ function interpret(effects: readonly UiEffect[]): { groups: Segment[][]; menuFoc
       case 'options': showOptions(fx.items); break;
       case 'flourish': flourish(); break;
       case 'show_menu': menuFocused = showMenu(); break;
-      case 'end': showEnd(fx.next); break;
+      case 'end': showEnd(fx.next); feedPhase({ kind: 'ending' }); break; // R22.8
     }
   }
   // One write, the texts joined in s.events order (R8.3, R8.6). A write per text replaced each one with the next in
@@ -439,6 +477,7 @@ interface ApplyOptions { byPlayer?: boolean; moveFocus?: boolean }
 function apply(intent: Intent, { byPlayer = true, moveFocus = true }: ApplyOptions = {}): void {
   if (intent.type !== 'tick') mixer.stopNarration();
   s = step(world, s, intent);
+  showIntensity(); // set_intensity, or a restored level (R22.11)
   // A step that changed the locale (for example the player said "español") updates every locale text before its
   // events are interpreted (R14.7, R14.8). setLang already did this for its own set_lang step.
   if (s.lang !== lang) { lang = s.lang; renderTexts(); }
@@ -465,6 +504,8 @@ function beginGame(w: World, saved: GameState | null): void {
   // start() and tune() play the first sentence after a short delay. Until speak() takes over, the tick gate treats
   // it as playing: a tick now would replace s.events before the player hears them (R1.9, R1.10).
   narrating = true;
+  feedPhase({ kind: 'game_started' }); // a new game has not ended (R22.8)
+  showIntensity();
 }
 
 /** The tick gate inputs right now (R1.9, R1.10, R13.9, R13.13). */
@@ -487,6 +528,8 @@ function restart(): void {
   gameToken++;
   const level = clampLevel(Number($<HTMLInputElement>('intensity').value));
   s = { ...initialState(world, lang, profile.name), intensity: level };
+  feedPhase({ kind: 'game_started' }); // Play again (R22.8)
+  showIntensity();
   syncRadar(); // Reduced_Motion: the still frame shows the new game's first scene
   run(s.events);
   $('surface').focus();
@@ -669,6 +712,7 @@ function startTalking(): void {
   const session = new AbortController();
   listening = session;
   document.body.classList.add('listening');
+  feedPhase({ kind: 'listen_started' }); // R22.7
   $('btn-talk').setAttribute('aria-pressed', 'true'); // true only while this session is active (R9.6)
   mixer.playCue('mic_on'); // once per session (R9.4)
   announce(ui().micOn);
@@ -679,6 +723,7 @@ function startTalking(): void {
   void recognizer.listen({ lang: s.lang, phrases }, session.signal).catch((): RecognizeResult => ({ ok: false, reason: 'error' })).then(async (res) => {
     listening = null;
     document.body.classList.remove('listening');
+    feedPhase({ kind: 'listen_ended' }); // R22.7
     $('btn-talk').setAttribute('aria-pressed', 'false');
     mixer.playCue('mic_off'); // once per session (R9.5)
     // Speech counts only when an alternative holds more than white space (R9.12).
@@ -796,7 +841,7 @@ function wireSurface(): void {
 function tuneFailed(): void {
   const radio = document.getElementById(`dial-${world.id}`);
   if (radio instanceof HTMLInputElement) radio.checked = true;
-  document.querySelector<HTMLElement>('fieldset.dial')!.dataset.station = world.id;
+  showStation();
   announce(ui().tuneFailed);
 }
 
@@ -815,7 +860,10 @@ async function tune(id: string): Promise<void> {
   try {
     await mixer.init(next.acoustics);
   } catch {
-    if (token === gameToken) tuneFailed();
+    if (token === gameToken) {
+      tuneFailed();
+      feedPhase({ kind: 'loading_cancelled' }); // this Loading_State waits for no sentence (R22.3)
+    }
     return;
   }
   if (token !== gameToken) return; // a newer selection replaced this one
@@ -861,6 +909,7 @@ function openCredits(opener: HTMLElement): void {
   // Tab and screen-reader browsing stay inside the dialog: the skip link, #notice and #radio go inert (Open Question 9).
   creditsInert = setInertExcept($('credits'), CREDITS_BACKGROUND_IDS.map((id) => $(id)));
   $('credits').hidden = false;
+  feedPhase({ kind: 'credits_opened' }); // R22.9
   $('credits-title').focus();
 }
 
@@ -876,6 +925,7 @@ function closeCredits(): void {
   if (creditsPaused.speech) mixer.resumeVoice();
   creditsPaused = { audio: false, speech: false };
   creditsOpen = false;
+  feedPhase({ kind: 'credits_closed' }); // the phase before it, or what an event since then gave (R22.9)
   syncRadar(); // the frame loop again, or one still frame with Reduced_Motion (R5.1, R7.2)
   const opener = creditsOpener;
   creditsOpener = null;
@@ -903,6 +953,7 @@ async function start(mode: 'binaural' | 'stereo'): Promise<void> {
   await mixer.init(world.acoustics);
   $('notice').hidden = true;
   $('radio').hidden = false;
+  feedPhase({ kind: 'notice_closed' }); // R22.2
   // R3.1 (a), R10.6: the first-start Loading_State with its one Static_Cue. After init, so the cue can sound.
   feedLoading({ kind: 'trigger', reason: 'first_start' });
   // R10.8, R11.1, R11.4: trimmed fields, blank -> not given; stored only in localStorage. A failed write starts the
@@ -935,7 +986,9 @@ function boot(): void {
     document.body.textContent = `World failed validation:\n${formatErrors(worldErrors)}`;
     return;
   }
-  renderTexts();
+  renderTexts(); // also body[data-station] (R22.11)
+  showPhase(); // notice (R22.2)
+  showIntensity();
   $('lang-en').addEventListener('click', () => setLang('en', false));
   $('lang-es').addEventListener('click', () => setLang('es', false));
   $('start-binaural').addEventListener('click', () => void start('binaural'));

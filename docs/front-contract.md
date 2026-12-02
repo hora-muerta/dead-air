@@ -63,3 +63,46 @@ Pure and cheap: call it every animation frame. Moving sources (the Maze bells) o
 8. No camera. The microphone only on push-to-talk, with a sound and a text when it starts and stops.
 9. No wake word, no always-on listening.
 10. The UI has a credits/about screen, reachable by keyboard and screen reader, that shows the NOTICE credit line.
+
+## 8. Game state on `document.body` (style it with CSS only)
+`src/player/main.ts` keeps three attributes on `<body>` (dead-air-story-engine Requirement 22). Read them in CSS. Never
+write them, and add no script logic for them: the phase rule is `src/player/phase.ts`.
+
+| Attribute | Values | Meaning |
+|---|---|---|
+| `data-phase` | one of the seven below | what the game is doing now |
+| `data-intensity` | `1`, `2`, `3` | the current Intensity level (the knob's level before a game starts) |
+| `data-station` | `tower`, `maze`, `booth` | the selected Station; always the same value as `.dial[data-station]` |
+
+`body.listening` stays as before and is set exactly while `data-phase="listening"`.
+
+| `data-phase` | Starts | Ends |
+|---|---|---|
+| `notice` | page load (the Notice_Screen) | a start button |
+| `loading` | a Loading_State: its static plays or "Tuning…" is announced | the clip starts, the clip is missing, its sentence is stopped, or the Station switch fails |
+| `speaking` | the first sound of a narration, hint, options or bulletin line | the speech ends, is stopped (push-to-talk, Station switch), or a clip is missing |
+| `waiting` | none of the others applies: the game waits for the player | another phase starts |
+| `listening` | a push-to-talk session starts | the session ends |
+| `ending` | the `ending` Engine_Event; it stays while the ending's narration plays | Play again or a Station switch |
+| `credits` | the Credits_Screen opens | it closes; the phase it had before comes back |
+
+- When more than one applies, the first of this list wins: `credits`, `notice`, `listening`, `loading`, `ending`,
+  `speaking`, `waiting`.
+- A key press during a line stops it and starts the next one. The phase keeps its value until the next line sounds,
+  so it does not blink through `waiting`.
+- Something that happens while the Credits_Screen is open still counts. Opening it ends push-to-talk, so after closing
+  it the phase is `waiting` (or what else applies), not `listening`.
+- The values and the moments they change are the same with `prefers-reduced-motion` on or off. Your CSS decides how
+  a change looks; under reduced motion it must change with no animation or transition (rule 3).
+- The phase can change several times a second, for example when a player taps push-to-talk quickly. Keep phase styles
+  within the motion budget: no luminance or color change that could repeat more than 3 times in 1 second.
+- `main.ts` writes the attributes when it boots. Before that (the first paint) `body` has none, so style
+  `body:not([data-phase])` like `notice` if the difference shows. `index.html` has no attribute on `<body>` today.
+
+```css
+body[data-phase="speaking"] .glow { /* the tube glows while the host talks */ }
+body[data-phase="loading"] .dial { /* tuning look while static plays */ }
+body[data-phase="ending"] #surface { /* end screen mood */ }
+body[data-intensity="3"] .knobs { /* the knob at its ceiling */ }
+body[data-station="booth"] .cabinet { /* a per-Station tint */ }
+```
