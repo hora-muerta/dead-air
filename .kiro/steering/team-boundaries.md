@@ -23,6 +23,21 @@ If an engine task needs to change one of these files, stop and ask the engine ow
 - `story/`, `proxy/`, `deploy/`, `public/audio/`, `tools/`
 - `package.json`, `THIRD_PARTY.md`
 
+## Visual work under `spec/radio-visual-polish`
+The engine owner runs this spec. Its tasks may edit these files:
+- `index.html`
+- `src/player/style.css`
+- `public/*.svg`
+- `src/player/visualizer.ts`
+- `src/player/main.ts`
+- the contrast block of `test/player-units.test.ts`: the `lum`, `ratio` and `cssRules` helpers and the
+  `describe('palette contrast from style.css ...')` block
+- `test/radio-ui.hygiene.test.ts`
+
+These grants apply to this spec's tasks only. For these files, those tasks do not need to stop and ask first.
+Every other boundary in this file still holds. The "Ask the engine owner first" list still applies, so a font
+still needs the engine owner's approval.
+
 ## Shared file: `docs/kiro-journal.md`
 - Each task adds one new line at the top, as `CONTRIBUTING.md` describes.
 - On a merge conflict, keep both lines, newest first.

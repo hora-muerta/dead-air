@@ -18,3 +18,4 @@ tools/voices/
 tools/.venv-*/
 tools/spike/out/
 public/spike/
+.playwright-mcp/
