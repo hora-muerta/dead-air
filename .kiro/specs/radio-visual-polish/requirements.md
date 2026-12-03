@@ -47,6 +47,14 @@ the first checkpoint instead. The starting point, read from the source, is:
 
 Each baseline item above is covered by a requirement below.
 
+### Change: First_Person_View replaces the flat radar
+
+The Game_Surface is the largest panel on the radio, and a flat radar with a few dots leaves it looking empty.
+Requirement 19 replaces the radar presentation with a First_Person_View: the player sees the current place from their
+own eyes, in amber phosphor lines, and the view moves when the player turns or walks. Requirement 19 supersedes the
+radar-only criteria of Requirement 9 (see the note under Requirement 9). The Phosphor_Screen of Requirement 9.1 stays
+and is laid over the new view. Baseline B7 (the clipped rim glow) no longer applies, because the view has no rim.
+
 ### Open Questions resolved
 
 This spec resolves three `haunted-radio-ui` Open Questions and leaves the rest untouched:
@@ -94,10 +102,35 @@ New terms for this spec:
 - **Map_Projection**: the pure function that turns the visited nodes of a Station into two-dimensional map points.
 - **Phosphor_Screen**: the glass look over the Visualizer canvas: scanlines, a vignette and a glass tint, drawn with
   CSS or inline SVG.
-- **Listener_Head**: the mark the Visualizer draws at the centre of the radar for the player's own position.
-- **Range_Ring**: one of the Visualizer's concentric distance rings.
-- **Degree_Tick**: one of the Visualizer's bearing ticks around the rim.
-- **Trail**: the short fading tail the Visualizer draws behind a Blip whose `moving` is true.
+- **Listener_Head**: superseded by Requirement 19 and no longer drawn. It was the mark at the centre of the radar for
+  the player's own position.
+- **Range_Ring**: superseded by Requirement 19 and no longer drawn. It was one of the radar's concentric distance rings.
+- **Degree_Tick**: superseded by Requirement 19 and no longer drawn. It was one of the radar's bearing ticks around the
+  rim.
+- **Trail**: the short fading tail the Visualizer draws behind a Blip whose `moving` is true. In the First_Person_View
+  it follows the Sound_Light of that Blip.
+- **First_Person_View**: the Visualizer's picture of the current node as the player would see it from their own eyes,
+  drawn on `canvas.radar`. It holds the Floor_Grid, the Horizon_Line, the Doorway_Frames, the Behind_Arrow, the
+  Sound_Lights and the Trails.
+- **Listener_Space**: the coordinates of `toListenerSpace` in `src/adapters/spatial-math.ts`, in metres, centred on the
+  player: +x to the right, +y up, −z ahead (the way the player faces).
+- **View_Projection**: the pure function that turns a Listener_Space point into a screen position and a size, or into
+  nothing when the point is not in front of the player.
+- **Shown_Facing**: the facing, in degrees, that the First_Person_View draws at a given moment. It equals the state
+  `facingDeg` except during a Pan.
+- **Floor_Grid**: the perspective grid of lines drawn on the floor plane, fading into the dark with distance.
+- **Horizon_Line**: the line across the First_Person_View where the floor meets the dark.
+- **Doorway_Frame**: the outline of a doorway drawn in the First_Person_View for one Known_Exit whose Exit_Direction is
+  ahead, left or right.
+- **Behind_Arrow**: the faint arrow at the bottom of the First_Person_View that shows that at least one Known_Exit lies
+  behind the player.
+- **Sound_Light**: the soft glowing light the First_Person_View draws for one Blip.
+- **Pan**: the animated turn of the First_Person_View from the old Shown_Facing to the new `facingDeg`.
+- **Walk_Motion**: the animated forward move of the Floor_Grid and the fade-in of the new node after a change of
+  `nodeId`.
+- **Idle_Sway**: the slow, small, bounded offset of the whole First_Person_View that keeps it alive while nothing
+  happens.
+- **Light_Flicker**: the slow, small, bounded change of a Sound_Light's brightness over time.
 - **Station_Silhouette**: the decorative per-Station background shape, chosen from `body[data-station]`.
 - **Display_Font**: an optional self-hosted display typeface used only for the Dial and titles.
 - **Logo**: the project mark drawn as `public/logo.svg`.
@@ -134,7 +167,7 @@ New terms for this spec:
 7. THE Visualizer, the Visited_Map and the Station_Silhouette SHALL each carry `aria-hidden="true"`, SHALL contain no focusable element, and SHALL never be the only way to learn a piece of game information (`haunted-radio-ui` Requirement 4.4, 5.4, 5.6).
 8. THE test suite in `test/player-units.test.ts` SHALL check that every text color this spec adds has a contrast ratio of at least 4.5:1 against the background it sits on (`haunted-radio-ui` Requirement 6.4, 8.9).
 9. WHEN the project test suites run with `npm test` and with `CHROME=/usr/bin/google-chrome-stable npm run e2e`, THE suites SHALL pass with every change of this spec applied.
-10. WHERE this spec adds a pure function, THE spec SHALL add Vitest unit tests and, for a function whose behavior varies with its input, fast-check property tests, covering at least the Exit_Direction of an exit relative to `facingDeg`, the Known_Exit set (never more than the Engine announced, and the Maze case), and the Map_Projection of visited nodes (Tower floors stacked, unvisited never drawn).
+10. WHERE this spec adds a pure function, THE spec SHALL add Vitest unit tests and, for a function whose behavior varies with its input, fast-check property tests, covering at least the Exit_Direction of an exit relative to `facingDeg`, the Known_Exit set (never more than the Engine announced, and the Maze case), the Map_Projection of visited nodes (Tower floors stacked, unvisited never drawn), the View_Projection (ahead in the centre, left and right on their sides, farther smaller, behind not projected), the Doorway_Frame placement for all 16 pairs of exit `headingDeg` and `facingDeg`, the bounds of the Pan, Walk_Motion, Idle_Sway and Light_Flicker functions, and the Trail fade (Requirement 19).
 
 ### Requirement 3: Radio cabinet
 
@@ -241,6 +274,16 @@ New terms for this spec:
 8. THE Visualizer SHALL produce no Flash in any state, including Blips that appear, disappear or move and the Trail, with or without Reduced_Motion, and this spec SHALL prove it with a property test over Blip inputs (`haunted-radio-ui` Requirement 5.7, 7.4).
 9. THE Visualizer SHALL carry `aria-hidden="true"`, contain no focusable element, ignore pointer and keyboard input, and never be the only way to locate a sound source, which the Mixer's spatial audio and the Engine's `announce`, `offer_options` and `listen` text already give (`haunted-radio-ui` Requirement 5.4, 5.5, 5.6).
 10. IF `soundRadar` returns an empty list, THEN THE Visualizer SHALL draw the Range_Rings, Degree_Ticks and Listener_Head with no Blip mark and SHALL show no error (`haunted-radio-ui` Requirement 5.8).
+
+**Note: Requirement 19 supersedes part of this requirement.** The flat radar is no longer drawn.
+
+- Superseded by Requirement 19: 9.2 (rings, ticks and head, replaced by 19.3 to 19.7), 9.3 (the Trail, replaced by
+  19.11), 9.4 (Blip placement on the radar, replaced by 19.8 and 19.9), 9.5 (the rim and `PAD`, which the view does not
+  have) and 9.10 (the empty radar, replaced by 19.20).
+- Still hold, applied to the First_Person_View: 9.1 (the Phosphor_Screen, laid over the view in its current box, see
+  19.22), 9.6 (at most one `soundRadar` call per frame, restated in 19.17), 9.7 (one still snapshot per step under
+  Reduced_Motion, restated in 19.16), 9.8 (no Flash, proved by property tests, see 19.15 and 19.24) and 9.9
+  (decorative, `aria-hidden`, ignores input, never the only way to locate a sound, restated in 19.19).
 
 ### Requirement 10: Game-state looks
 
@@ -356,6 +399,39 @@ New terms for this spec:
 6. WHERE the Display_Font is added, THE text that uses it SHALL keep a contrast ratio of at least 4.5:1 against its background, as checked by `test/player-units.test.ts` (`haunted-radio-ui` Requirement 8.9).
 7. WHERE the Display_Font is not available to the browser, THE Radio_UI SHALL fall back to the current serif stack with no loss of text (`haunted-radio-ui` Requirement 8.6).
 
+### Requirement 19: First_Person_View
+
+**User Story:** As a sighted player, I want the big panel of the radio to show the place I am in from my own eyes, with doorways where the exits I know are and soft lights where the sounds are, and I want it to move when I turn or walk, so that the screen feels alive and haunting, while blind players lose nothing.
+
+This requirement replaces the radar presentation of Requirement 9 (see the note under Requirement 9).
+
+#### Acceptance Criteria
+
+1. THE Visualizer SHALL draw the First_Person_View on the existing single `canvas.radar` inside the Game_Surface, with the Canvas 2D context in `src/player/visualizer.ts` and `src/player/main.ts` only, using no WebGL, no new runtime dependency and no image file other than the existing same-origin SVG files (Requirement 2.1, 2.3).
+2. THE First_Person_View SHALL draw only amber phosphor vector lines and glows in the Cabinet palette (`--amber` `#e8a33d`, `--line` `#3a2f22` and the highlight `#ffb347`) on the black Game_Surface background (visual-design steering).
+3. THE First_Person_View SHALL draw a Floor_Grid in perspective on the floor plane, with a line brightness that does not increase with distance from the player, so that the grid fades into the dark.
+4. THE First_Person_View SHALL draw one Horizon_Line across the full width of the view.
+5. THE First_Person_View SHALL draw one Doorway_Frame for each Known_Exit of the current node (Requirement 7.1) whose Exit_Direction (Requirement 7.5, computed by the same function) is ahead, left or right, placing an ahead Doorway_Frame in the centre of the view, a left Doorway_Frame on the left wall and a right Doorway_Frame on the right wall.
+6. WHEN at least one Known_Exit of the current node has the Exit_Direction behind, THE First_Person_View SHALL draw one faint Behind_Arrow at the bottom centre of the view.
+7. THE First_Person_View SHALL draw a Doorway_Frame or a Behind_Arrow only for a Known_Exit of the current node, so that the view never shows an exit the Engine has not named (Requirement 7.2, 7.4).
+8. THE First_Person_View SHALL draw each Blip that `soundRadar` returns and that lies in front of the player as one Sound_Light, placed by the View_Projection from the Blip's `azimuthDeg`, `elevationDeg` and `distance`; this resolves Open Question 5 (Blip elevation).
+9. THE First_Person_View SHALL draw each Sound_Light at a size and a brightness that do not increase as the Blip's `distance` grows, and at a brightness that does not decrease as the Blip's `gain` grows.
+10. IF a Listener_Space point lies less than 0.1 m in front of the player, or behind the player, THEN THE View_Projection SHALL return no screen point, and THE First_Person_View SHALL draw no Sound_Light for that Blip.
+11. WHILE Reduced_Motion is off, THE First_Person_View SHALL draw the Sound_Light of each Blip whose `moving` is true at the Blip's current position on every frame, with a Trail whose points live at most 700 ms and whose brightness only decreases with age.
+12. WHILE Reduced_Motion is off, WHEN the state `facingDeg` changes, THE First_Person_View SHALL Pan from the current Shown_Facing to the new `facingDeg` along the shortest angle in 400 ms ± 50 ms, with no jump; a turn that starts during a Pan SHALL start from the current Shown_Facing.
+13. WHILE Reduced_Motion is off, WHEN the state `nodeId` changes, THE First_Person_View SHALL run a Walk_Motion that moves the Floor_Grid forward by one grid cell and fades in the Doorway_Frames and Sound_Lights of the new node in 600 ms ± 50 ms; a walk that starts during a Walk_Motion SHALL continue from the current grid shift and fade value instead of restarting them.
+14. WHILE Reduced_Motion is off, THE First_Person_View SHALL apply an Idle_Sway with a period of at least 3 seconds and an offset of at most 4 CSS px in each axis, and a Light_Flicker to each Sound_Light with a period of at least 1.5 seconds and a brightness change of at most 15 % of that light's brightness.
+15. THE First_Person_View SHALL produce no Flash: every time-driven change of brightness (Light_Flicker, Walk_Motion fade, Trail fade, Sound_Light fade) SHALL be a bounded change that completes at most one cycle, or one one-way fade, per second for each element, which stays below the limit of three repeats in 1 second (Requirement 2.6; visual-design steering).
+16. WHILE Reduced_Motion is on, THE First_Person_View SHALL draw one still snapshot after each step that is not a `tick`, after a Station change, after a restart and when the Credits_Screen closes, with the Shown_Facing equal to `facingDeg`, no Pan, no Walk_Motion, no Idle_Sway, no Light_Flicker, a still Trail, no per-frame call to `soundRadar` and no per-frame redraw (Requirement 2.5, 9.7).
+17. WHILE Reduced_Motion is off, THE Visualizer SHALL call `soundRadar` at most once per animation frame (Requirement 9.6).
+18. THE First_Person_View SHALL use only data the Radio_UI already holds: the `soundRadar` result, the exits of the current node, the Known_Exit set, `facingDeg` and `nodeId`, with no change to any file in `src/engine/` or `story/`.
+19. THE First_Person_View SHALL stay decorative inside the `aria-hidden` canvas, SHALL contain no focusable element, SHALL ignore pointer and keyboard input, and SHALL never be the only way to learn an exit or the place of a sound, which the Mixer's spatial audio and the Engine's `announce`, `offer_options` and `listen` text already give (Requirement 2.7, 9.9).
+20. IF `soundRadar` returns an empty list, or the current node has no Known_Exit (an ending node included), THEN THE First_Person_View SHALL draw the Floor_Grid and the Horizon_Line with no Sound_Light or no Doorway_Frame respectively, and SHALL show no error.
+21. THE Game_Surface SHALL keep its current box from `src/player/style.css` at every viewport size, with no round scope and no change of height rule, so that at 1280×900 the whole `#caption` box stays inside the viewport with the page scrolled to the top on the first scene of each Station, and at 390×844 the view keeps the same box as before this requirement (Requirement 15; "Caption above the fold" in `tasks.md`).
+22. THE Visualizer SHALL lay the Phosphor_Screen of Requirement 9.1 (scanlines, vignette and glass tint) over the First_Person_View, inside the Game_Surface's current box.
+23. THE Station_Silhouettes of Requirement 11 SHALL stay unchanged as a faint backdrop behind the Cabinet, and THE First_Person_View SHALL draw no Station_Silhouette of its own.
+24. THE spec SHALL add fast-check property tests in `test/radio-visual.properties.test.ts` for the View_Projection, for the Doorway_Frame placement, for the bounds and rates of the Pan, Walk_Motion, Idle_Sway and Light_Flicker functions, and for the Trail fade, and Vitest unit tests in `test/radio-visual.units.test.ts` for the Doorway_Frame placement at all 16 pairs of exit `headingDeg` and `facingDeg` (Requirement 2.10).
+
 ## Resolved during analysis
 
 These ambiguities and conflicts were found while writing and resolved with the safest reading, so design can proceed
@@ -394,6 +470,29 @@ without re-opening them:
 11. **`.playwright-mcp/` and the capture gap (baseline B14).** The missing captures and the untracked scratch folder
     are tooling and repository hygiene, not visual front-end behavior, so they are noted in the baseline but are not
     written as requirements of this spec. They are left for the owner to handle in tooling or `.gitignore` work.
+12. **Doorway_Frames show Known_Exits only.** The change request asked for one doorway for each exit of the current
+    node. Drawing every exit would show directions the audio has not given, which breaks the disclosure rule of
+    Requirement 7 (item 1 above), most of all in the Mirror Maze. Requirement 19.5 and 19.7 therefore draw a
+    Doorway_Frame only for a Known_Exit, the same set that gets an Exit_Button. Owner review point.
+13. **No silhouette inside the view.** The Game_Surface keeps its black background and the Station_Silhouettes stay
+    behind the Cabinet as Requirement 11 has them (Requirement 19.23). The view draws no Station shape.
+14. **Walk into a node with no Known_Exit.** The Walk_Motion still runs: the Floor_Grid moves one cell and the
+    Sound_Lights of the new node fade in. There is no Doorway_Frame to fade in until the Engine names an exit
+    (Requirement 19.13, 19.20).
+15. **Ending node.** An ending node draws the Floor_Grid, the Horizon_Line and any Sound_Lights, and no Doorway_Frame.
+    The ending look of Requirement 10.5 on the Phosphor_Screen covers the rest. The view adds no ending drawing of its
+    own.
+16. **Blips behind the player.** A first-person view cannot show a sound behind the player, so such a Blip draws no
+    Sound_Light (Requirement 19.10). The spatial audio still places it, so no information is lost.
+17. **Locked exits.** A Doorway_Frame looks the same whether its exit is locked or not. The Exit_Button's Lock_Mark and
+    the lock prompt in the audio already give the lock state. No new lock drawing is added.
+18. **Trail on a turn or a walk.** Trail points are kept in Listener_Space, which changes with `facingDeg` and
+    `nodeId`, so the Trail is emptied on a turn and on a walk. A Trail lives at most 700 ms, so the loss is small.
+19. **Fast repeated walks and turns.** A new Pan starts from the current Shown_Facing and a new Walk_Motion continues
+    from the current fade (Requirement 19.12, 19.13), so a player who presses keys quickly causes no jump and no
+    restarted fade, which keeps the Flash bound.
+20. **Turn of exactly 180 degrees.** The shortest angle of ±180 degrees is taken as +180 (to the right). A single turn
+    is ±90 degrees, so this case appears only when two turns land inside one Pan.
 
 ## Open Questions
 
@@ -408,7 +507,15 @@ These items could not be fully resolved while writing and are recorded for the d
 3. **Keyboard shortcut for credits.** `haunted-radio-ui` Open Question 10 is left untouched; this spec adds no new
    key for the Credits_Screen.
 4. **Spanish credit line.** `haunted-radio-ui` Open Question 12 is left untouched; the Credit_Line stays English.
-5. **Blip elevation.** `haunted-radio-ui` Open Question 15 (how the Visualizer should use `elevationDeg`) is left
-   untouched; this spec does not draw elevation.
+5. **Blip elevation.** Resolved by Requirement 19.8. `haunted-radio-ui` Open Question 15 asked how the Visualizer
+   should use `elevationDeg`. The First_Person_View places each Sound_Light at its elevation: a sound above the player
+   is drawn above the Horizon_Line level of its direction, a sound below is drawn lower.
 6. **Display font approval.** Requirement 18 is gated on the engine owner's explicit approval, which has not been
    recorded yet; until it is, no font file is added.
+7. **The old radar painter.** `paintRadar`, `blipMarks` and `PAD` stay in `src/player/visualizer.ts` unchanged and are
+   no longer drawn, so their existing tests in `test/player-units.test.ts` stay green with no edit. Removing them is a
+   later cleanup for the owner to decide; this spec does not do it.
+8. **View tuning values.** The field of view, the eye height, the doorway distances and the light sizes in the design
+   are first guesses. The owner may tune them at checkpoint 3 within the bounds of Requirement 19.
+9. **Doorway disclosure.** Item 12 of "Resolved during analysis" draws Known_Exits only, not every exit as the change
+   request said. The owner should confirm this at checkpoint 3.

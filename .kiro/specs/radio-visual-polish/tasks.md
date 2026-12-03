@@ -10,7 +10,7 @@ the order of impact for the demo video:
 | 0 | 1 | Nothing visible. `.kiro/steering/team-boundaries.md` grants this spec its files and `.gitignore` gains `.playwright-mcp/`, in one commit that holds those two files only. | none |
 | 1 | 2 to 6 | The Cabinet with its badge, the Dial with the FM_Scale and Needle, one visible caption, the responsive skeleton. | Checkpoint 1 (task 6) |
 | 2 | 7 to 9 | The Control_Pad and the Exit_Buttons. | Checkpoint 2 (task 9) |
-| 3 | 10 to 13 | The radar painter with the Trail, the Phosphor_Screen, the Station_Silhouettes. | Checkpoint 3 (task 13) |
+| 3 | 24, 12, 13 (10 and 11 not needed) | The First_Person_View with the CRT overlay in the current `#surface` box, the Station_Silhouettes. | Checkpoint 3 (task 13) |
 | 4 | 14 to 23 | State looks, Intensity_Knob, Visited_Map, Notice card, Credits overlay, favicon, first-paint phase, 200 % zoom, front contract, the gated Display_Font. | Checkpoint 4 (task 22) and the full-suite checkpoint (task 23) |
 
 Each group builds on the groups before it and can ship and be reviewed on its own. The code is TypeScript (strict),
@@ -464,107 +464,169 @@ tested with Vitest and fast-check, as in `design.md`.
   - Ensure all tests pass, ask the user if questions arise.
   - Journal line.
 
-### Group 3: radar and backdrops
+### Group 3: First_Person_View and backdrops
 
-- [ ] 10. Radar painter and Trail (Requirement 9)
-  - [ ] 10.1 Extend the painter in `src/player/visualizer.ts`
-    - `PAD = 0.12` (was `0.08`, design D3). Add `TRAIL_MS = 700`, `TRAIL_SPACING_MS = 80`, `TRAIL_SHARE = 0.45`,
-      `TRAIL_DOT = 0.7` and `STILL_TRAIL_SAMPLES = 8`.
-    - `radarGeometry(width, height)`: centre, `R = (min(w, h) / 2) × (1 − PAD)`, `dot = max(1, R × DOT_SCALE)`,
-      `glow = dot × GLOW_SCALE`; `null` when `R` is not a positive finite number (9.5).
-    - `RadarContext` gains `moveTo`, `lineTo` and `closePath`; a real `CanvasRenderingContext2D` still satisfies it.
-    - `paintRadar(g, width, height, marks, trail = [])`, in this order: `clearRect`; Range_Rings at `R/3`, `2R/3`
-      and `R` in `RING_COLOUR` (alpha 0.6 for the rim, 0.35 inside, 1 device px); twelve Degree_Ticks every 30
-      degrees drawn inward from the rim (`0.07 R` at 0, 90, 180, 270, `0.035 R` otherwise, alpha 0.5); the
-      Listener_Head chevron at the centre pointing up (`0.06 R` tall, `MARK_COLOUR`, alpha 0.7); the Trail dots
-      (radius `dot × TRAIL_DOT`, alpha `trailAlpha(p)`, no glow); then the marks as today (glow at
-      `alpha × GLOW_SHARE`, then the dot). Reset `globalAlpha` to 1 at the end. An empty mark list draws the scope
-      only; a `null` geometry clears and draws nothing (9.2, 9.10).
-    - Trail functions: `trailStep`, `trailAlpha`, `stillTrail` and `movingIds`, with the signatures and rules in design
-      "Data Models" and "Trail (D8)".
-    - `blipMarks`, `fadeMarks`, `Mark`, `MAX_DISTANCE_M`, `FADE_MS`, `RING_COLOUR` and `MARK_COLOUR` do not change,
-      so 9.4 keeps holding (haunted-radio-ui Property 14).
-    - `test/player-units.test.ts`: update the `paintRadar` examples of haunted-radio-ui task 7.2 to the new scope (an
-      empty list now draws three rings, twelve ticks and the head, not one ring). This keeps `npm test` green.
+Task 24 replaces the flat radar of tasks 10 and 11 (design D11). Tasks 10 and 11 keep their numbers for the record and
+are not needed; do not run them. Task 24 needs `exitDirection` and `KnownExits` from `src/player/exits.ts` (task 8.1)
+and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after group 2.
+
+- [ ] 24. First_Person_View (Requirement 19)
+  - [ ] 24.1 Add the First_Person_View pure functions to `src/player/visualizer.ts`
+    - Add the constants and functions of design "Data Models" (First_Person_View block): `blipToListenerPoint`,
+      `projectPoint`, `doorways`, `doorwayQuad`, `shortestDelta`, `panStep`, `walkStep`, `idleSway`, `flicker`,
+      `lightAlpha`, `lightRadius`, `fadeLights`, and the Listener_Space Trail functions `trailStep`, `trailAlpha`,
+      `stillTrail` and `movingIds`, with the types `ViewParams`, `Projected`, `Doorway`, `Pan`, `Walk`, `Light`,
+      `TrailPoint` and `ViewScene`.
+    - `doorways` imports `exitDirection` and `KnownExits` from `src/player/exits.ts` (task 8.1). Write no second
+      direction formula (D12). Only Known_Exit ids that are exits of the node, only while `known.nodeId === node.id`.
+    - `fadeLights` reuses `fadeMarks` for each light's alpha and carries the Listener_Space point by id.
+    - Every function is pure: no DOM, no clock (time is an argument), no randomness, never throws. A non-finite input
+      returns the rest value the design names.
+    - `blipMarks`, `fadeMarks`, `paintRadar`, `Mark`, `PAD`, `MAX_DISTANCE_M`, `FADE_MS`, `RING_COLOUR` and
+      `MARK_COLOUR` do not change, so `test/player-units.test.ts` needs no edit.
     - Journal line.
-    - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.8, 9.10_
-    - _Design: Radar and Phosphor_Screen (geometry and `PAD`, what the painter draws, Trail), D3, D8, Data Models
-      (`visualizer.ts` additions)_
+    - _Requirements: 19.5, 19.6, 19.7, 19.8, 19.9, 19.10, 19.11, 19.12, 19.13, 19.14, 19.15, 19.18_
+    - _Design: First_Person_View (Listener_Space, View_Projection, doorways, Sound_Lights, Trail, motion functions),
+      D11, D12, Data Models_
 
-  - [ ] 10.2 Write property test for the radar geometry in `test/radio-visual.properties.test.ts`
-    - **Property 7: A rim Blip fits inside the canvas**
-    - **Validates: Requirements 9.5**
-    - Generator: `fc.nat` widths and heights, including 0 and very large values. Oracle: when the smaller side is
-      positive and finite, `R > 0` and `R + glow ≤ min(w, h) / 2`; otherwise `null`.
-    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 7: …`. Required by Requirement 2.10.
+  - [ ] 24.2 Add the painter `paintView` to `src/player/visualizer.ts`
+    - `RadarContext` gains `moveTo`, `lineTo` and `closePath` only; a real `CanvasRenderingContext2D` still satisfies
+      it, and `paintRadar` still compiles against it.
+    - `paintView(g, width, height, scene)` draws in this order: `clearRect`; the Floor_Grid (alpha falls with depth);
+      the Horizon_Line; the Doorway_Frames and one Behind_Arrow when a doorway has `dir` behind; the Trail dots; the
+      Sound_Lights (glow, then core); then resets `globalAlpha` to 1 (19.2 to 19.6, 19.9).
+    - Colours from the Cabinet palette only (`MARK_COLOUR` `#e8a33d`, `RING_COLOUR` `#3a2f22`, highlight `#ffb347`).
+    - A zero-size canvas draws nothing; a scene with no lights or no doorways draws the rest with no error (19.20).
+    - Journal line.
+    - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.9, 19.20_
+    - _Design: First_Person_View (Floor_Grid and Horizon_Line, Doorway_Frames and the Behind_Arrow, Sound_Lights,
+      Painter)_
+
+  - [ ] 24.3 Write property test for the View_Projection in `test/radio-visual.properties.test.ts`
+    - **Property 10: The View_Projection keeps left, right, ahead and depth**
+    - **Validates: Requirements 19.8, 19.9, 19.10, 19.12**
+    - Generators and oracle as in design "Testing Strategy", row 10: ahead on the centre line, left and right by the
+      sign of `x`, farther on a ray gives a smaller `size`, `null` behind or closer than 0.1 m.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 10: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 10.3 Write property test for the Trail in `test/radio-visual.properties.test.ts`
+  - [ ] 24.4 Write property test for `blipToListenerPoint` in `test/radio-visual.properties.test.ts`
+    - **Property 11: A Blip's Listener_Space point round-trips to its azimuth, elevation and distance**
+    - **Validates: Requirements 19.8**
+    - Generators and oracle as in design "Testing Strategy", row 11.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 11: …`. Required by Requirement 2.10.
+    - Journal line.
+
+  - [ ] 24.5 Write property test for the Doorway_Frame placement in `test/radio-visual.properties.test.ts`
+    - **Property 12: Doorway_Frames follow the Known_Exits and Exit_Direction**
+    - **Validates: Requirements 19.5, 19.6, 19.7, 7.2, 7.5**
+    - Generators and oracle as in design "Testing Strategy", row 12, on real nodes of `story/*.json`.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 12: …`. Required by Requirement 2.10.
+    - Journal line.
+
+  - [ ] 24.6 Write property test for the motion bounds in `test/radio-visual.properties.test.ts`
+    - **Property 13: Pan, Walk_Motion, Idle_Sway and Light_Flicker are bounded and slower than the Flash limit**
+    - **Validates: Requirements 19.12, 19.13, 19.14, 19.15**
+    - Generators and oracle as in design "Testing Strategy", row 13, including negative, `NaN` and `Infinity` inputs.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 13: …`. Required by Requirement 2.10.
+    - Journal line.
+
+  - [ ] 24.7 Write property test for the Trail fade in `test/radio-visual.properties.test.ts`
     - **Property 8: The Trail only fades and never flashes**
-    - **Validates: Requirements 9.3, 9.8**
-    - Generator: sequences of mark lists, `moving` sets and `dtMs` in 1..100, plus some negative and non-finite
-      values. Oracle: every point's `trailAlpha` is in [0, 1] and does not rise with age; a point dropped at
-      `TRAIL_MS` never comes back; a point's birth alpha is below the alpha of the mark that spawned it.
-    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 8: …`. Required by Requirement 9.8.
+    - **Validates: Requirements 19.11, 19.15, 9.8**
+    - Generators and oracle as in design "Testing Strategy", row 8, with Listener_Space Trail points.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 8: …`. Required by Requirement 2.10 and 9.8.
     - Journal line.
 
-  - [ ] 10.4 Write property test for the painter's brightness in `test/radio-visual.properties.test.ts`
-    - **Property 9: The painter's brightness is bounded and input-independent**
-    - **Validates: Requirements 9.3, 9.8**
-    - Generator: random mark and Trail lists drawn through a recording fake `RadarContext`. Oracle: every alpha the
-      painter sets is in [0, 1] and is a scope constant or a function of the item's own alpha; painting the same
-      input twice issues the same calls.
-    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 9: …`. Required by Requirement 9.8.
+  - [ ] 24.8 Write property test for the Sound_Lights and the painter in `test/radio-visual.properties.test.ts`
+    - **Property 14: Sound_Lights grow and brighten with nearness and gain, and the painter stays bounded**
+    - **Validates: Requirements 19.9, 19.15, 9.8**
+    - Generators and oracle as in design "Testing Strategy", row 14, through a recording fake `RadarContext`.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 14: …`. Required by Requirement 9.8.
     - Journal line.
 
-  - [ ] 10.5 Write unit tests for the painter and the Trail in `test/radio-visual.units.test.ts`
-    - `radarGeometry` examples, and `null` for a zero side.
-    - `paintRadar` on the recording fake context: an empty list draws three rings, twelve ticks and one
-      Listener_Head; a non-empty list then draws the trail dots and the marks.
-    - `trailStep` adds, ages and drops points; `stillTrail` ages points by sample index; `movingIds` picks the
-      `moving` Blips.
-    - Required by Requirement 2.10.
+  - [ ] 24.9 Write unit tests for the First_Person_View in `test/radio-visual.units.test.ts`
+    - `doorways` at all 16 pairs of exit `headingDeg` and `facingDeg` (0, 90, 180, 270 each) on a one-exit fake node:
+      ahead, right, behind or left as the relative heading says. Two exits in one direction give slots 0 and 1; an id
+      that is not a Known_Exit gives no doorway; `doorwayQuad` is `null` for behind.
+    - `projectPoint`, `panStep`, `walkStep`, `idleSway`, `flicker`, `trailStep`, `stillTrail`, `movingIds`,
+      `fadeLights` and `paintView` examples as listed in design "Testing Strategy", "Unit tests".
+    - Required by Requirement 2.10 and 19.24.
     - Journal line.
-    - _Requirements: 2.10, 9.2, 9.3, 9.10_
+    - _Requirements: 2.10, 19.5, 19.6, 19.7, 19.10, 19.12, 19.13, 19.14, 19.20, 19.24_
 
-  - [ ] 10.6 Wire the Trail and the still snapshot in `src/player/main.ts`
-    - `drawRadar(dtMs, still)` makes one `soundRadar(world, s, t)` call per frame, fades the marks with `fadeMarks`,
-      and builds the Trail with `trailStep` when motion is on (9.6).
-    - With Reduced_Motion on, the frame loop stays stopped. `syncRadar()` paints one still snapshot after each
-      non-tick step, after a Station change, after a restart and when the Credits_Screen closes. Only at that
-      snapshot it takes `STILL_TRAIL_SAMPLES` extra `soundRadar` samples, `(k + 1) × TRAIL_SPACING_MS` back, and
-      passes them to `stillTrail`. No per-frame call and no per-frame redraw (9.7; resolves haunted-radio-ui Open
-      Question 7).
-    - `paintRadar` receives the marks and the Trail. `clearRadar()` and a `fresh` sync also empty the Trail.
-    - A missing canvas, 2D context or `AudioContext` still makes `drawRadar` return false and stops the loop, as
-      today.
-    - Journal line.
-    - _Requirements: 9.3, 9.6, 9.7, 9.9, 9.10_
-    - _Design: Radar and Phosphor_Screen ("Frame loop and Reduced_Motion"), D8, Error Handling_
-
-- [ ] 11. Phosphor_Screen and round scope (Requirement 9.1)
-  - [ ] 11.1 Add the Phosphor_Screen in `index.html` and `src/player/style.css`
-    - `index.html`: add `<div class="phosphor" aria-hidden="true"></div>` inside `#surface`, after the canvas. The
-      canvas keeps `aria-hidden="true"`, `tabindex="-1"` and its exact fixture text.
-    - `style.css` `#surface`: the round scope from the design (`width: min(100%, 28rem, 70vh); aspect-ratio: 1;
-      border-radius: 50%`, the radial `background` shorthand, `overflow: hidden`, the bezel box-shadows). Remove the
-      old `height: 46vh; min-height: 220px`. Keep `touch-action`, `user-select`, the role, `tabindex`,
-      `aria-describedby`, the gesture handlers and the focus ring.
-    - `style.css` `.phosphor`: `position: absolute; inset: 0; border-radius: inherit; pointer-events: none` with the
-      glass tint, the vignette and the still scanlines as three background layers. Nothing moves.
-    - The canvas keeps `pointer-events: none` (9.9).
-    - Contrast block: the existing `#surface` entry reads the new hex stops and the focus ring stays at 3:1.
+  - [ ] 24.10 Wire the First_Person_View and the Reduced_Motion snapshot in `src/player/main.ts`
+    - Keep the view state: `pan`, `walk`, `lights` and `trail`. In `run(events)`, a new `facingDeg` starts a Pan from
+      the current Shown_Facing and empties the Trail; a new `nodeId` starts a Walk_Motion (continuing from the current
+      `t` if one is running) and empties the Trail and the lights (19.12, 19.13).
+    - With motion on, each frame makes one `soundRadar(world, s, t)` call (19.17), then `panStep`, `walkStep`,
+      `fadeLights`, `trailStep`, `idleSway` (3 CSS px × `devicePixelRatio`) and `doorways(node, known, s.facingDeg)`,
+      and calls `paintView` instead of `paintRadar`.
+    - With Reduced_Motion on, the loop stays stopped. `syncRadar()` paints one still snapshot after each non-tick
+      step, after a Station change, after a restart and when the Credits_Screen closes, with no Pan, no Walk_Motion,
+      no sway, flicker 1, and a still tail from `STILL_TRAIL_SAMPLES` extra `soundRadar` samples taken at that
+      snapshot only (19.16).
+    - `clearRadar()` and a `fresh` sync also reset the view state. A missing canvas, 2D context or `AudioContext`
+      still makes the draw return false and stops the loop, as today.
+    - Read only `soundRadar`, the node's exits, `known`, `facingDeg` and `nodeId`. Do not edit `src/engine/` or
+      `story/` (19.18).
     - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold").
     - Journal line.
-    - _Requirements: 9.1, 9.9, 2.3, 2.7, 2.8_
-    - _Design: Radar and Phosphor_Screen ("Phosphor_Screen and the scope")_
+    - _Requirements: 19.11, 19.12, 19.13, 19.14, 19.16, 19.17, 19.18, 19.19, 19.21, 9.6, 9.7_
+    - _Design: First_Person_View (Frame loop), D8, D11, D12, Error Handling_
 
-  - [ ]* 11.2 Add Phosphor_Screen checks to `test/radio-ui.hygiene.test.ts`
+  - [ ] 24.11 Add the CRT overlay in `index.html` and `src/player/style.css`, keeping the current box
+    - This moves the Phosphor_Screen work of the old task 11.1 here, without the round scope.
+    - `index.html`: add `<div class="phosphor" aria-hidden="true"></div>` inside `#surface`, after the canvas. The
+      canvas keeps `aria-hidden="true"`, `tabindex="-1"` and its exact fixture text.
+    - `style.css` `.phosphor`: `position: absolute; inset: 0; border-radius: inherit; pointer-events: none` with the
+      glass tint, the vignette and the still scanlines as three background layers. Nothing moves (19.22, 9.1).
+    - `style.css` `#surface`: no change. It keeps its current box, height rule, radius and `background: #000`; do not
+      add the round scope, `aspect-ratio` or the bezel shadows (19.21).
+    - The canvas keeps `pointer-events: none` (19.19). The Station_Silhouettes stay as task 12 builds them (19.23).
+    - Contrast block: no change, since `#surface` keeps its background.
+    - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold").
+    - Journal line.
+    - _Requirements: 19.19, 19.21, 19.22, 19.23, 9.1, 2.3, 2.7_
+    - _Design: First_Person_View (Box and overlay), Radar and Phosphor_Screen (the `.phosphor` rule only)_
+
+  - [ ]* 24.12 Add First_Person_View checks to `test/radio-ui.hygiene.test.ts`
     - `.phosphor` is `aria-hidden="true"` and holds no focusable element; there is still exactly one `canvas.radar`;
       the `.radar ignores pointer input` check stays green.
-    - Real files give no finding; broken copies (`.phosphor` without `aria-hidden`, a second canvas) give one.
+    - The `#surface` rule has no `aspect-ratio` and no `border-radius: 50%`.
+    - Source check: `src/player/visualizer.ts` and `src/player/main.ts` hold no `getContext('webgl` and no
+      `getContext('webgl2`.
+    - Real files give no finding; broken copies (`.phosphor` without `aria-hidden`, a second canvas, a round
+      `#surface`) give one.
     - Journal line.
-    - _Requirements: 9.1, 9.9_
+    - _Requirements: 19.1, 19.19, 19.21, 9.1_
+
+- [ ] 10. Not needed (replaced by task 24): Radar painter and Trail (Requirement 9)
+  - [ ]* 10.1 Not needed (replaced by task 24.1 and 24.2): Extend the painter in `src/player/visualizer.ts`
+    - Not needed. Do not run. Superseded by design D11.
+
+  - [ ]* 10.2 Not needed (replaced by task 24.3): Write property test for the radar geometry
+    - Not needed. Do not run. Property 7 is superseded by Property 10.
+
+  - [ ]* 10.3 Not needed (replaced by task 24.7): Write property test for the Trail
+    - Not needed. Do not run. Property 8 is adapted and tested in task 24.7.
+
+  - [ ]* 10.4 Not needed (replaced by task 24.8): Write property test for the painter's brightness
+    - Not needed. Do not run. Property 9 is superseded by Property 14.
+
+  - [ ]* 10.5 Not needed (replaced by task 24.9): Write unit tests for the painter and the Trail
+    - Not needed. Do not run.
+
+  - [ ]* 10.6 Not needed (replaced by task 24.10): Wire the Trail and the still snapshot in `src/player/main.ts`
+    - Not needed. Do not run.
+
+- [ ] 11. Not needed (replaced by task 24): Phosphor_Screen and round scope (Requirement 9.1)
+  - [ ]* 11.1 Not needed (replaced by task 24.11): Add the Phosphor_Screen in `index.html` and `src/player/style.css`
+    - Not needed. Do not run. The `.phosphor` overlay moves to task 24.11; the round scope is dropped and `#surface`
+      keeps its current box.
+
+  - [ ]* 11.2 Not needed (replaced by task 24.12): Add Phosphor_Screen checks to `test/radio-ui.hygiene.test.ts`
+    - Not needed. Do not run.
 
 - [ ] 12. Station_Silhouettes (Requirement 11)
   - [ ] 12.1 Draw `public/silhouette-tower.svg`, `public/silhouette-maze.svg` and `public/silhouette-booth.svg`
@@ -605,8 +667,12 @@ tested with Vitest and fast-check, as in `design.md`.
     must still pass (Requirement 2.9). The deferred e2e sub-tasks add no new checks in the first pass.
   - Run the `visual-review` skill (it starts and stops `npm run dev` and deletes `.playwright-mcp/`). Captures at
     1280×900 and 390×844 only.
-  - Captures for this checkpoint (design checkpoint 3): the radar with Range_Rings, Degree_Ticks, Listener_Head and a
-    Trail on the Maze bells, and each Station_Silhouette (Tower, Maze, Booth).
+  - Captures for this checkpoint (design checkpoint 3): the First_Person_View on each Station (Tower, Maze, Booth); a
+    turn (one screenshot mid-Pan and one after it); a walk (one during the Walk_Motion and one after it); the Maze bells
+    with their Trail; the view in its 390×844 box; and each Station_Silhouette (Tower, Maze, Booth). These go beyond
+    the skill's standard list, so take one screenshot per state.
+  - Ask the owner to confirm two review points: Doorway_Frames for Known_Exits only (design D12), and the view tuning
+    values (requirements Open Questions 8 and 9).
   - Check "Caption above the fold" (Notes) at 1280×900 on the first scene of each Station.
   - Never commit captures. Check with `git status --short` that nothing from `.playwright-mcp/` and no image is left.
   - Fix every item of the returned list before group 4 starts, then run `npm test` again.
@@ -935,15 +1001,19 @@ tested with Vitest and fast-check, as in `design.md`.
 ## Notes
 
 - **Optional tasks.** Sub-tasks marked `*` are optional and can be skipped for a faster demo build: the new hygiene
-  markup and CSS checks (2.3, 3.5, 4.2, 8.7, 11.2, 12.3, 14.3, 15.2, 16.6, 17.2, 18.2, 19.3, 21.1), the e2e checks
+  markup and CSS checks (2.3, 3.5, 4.2, 8.7, 24.12, 12.3, 14.3, 15.2, 16.6, 17.2, 18.2, 19.3, 21.1), the e2e checks
   (3.6, 4.3, 7.4, 8.8, 14.4, 15.3, 17.3, 18.3, 20.2), the Control_Pad mapping unit test (7.3), and the Display_Font
   task (21.2), which also waits for the engine owner's approval. Of these, 14.3 is the one to keep if there is time
   for any: it is the only automated guard of the Flash bound for state looks.
+- **Not needed tasks.** Tasks 10 (10.1 to 10.6) and 11 (11.1, 11.2) are replaced by task 24 (design D11). Their
+  sub-tasks carry the `*` marker so they are not queued, and their text says "Not needed". Do not run them. They are not
+  in the Task Dependency Graph.
 - **Tests that are not optional.** Requirement 2.10 requires unit tests for every new pure function and fast-check
-  properties for the ones whose behavior varies with input, and Requirement 9.8 requires the Trail property. So 3.2,
-  3.3, 8.2 to 8.5, 10.2 to 10.5 and 16.2 to 16.4 have no `*`. The contrast rows (Requirement 2.8) and the hygiene
-  fixture-anchor moves (3.4, 19.2) and the `paintRadar` example update (10.1) sit inside implementation tasks,
-  because without them the existing suite fails.
+  properties for the ones whose behavior varies with input, Requirement 9.8 requires the Trail property, and
+  Requirement 19.24 requires the First_Person_View tests. So 3.2, 3.3, 8.2 to 8.5, 24.3 to 24.9 and 16.2 to 16.4 have
+  no `*`. The contrast rows (Requirement 2.8) and the hygiene fixture-anchor moves (3.4, 19.2) sit inside
+  implementation tasks, because without them the existing suite fails. `paintRadar` stays unchanged (design D11), so
+  its examples in `test/player-units.test.ts` need no update.
 - **The e2e script.** The engine owner approved editing `tools/e2e/play-all.mjs` for the e2e sub-tasks (3.6, 4.3,
   7.4, 8.8, 14.4, 15.3, 17.3, 18.3, 20.2). It is the only file under `tools/` this spec may edit, and only inside
   those sub-tasks (design "Files that change"). All nine stay optional and are deferred: the first pass skips them.
@@ -956,8 +1026,9 @@ tested with Vitest and fast-check, as in `design.md`.
   `#exits` and the spans `renderExits()` puts inside them, the same pattern as the `#options` buttons. It changes
   nothing else in the file.
 - **Property tests.** fast-check, at least 100 runs each, one test per property, each tagged
-  `// Feature: radio-visual-polish, Property N: <title>`. Properties 1 to 9 are in `design.md` "Correctness
-  Properties". `blipMarks` (9.4) stays covered by haunted-radio-ui Property 14 and `fadeMarks` by its Property 15.
+  `// Feature: radio-visual-polish, Property N: <title>`. Properties 1 to 6, 8 and 10 to 14 are in `design.md`
+  "Correctness Properties"; Properties 7 and 9 are superseded and not tested. `blipMarks` stays covered by
+  haunted-radio-ui Property 14 and `fadeMarks` by its Property 15; `fadeLights` reuses `fadeMarks`.
 - **Journal line.** One new line directly under the two header lines of `docs/kiro-journal.md`, newest first, in the
   form `- <D Mon YYYY>. Mode: Spec task execution (radio-visual-polish <task>). Model: <model>. <What changed, test
   counts>. No audio changed; nothing to listen to.` This spec changes no audio.
@@ -968,15 +1039,16 @@ tested with Vitest and fast-check, as in `design.md`.
   baseline B14 (requirements "Resolved during analysis", item 11). `/.kiro` is never added to `.gitignore`. The
   visual-review skill still deletes that folder after each run.
 - **Checkpoints and the graph.** Checkpoints are not in the graph. Checkpoint 1 (task 6) runs after wave 6,
-  checkpoint 2 (task 9) after wave 11, checkpoint 3 (task 13) after wave 15, and tasks 22 and 23 after wave 25.
+  checkpoint 2 (task 9) after wave 11, checkpoint 3 (task 13) after wave 18, and tasks 22 and 23 after wave 28.
+  Task 24 starts in wave 12, after task 8.1 (`exitDirection`, wave 7) and task 8.6 (`known` in `main.ts`, wave 10).
 - **Shared journal file.** Every task adds a journal line, so the graph does not count `docs/kiro-journal.md` as a
   shared-file conflict. When two parallel tasks both add a line, keep both, newest first (team-boundaries).
 - **Caption above the fold (owner decision, checkpoint 1).** At 1280×900, with the page scrolled to the top, the whole
   `#caption` box is inside the viewport on the first scene of each Station (Tower, Maze, Booth). Checkpoint 1 (task 6)
   met the rule by tightening the Cabinet and Dial spacing in `src/player/style.css`. Every task that adds or sizes
-  anything in the Cabinet keeps the rule: at least 7.2, 8.6, 11.1, 15.1, 16.5 and 20.1. The rule wins over a size in
-  `design.md`. For example, if `#surface` at `min(100%, 28rem, 70vh)` (task 11.1) breaks it, that task uses a smaller
-  term and says so in its journal line. Never shrink text below its current size, or a control below 44 × 44 px, to
+  anything in the Cabinet keeps the rule: at least 7.2, 8.6, 24.10, 24.11, 15.1, 16.5 and 20.1. The rule wins over a
+  size in `design.md`. `#surface` keeps its current box (Requirement 19.21); the round `min(100%, 28rem, 70vh)` scope of
+  the old task 11.1 is not built. Never shrink text below its current size, or a control below 44 × 44 px, to
   meet the rule. The checkpoint tasks 9, 13 and 22 check it, and task 23 too if it runs the visual-review skill.
 
 ## Task Dependency Graph
@@ -996,20 +1068,23 @@ tested with Vitest and fast-check, as in `design.md`.
     { "id": 9, "tasks": ["8.3", "7.3", "7.4"] },
     { "id": 10, "tasks": ["8.4", "8.6"] },
     { "id": 11, "tasks": ["8.7", "8.8"] },
-    { "id": 12, "tasks": ["10.1", "12.1"] },
-    { "id": 13, "tasks": ["10.2", "10.5", "10.6", "11.1"] },
-    { "id": 14, "tasks": ["10.3", "12.2", "11.2"] },
-    { "id": 15, "tasks": ["10.4", "12.3"] },
-    { "id": 16, "tasks": ["14.1", "16.1", "19.1"] },
-    { "id": 17, "tasks": ["14.2", "16.2", "16.4"] },
-    { "id": 18, "tasks": ["15.1", "16.3", "14.3"] },
-    { "id": 19, "tasks": ["16.5", "15.2", "15.3"] },
-    { "id": 20, "tasks": ["17.1", "16.6"] },
-    { "id": 21, "tasks": ["18.1", "17.2", "17.3"] },
-    { "id": 22, "tasks": ["19.2", "18.3"] },
-    { "id": 23, "tasks": ["18.2", "20.1", "20.3"] },
-    { "id": 24, "tasks": ["19.3", "20.2", "21.2"] },
-    { "id": 25, "tasks": ["21.1", "14.4"] }
+    { "id": 12, "tasks": ["24.1", "12.1"] },
+    { "id": 13, "tasks": ["24.2", "24.3", "24.11"] },
+    { "id": 14, "tasks": ["24.4", "24.9", "24.10", "12.2"] },
+    { "id": 15, "tasks": ["24.5", "24.12"] },
+    { "id": 16, "tasks": ["24.6", "12.3"] },
+    { "id": 17, "tasks": ["24.7"] },
+    { "id": 18, "tasks": ["24.8"] },
+    { "id": 19, "tasks": ["14.1", "16.1", "19.1"] },
+    { "id": 20, "tasks": ["14.2", "16.2", "16.4"] },
+    { "id": 21, "tasks": ["15.1", "16.3", "14.3"] },
+    { "id": 22, "tasks": ["16.5", "15.2", "15.3"] },
+    { "id": 23, "tasks": ["17.1", "16.6"] },
+    { "id": 24, "tasks": ["18.1", "17.2", "17.3"] },
+    { "id": 25, "tasks": ["19.2", "18.3"] },
+    { "id": 26, "tasks": ["18.2", "20.1", "20.3"] },
+    { "id": 27, "tasks": ["19.3", "20.2", "21.2"] },
+    { "id": 28, "tasks": ["21.1", "14.4"] }
   ]
 }
 ```

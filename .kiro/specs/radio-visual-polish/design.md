@@ -4,7 +4,8 @@
 
 This design turns the Dead Air front end from a black page into a haunted 1940s tube radio, and gives sighted, mouse
 and touch players on-screen controls for every game action. It changes `index.html`, `src/player/style.css`, the DOM
-code in `src/player/main.ts`, the radar painter in `src/player/visualizer.ts`, two small pure helpers in
+code in `src/player/main.ts`, the First_Person_View painter in `src/player/visualizer.ts` (D11, which replaces the flat
+radar painter), two small pure helpers in
 `src/player/dial.ts` and `src/player/i18n.ts`, and adds two pure modules (`src/player/exits.ts`, `src/player/map.ts`)
 plus same-origin SVG files under `public/`.
 
@@ -22,17 +23,20 @@ baseline item it closes and which requirements it serves.
 |---|---|---|---|
 | D1 | FM_Scale mapping (requirements Open Question 1) | Not linear. The scale uses a quarter-sine dial law, `p(f) = sin(π/2 × (f − 88) / 20)`, from 0 at 88 MHz to 1 at 108 MHz. The Stations sit at **88.3 → 2.36 %**, **94.7 → 50.23 %**, **101.1 → 85.67 %** of the scale track. A linear 88 to 108 scale puts them at 1.50 %, 33.50 % and 65.50 %, which fails "94.7 near the middle" and "101.1 near the high end" in 4.3. The printed ticks and numerals use the same law, so the Needle always points at its true printed frequency; the ticks crowd toward 108 like a capacitor-tuned dial. | 4.1, 4.3 |
 | D2 | Control_Pad and Exit_Button layout and Tab order (Open Question 2) | One DOM order for every size; CSS grid only re-flows it and never reorders it. The Control_Pad is a cross (Forward on top; Turn left, Act, Turn right in the middle; Back and Listen around at the bottom). The Exit_Buttons sit in a compass (ahead on top, left and right in the middle, behind at the bottom). The pad comes before the compass in the DOM and on screen, so exits that appear or vanish never move the pad under a finger. Full order in "Layout and Tab order". | 6.1, 7.5, 7.9, 15.3 |
-| D3 | `PAD` in `visualizer.ts` | `PAD = 0.12` (was `0.08`). A rim mark with its glow then reaches 0.9724 of the canvas half-size, leaving a 2.76 % margin. Geometry in "Radar and Phosphor_Screen". | 9.5 |
+| D3 | `PAD` in `visualizer.ts` | **Superseded by D11.** The radar is no longer drawn, so `PAD` stays `0.08` in the kept `paintRadar`. Original text: `PAD = 0.12` (was `0.08`). A rim mark with its glow then reaches 0.9724 of the canvas half-size, leaving a 2.76 % margin. Geometry in "Radar and Phosphor_Screen". | 9.5 |
 | D4 | Flash bound for state looks | Every property that a `body[data-phase]` or `body[data-station]` rule changes moves through a transition declared on its base rule with a **350 ms delay** (the "hold"). A change can start only after the attribute has held its value for 350 ms, so any element changes at most 3 times in any 1 second, however fast the phase toggles. Under Reduced_Motion the existing global block makes every duration 0 s and leaves the delay, so each look changes in one step 350 ms after its phase starts, with no intermediate frame. That is a zero-length transition object, which this design reads as compatible with 2.5 ("final form within 1 second", nothing animates); it is the only CSS-only way to keep 2.6 when the phase toggles faster than 3 times a second. Owner review point. | 2.5, 2.6, 10.6, 10.7, 11.6 |
 | D5 | One visible caption | `#status` stays the single polite Live_Region and is hidden visually with the clip pattern (exact CSS in "One visible caption"). Because that also hides system messages that have no caption ("Listening.", "Microphone is off…", "Tuning in…", "This station could not be tuned…", "The voice audio did not load…"), a new non-live `#sysline` (`aria-hidden="true"`) shows those messages, and only those, so sighted players without a screen reader keep them. Narration, hint and bulletin text appear only in `#caption`. | 14.1 to 14.6 |
 | D6 | Known_Exit source | The Known_Exit set is folded from `s.events` only, the events the Engine produced. The touch-choices offer that `main.ts` builds itself after repeated misses already shows its own Option_List buttons and is not counted. | 7.1, 7.10 |
 | D7 | Visited_Map scale | The map's bounds come from the visited nodes only, never from the whole world, so its framing reveals nothing about unvisited places. | 8.1, 8.2 |
-| D8 | Radar Trail under Reduced_Motion | With motion, the Trail comes from a short history of drawn positions (one `soundRadar` call per frame). With Reduced_Motion, each still snapshot draws a still tail from a few extra `soundRadar` samples taken at that snapshot only, never per frame. The snapshot is redrawn after every non-tick step; a tick changes neither `nodeId` nor `facingDeg`, so its redraw would only move orbiting sources, which is the motion Reduced_Motion removes. | 9.3, 9.6, 9.7 |
+| D8 | Radar Trail under Reduced_Motion | **Adapted by D11:** the same rule now applies to the First_Person_View, with Trail points in Listener_Space. With motion, the Trail comes from a short history of drawn positions (one `soundRadar` call per frame). With Reduced_Motion, each still snapshot draws a still tail from a few extra `soundRadar` samples taken at that snapshot only, never per frame. The snapshot is redrawn after every non-tick step; a tick changes neither `nodeId` nor `facingDeg`, so its redraw would only move orbiting sources, which is the motion Reduced_Motion removes. | 9.3, 9.6, 9.7 |
 | D9 | Display_Font | Gated. A `--display` token holds the current serif stack and is used only by selectors at 1.25 rem or larger. No font file, no `@font-face` and no `THIRD_PARTY.md` row until the engine owner approves Limelight. | 18 |
 | D10 | Reading of 3.4 | The Cabinet's own drawn parts (grille, glow, magic eye, lamp, badge, trim, scale) add no focusable element. The controls the Cabinet holds (3.1) keep their own Tab stops. | 3.1, 3.4 |
+| D11 | First_Person_View instead of the flat radar | The Game_Surface draws the current node from the player's eyes on the same `canvas.radar`, with Canvas 2D only: a Floor_Grid in perspective, a Horizon_Line, Doorway_Frames, a Behind_Arrow and Sound_Lights, all in amber phosphor lines. A pinhole View_Projection with a 90 degree horizontal field of view maps Listener_Space points to the screen. A turn Pans in 400 ms, a walk runs a 600 ms Walk_Motion, and a slow Idle_Sway and Light_Flicker keep it alive, all bounded below 1 Hz. The old `paintRadar`, `blipMarks` and `PAD` stay in the module unchanged and are no longer called by `main.ts`, so their tests stay green. `#surface` keeps its current box; the round scope of the old Phosphor_Screen section is not adopted. | 19.1 to 19.24, 9.1, 9.6 to 9.9 |
+| D12 | Which exits get a Doorway_Frame | Only Known_Exits of the current node, the same set as the Exit_Buttons (`known` in `main.ts`, task 8.6). Doorway directions come from `exitDirection` in `src/player/exits.ts` (task 8.1), not from a second formula. Drawing every exit would show directions the audio has not given (requirements "Resolved during analysis" item 12). Owner review point. | 19.5 to 19.7, 7.2, 7.4 |
 
-Open Questions 3 (credits shortcut), 4 (Spanish credit line) and 5 (blip elevation) of `requirements.md` stay untouched:
-this design adds no key, keeps the Credit_Line in English, and draws no elevation.
+Open Questions 3 (credits shortcut) and 4 (Spanish credit line) of `requirements.md` stay untouched: this design adds no
+key and keeps the Credit_Line in English. Open Question 5 (blip elevation) is resolved by D11: the View_Projection
+places each Sound_Light at its `elevationDeg`.
 
 ## Architecture
 
@@ -42,7 +46,7 @@ this design adds no key, keeps the Credit_Line in English, and draws no elevatio
 |---|---|---|
 | Engine (unchanged) | `src/engine/step.ts`, `src/engine/radar.ts` | Produces `GameState` and `s.events`; `soundRadar` gives Blips. Not edited. |
 | Input adapter (unchanged) | `src/adapters/touch-keyboard.ts` | `keyToAction` is the only key-to-action map. The Control_Pad reuses it as is. |
-| Pure view logic | `src/player/phase.ts` (unchanged), `src/player/dial.ts` (+ `fmPosition`, `fmTicks`), `src/player/exits.ts` (new), `src/player/map.ts` (new), `src/player/visualizer.ts` (+ geometry, Trail, painter), `src/player/i18n.ts` (+ strings) | Pure functions with no DOM, no storage, no clock and no I/O. Each one is unit and property tested in Node. |
+| Pure view logic | `src/player/phase.ts` (unchanged), `src/player/dial.ts` (+ `fmPosition`, `fmTicks`), `src/player/exits.ts` (new), `src/player/map.ts` (new), `src/player/visualizer.ts` (+ First_Person_View functions and painter, D11), `src/player/i18n.ts` (+ strings) | Pure functions with no DOM, no storage, no clock and no I/O. Each one is unit and property tested in Node. |
 | Shell | `src/player/main.ts` | The only module that touches the DOM. Calls the pure functions after each step and writes text with `textContent`, classes, `data-*` and SVG geometry attributes. |
 | Markup | `index.html` | Static structure. Every decorative part carries `aria-hidden="true"` and holds no focusable element. |
 | Looks | `src/player/style.css` | Every visual state. Reads `body[data-phase]`, `body[data-station]`, `body[data-intensity]`, `.dial[data-station]`, and the classes and `data-*` that `main.ts` puts on elements it creates. |
@@ -68,15 +72,17 @@ flowchart LR
   RUN --> CAP["caption via playSentence"]
   STATE --> KNOWN["exits.ts knownExitsStep, exitButtons"] --> EXDOM["Exit_Buttons in the compass"]
   STATE --> MAP["map.ts projectMap"] --> MAPDOM["svg Visited_Map"]
-  STATE --> RADAR["radar.ts soundRadar"] --> VIS["visualizer.ts marks, Trail, painter"] --> CANVAS["canvas.radar"]
+  STATE --> RADAR["radar.ts soundRadar"] --> VIS["visualizer.ts View_Projection, doorways, Pan, Walk_Motion, Trail, paintView"] --> CANVAS["canvas.radar: First_Person_View"]
+  KNOWN --> VIS
   PHASE["phase.ts phaseOf"] --> BODY["body data-phase, data-station, data-intensity"]
   BODY --> CSS["style.css looks"]
   SYS["main.ts system messages"] --> LIVE
   SYS --> SYSLINE["sysline (aria-hidden)"]
 ```
 
-The Engine side of the diagram is unchanged. The new boxes are the three pure view functions (`knownExitsStep` with
-`exitButtons`, `projectMap`, and the Trail functions), the Control_Pad and Exit_Button inputs, and `#sysline`.
+The Engine side of the diagram is unchanged. The new boxes are the pure view functions (`knownExitsStep` with
+`exitButtons`, `projectMap`, and the First_Person_View functions of D11), the Control_Pad and Exit_Button inputs, and
+`#sysline`. The First_Person_View reads the same Known_Exit set as the Exit_Buttons (D12).
 
 ### How values reach the screen without inline style
 
@@ -271,8 +277,8 @@ touches a file it grants (1.4, 1.5). The `.gitignore` line is the owner's choice
 | `.gitignore` | edited, in the group 0 commit | One line, `.playwright-mcp/`, so Playwright MCP captures can never be committed. `/.kiro` is never added. | none (owner's choice for baseline B14, requirements "Resolved during analysis" item 11) |
 | `index.html` | edited | `data-phase="notice"` on `body`; Cabinet structure; `#surface` inside the grille; Dial_Window; knob body; Control_Pad; compass; Visited_Map SVG; Phosphor_Screen; silhouettes; logo images; caption and sysline order. | 3, 4, 5, 6, 7, 8, 9.1, 11, 12, 14, 16, 17 |
 | `src/player/style.css` | edited | Palette tokens; Cabinet, grille, glow, magic eye, lamp; Dial_Window and Needle; knob; keys, pad, compass; Phosphor_Screen; silhouettes; phase looks with the hold; Notice card and warm-up; Credits overlay; `#status` hidden; sysline; responsive rules; `--display` token. | 2.3, 2.5, 2.6, 3 to 5, 6.1, 6.8, 7.11, 8.7, 9.1, 10 to 15, 18 |
-| `src/player/main.ts` | edited | Builds the FM_Scale once; wires the Control_Pad through `keyToAction`; keeps the Known_Exit set and renders Exit_Buttons; renders the Visited_Map; keeps the radar Trail and the still tail; writes `#sysline`; writes the new UI strings. No new writer of `data-phase`, `data-station` or `data-intensity`. | 4.1, 5.4, 6, 7, 8, 9.3, 9.6, 9.7, 10.1, 14 |
-| `src/player/visualizer.ts` | edited | `PAD = 0.12`; `radarGeometry`; Range_Rings, Degree_Ticks, Listener_Head; Trail functions; `RadarContext` gains `moveTo`, `lineTo`, `closePath`. | 9.2 to 9.10 |
+| `src/player/main.ts` | edited | Builds the FM_Scale once; wires the Control_Pad through `keyToAction`; keeps the Known_Exit set and renders Exit_Buttons; renders the Visited_Map; drives the First_Person_View (Pan, Walk_Motion, Idle_Sway, Light_Flicker, Trail and the Reduced_Motion snapshot) and calls `paintView` instead of `paintRadar`; writes `#sysline`; writes the new UI strings. No new writer of `data-phase`, `data-station` or `data-intensity`. | 4.1, 5.4, 6, 7, 8, 9.6, 9.7, 10.1, 14, 19 |
+| `src/player/visualizer.ts` | edited | First_Person_View (D11): `blipToListenerPoint`, `projectPoint`, `doorways`, `doorwayQuad`, `shortestDelta`, `panStep`, `walkStep`, `idleSway`, `flicker`, `lightAlpha`, `lightRadius`, `fadeLights`, the Listener_Space Trail functions and `paintView`; `RadarContext` gains `moveTo`, `lineTo`, `closePath`. `blipMarks`, `fadeMarks`, `paintRadar` and `PAD` stay unchanged. | 19, 9.6 to 9.9 |
 | `src/player/dial.ts` | edited | `fmPosition`, `fmTicks` (pure). | 4.1, 4.3 |
 | `src/player/exits.ts` | new | `exitDirection`, `noKnownExits`, `knownExitsStep`, `exitButtons` (pure). | 7.1 to 7.8 |
 | `src/player/map.ts` | new | `mapMode`, `projectMap` (pure). | 8.1 to 8.5, 8.8 |
@@ -281,9 +287,9 @@ touches a file it grants (1.4, 1.5). The `.gitignore` line is the owner's choice
 | `public/favicon.svg` | edited | Same mark, simplified. | 16.2, 16.4 |
 | `public/silhouette-tower.svg`, `public/silhouette-maze.svg`, `public/silhouette-booth.svg` | new | The three backdrops. | 11.1 to 11.4 |
 | `public/static-grain.svg` | new | A still noise tile for the loading look. | 10.4 |
-| `test/radio-visual.units.test.ts` | new | Examples for the new pure functions, the pad mapping and the painter. | 2.10, 4.3, 6.2 to 6.4, 7, 8, 9 |
-| `test/radio-visual.properties.test.ts` | new | fast-check properties of this design. | 2.10, 4.3, 7, 8, 9 |
-| `test/player-units.test.ts` | edited | The contrast block (granted by 1.2) gains the new surfaces and text colours; the `paintRadar` examples of `haunted-radio-ui` task 7.2 follow the new scope (rings, ticks, head). | 2.8, 9.2, 9.10 |
+| `test/radio-visual.units.test.ts` | new | Examples for the new pure functions, the pad mapping, the Doorway_Frame placement at all 16 heading and facing pairs, and `paintView`. | 2.10, 4.3, 6.2 to 6.4, 7, 8, 19 |
+| `test/radio-visual.properties.test.ts` | new | fast-check properties of this design (Properties 1 to 6, 8 and 10 to 14). | 2.10, 4.3, 7, 8, 9.8, 19 |
+| `test/player-units.test.ts` | edited | The contrast block (granted by 1.2) gains the new surfaces and text colours. The `paintRadar` examples of `haunted-radio-ui` task 7.2 do not change, because `paintRadar` stays as it is (D11). | 2.8 |
 | `test/radio-ui.hygiene.test.ts` | edited | New markup and CSS checks; fixture anchors that this design moves (`<body>`, the two Needle rules). | 2.3, 2.5, 2.7, 4, 10, 12.4, 13, 14, 17 |
 | `docs/front-contract.md` | edited | Section 8: `index.html` now carries `data-phase="notice"`; a line that `#status` is visually hidden and `#sysline` mirrors system messages. | 14, 17 |
 | `docs/kiro-journal.md` | one new top line per task | As `CONTRIBUTING.md` describes. | (tech steering) |
@@ -304,7 +310,7 @@ group can ship, be tested and be reviewed on its own, on top of the groups befor
 | 0 | Requirement 1: one commit that holds the team-boundaries edit and the `.playwright-mcp/` line in `.gitignore` | none |
 | 1 | Cabinet (with the lamp and magic eye at rest, the badge), Logo and favicon, Dial (window, FM_Scale, Needle, tiles), one visible caption with `#sysline`, the responsive skeleton (Cabinet grid, narrow layout) | visual-review checkpoint 1 |
 | 2 | Control_Pad, Exit_Buttons (with `exits.ts` and the strings) | checkpoint 2 |
-| 3 | Radar painter, Phosphor_Screen and Trail; Station_Silhouettes | checkpoint 3 |
+| 3 | First_Person_View (D11, D12) with the Phosphor_Screen overlay in the current `#surface` box; Station_Silhouettes. The flat radar painter work (old `PAD`, rings, ticks, head, round scope) is not needed. | checkpoint 3 |
 | 4 | State looks; Intensity_Knob; Visited_Map; Notice card and warm-up; Credits overlay; first-paint phase; the 200 % zoom pass; the Display_Font gate | checkpoint 4 (full capture list) |
 
 ## Components and Interfaces
@@ -741,6 +747,12 @@ centre. Properties: visited-only output and floor order (Correctness Properties 
 
 ### Radar and Phosphor_Screen (Requirement 9; baselines B7, B13)
 
+> **Superseded in part by "First_Person_View (Requirement 19)" below (D11).** Only the `.phosphor` element and its CSS
+> rule in "Phosphor_Screen (9.1) and the scope" still apply, and they are built by task 24.11. These parts are
+> superseded and are not built: "Geometry and `PAD` (D3)", "What the painter draws", "Trail (D8)" (replaced by the
+> Listener_Space Trail), "Frame loop and Reduced_Motion" (replaced by the new frame loop) and the `#surface` round-scope
+> rule (`#surface` keeps its current box). The text below is kept for the record.
+
 **Parts.** The painter in `src/player/visualizer.ts` draws the scope (Range_Rings, Degree_Ticks, Listener_Head), the
 Trail and the marks on `canvas.radar`. `#surface` becomes a round scope inside the grille, and a new
 `<div class="phosphor" aria-hidden="true">` after the canvas lays the Phosphor_Screen over it. `src/engine/radar.ts`
@@ -837,13 +849,153 @@ which follows the round border. The canvas keeps `aria-hidden="true"`, `tabindex
 
 **Requirements.** 9.1 to 9.10; 2.7, 2.10.
 
-**Tests.** Unit: `radarGeometry` examples and `null` for a zero-size canvas; `paintRadar` on a fake context draws three
+**Tests (superseded by D11, not written).** Unit: `radarGeometry` examples and `null` for a zero-size canvas; `paintRadar` on a fake context draws three
 rings, twelve ticks and one head for an empty list, then trail dots and marks; `trailStep` adds, ages and drops points;
 `stillTrail` ages. The `paintRadar` examples of haunted-radio-ui task 7.2 in `test/player-units.test.ts` change
 accordingly (an empty list now draws the scope, not only one ring). Properties: geometry fits (Property 7), Trail fades
 once (Property 8), painter brightness is bounded (Property 9). Existing haunted-radio-ui Property 15 (`fadeMarks`) stays.
 
 **Ships in** group 3.
+
+### First_Person_View (Requirement 19; D11, D12)
+
+**Parts.** The painter `paintView` in `src/player/visualizer.ts` draws the First_Person_View on the existing
+`canvas.radar` inside `#surface`. A `<div class="phosphor" aria-hidden="true">` after the canvas lays the
+Phosphor_Screen over it. `src/engine/` and `story/` do not change. The view reads only `soundRadar(world, s, t)`, the
+exits of `world.nodes[s.nodeId]`, the Known_Exit set `known` of task 8.6, `s.facingDeg` and `s.nodeId` (19.18).
+
+**Listener_Space and the camera.** `soundRadar` reports each Blip as `azimuthDeg` (0 ahead, +90 right, 180 behind),
+`elevationDeg` and `distance`, computed from `toListenerSpace` with +x right, +y up and −z ahead. `blipToListenerPoint`
+inverts those formulas: with `h = distance × cos(el)`, the point is `x = h × sin(az)`, `y = distance × sin(el)`,
+`z = −h × cos(az)`. The camera sits at the player's ear (y = 0) and looks along −z. The floor is the plane
+`y = −EYE_HEIGHT_M` (1.6 m).
+
+**View_Projection.** `projectPoint(p, view)` first rotates the point by `view.yawOffsetDeg`, the Shown_Facing minus
+`facingDeg` (positive when the shown view is turned right of the true facing):
+
+```
+d  = yawOffsetDeg × π / 180
+x' = x cos d + z sin d
+z' = −x sin d + z cos d
+depth = −z'                         // metres in front of the camera
+if depth < NEAR_M (0.1) or any value is not finite → null
+f  = (width / 2) / tan(FOV_DEG / 2) // FOV_DEG = 90, so f = width / 2
+sx = width / 2 + f × x' / depth + view.swayX
+sy = height × HORIZON (0.45) − f × y / depth + view.swayY
+size = f / depth                    // pixels per metre at that depth
+```
+
+So a point straight ahead lands on the centre line, a point to the left (x < 0) lands left of centre, a point to the
+right lands right of it, and `size` falls as `depth` grows. A point behind the player, or closer than 0.1 m, returns
+`null` and is not drawn (19.10). A Blip above the player has a positive `y` and lands above the Horizon_Line level of
+its direction, which resolves Open Question 5 (19.8).
+
+**Floor_Grid and Horizon_Line (19.3, 19.4).** Lines on the floor plane every `GRID_M` (1 m): cross lines at
+`z = −(k × GRID_M) + gridShiftM` for k = 1 to 12, and long lines at `x = −6 … 6` m from z = −0.5 to −12 m, cut into 1 m
+segments. Each line or segment is projected at its ends and stroked in `MARK_COLOUR` with
+`alpha = GRID_ALPHA (0.45) × (1 − depth / GRID_FAR_M)`, where `GRID_FAR_M = MAX_DISTANCE_M` (12 m). The alpha never
+rises with depth, so the grid fades into the dark. The Horizon_Line runs across the full width at
+`height × HORIZON + swayY`, in `MARK_COLOUR` at alpha 0.3.
+
+**Doorway_Frames and the Behind_Arrow (19.5 to 19.7, D12).** `doorways(node, known, facingDeg)` returns one model per
+Known_Exit id that is an exit of `node`, only while `known.nodeId === node.id`, with
+`dir = exitDirection(exit.headingDeg, facingDeg)` from `src/player/exits.ts`. Models are sorted by direction (ahead,
+left, right, behind), then by Known_Exit order, and each carries `slot` (its index among exits of the same direction)
+and `of` (their count). `doorwayQuad(model)` gives the four Listener_Space corners of the frame:
+
+| `dir` | Plane | Corners (metres) for `slot` i of n |
+|---|---|---|
+| ahead | `z = −DOOR_AHEAD_M` (5) | centre `x = (i − (n − 1) / 2) × 1.6`, width 1.2, from the floor to `y = 0.5` |
+| left | `x = −WALL_M` (1.8) | from `z = −(2.4 + 1.6 i)` to `z = −(3.6 + 1.6 i)`, from the floor to `y = 0.5` |
+| right | `x = +WALL_M` | as left, mirrored |
+| behind | none | no quad; the painter draws one Behind_Arrow for all behind exits |
+
+The painter projects the four corners and strokes the frame in `MARK_COLOUR` at `DOOR_ALPHA` (0.8) × `placeAlpha`, with
+a faint inner glow line at a quarter of that alpha. If any corner returns `null` (only possible during a Pan), that
+frame is skipped for that frame. When at least one model has `dir` behind, the painter draws one chevron pointing down
+at the bottom centre, `0.04 × min(w, h)` tall, at alpha 0.35 × `placeAlpha` (19.6). The doorway look does not show a
+lock (requirements "Resolved during analysis" item 17). Doorways are fixed to the room, so a Pan moves them across the
+view.
+
+**Sound_Lights (19.8, 19.9).** For each Blip, `blipToListenerPoint` then `projectPoint`. A light is drawn as a glow
+(radius `3 × r`, alpha `a × GLOW_SHARE`) and a core (radius `r`, alpha `a`), the same tube look as the old marks, with:
+
+- `r = lightRadius(size, w, h) = min(LIGHT_MAX × min(w, h), max(1.5, LIGHT_RADIUS_M × size))`, with
+  `LIGHT_RADIUS_M = 0.15` and `LIGHT_MAX = 0.08`. It does not increase with depth, and in a fixed direction depth grows
+  with distance.
+- `a = lightAlpha(gain, distance) × fade × flicker × placeAlpha`. `lightAlpha = (MIN_ALPHA + ALPHA_SPAN × clamp01(gain))
+  × (1 − 0.6 × clamp01(distance / MAX_DISTANCE_M))`: non-decreasing in gain, non-increasing in distance. `fade` comes
+  from `fadeLights`, which reuses `fadeMarks` for each light's alpha (at most `dtMs / FADE_MS` per frame, new lights
+  start at 0, vanished lights fade out at their last point), so haunted-radio-ui Property 15 still covers the fade.
+
+**Trail (19.11, D8 adapted).** The Trail functions keep the D8 rules with Listener_Space points: `trailStep(prev,
+lights, moving, dtMs)` ages points, drops those at `TRAIL_MS` (700 ms) or older, and adds a point at a moving light's
+current Listener_Space position when its newest point is at least `TRAIL_SPACING_MS` (80 ms) old or missing, with
+`alpha0 = clamp01(light.alpha) × TRAIL_SHARE` (0.45). `trailAlpha(p) = p.alpha0 × (1 − p.ageMs / TRAIL_MS)`.
+`stillTrail(samples, moving)` builds the Reduced_Motion tail and `movingIds(blips)` picks the moving ids. The painter
+projects each point and draws a dot of radius `TRAIL_DOT × r` with no glow. Points live in Listener_Space, so `main.ts`
+empties the Trail on a turn and on a walk (requirements "Resolved during analysis" item 18).
+
+**Motion functions (pure, no clock; time is an argument).**
+
+| Function | Rule | Bound |
+|---|---|---|
+| `shortestDelta(from, to)` | `((to − from) mod 360 + 540) mod 360 − 180`, with −180 mapped to +180 | in (−180, 180] |
+| `panStep(pan, elapsedMs)` | `pan.fromDeg + shortestDelta(pan.fromDeg, pan.toDeg) × ease(clamp01(elapsedMs / PAN_MS))`, `ease(t) = 3t² − 2t³`, `PAN_MS = 400` | stays on the short arc; monotone; equals `toDeg` from 400 ms on |
+| `walkStep(walk, elapsedMs)` | `t = clamp01(walk.startT + elapsedMs / WALK_MS)`, `WALK_MS = 600`; `gridShiftM = ease(t) × GRID_M`; `placeAlpha = ease(t)` | both in [0, 1 m] and [0, 1], non-decreasing; at t = 1 the grid is back on its cell, so no jump |
+| `idleSway(tMs, ampPx)` | `dx = ampPx × sin(2π tMs / SWAY_PERIOD_MS)`, `dy = 0.5 × ampPx × sin(4π tMs / SWAY_PERIOD_MS)`, `SWAY_PERIOD_MS = 6000` | `|dx|, |dy| ≤ ampPx`; slowest cycle 3 s |
+| `flicker(id, tMs)` | `1 − FLICKER_DEPTH × (0.5 − 0.5 cos(2π tMs / period(id)))`, `period(id) = 1500 + (hash(id) mod 1500)` ms, `FLICKER_DEPTH = 0.12` | in [0.88, 1]; at most one cycle per 1.5 s |
+
+`ampPx` is 3 CSS px times `devicePixelRatio` (19.14 allows 4). A non-finite time or angle returns the rest value (0
+offset, flicker 1, the target angle). A walk that starts during a Walk_Motion passes the current `t` as `startT`, so the
+fade does not restart (19.13). A turn during a Pan starts a new Pan from the current Shown_Facing (19.12).
+
+**Why this has no Flash (19.15).** Flicker and sway are smooth sines with periods of 1.5 s or more and 3 s or more. The
+Pan and the Walk_Motion are one-way moves per player step that never restart from zero, and the Walk_Motion fade can
+start at most once per 600 ms. Light fades are capped at `dtMs / 400 ms` per frame and Trail points only darken. So no
+element's luminance repeats a change more than once per second, below the limit of three.
+
+**Painter.** `paintView(g, width, height, scene)` draws, in this order: `clearRect`; the Floor_Grid; the Horizon_Line;
+the Doorway_Frames and the Behind_Arrow; the Trail dots; the Sound_Lights; then resets `globalAlpha` to 1. Every alpha
+is a fixed constant times values from the scene, clamped to [0, 1], and the same scene always issues the same calls.
+A zero-size canvas, or a scene with no lights and no doorways, draws what is left with no error (19.20). `RadarContext`
+gains only `moveTo`, `lineTo` and `closePath`, which a real `CanvasRenderingContext2D` has.
+
+**Frame loop (`main.ts`).** View state kept in `main.ts`: `pan` (from, to, start time), `walk` (start `t`, start time),
+`lights` and `trail`. `run(events)` compares the state before and after the step: a new `facingDeg` starts a Pan from
+the current Shown_Facing and empties the Trail; a new `nodeId` starts a Walk_Motion and empties the Trail and the
+lights. Each frame with motion on:
+
+```ts
+const t = ctx.currentTime;
+const blips = soundRadar(world, s, t); // the one call of this frame (19.17)
+const shown = panStep(pan, nowMs - pan.startMs);
+const w = walkStep(walk, nowMs - walk.startMs);
+lights = fadeLights(lights, targetLights(blips), dtMs, false);
+trail = trailStep(trail, lights, movingIds(blips), dtMs);
+paintView(gfx.g, cw, ch, buildScene({ shown, w, sway: idleSway(nowMs, amp), flickerAt: nowMs, lights, trail, doors: doorways(node, known, s.facingDeg) }));
+```
+
+With Reduced_Motion on, the loop stays stopped. `syncRadar()` paints one still snapshot after each non-tick step, after
+a Station change, after a restart and when the Credits_Screen closes, with `yawOffsetDeg = 0`, `gridShiftM = 0`,
+`placeAlpha = 1`, sway 0, flicker 1, lights at their target alpha, and a still tail from `STILL_TRAIL_SAMPLES` extra
+`soundRadar` samples taken at that snapshot only (19.16, D8). A missing canvas, 2D context or `AudioContext` still makes
+the draw return false and stops the loop, as today.
+
+**Box and overlay (19.21, 19.22).** `#surface` keeps its current rule in `style.css` (box, height, radius and the
+`background: #000` that the contrast block reads); the round scope of the superseded section is not built. The
+`.phosphor` overlay is the rule from "Phosphor_Screen (9.1) and the scope": `position: absolute; inset: 0;
+border-radius: inherit; pointer-events: none` with the glass tint, vignette and still scanlines. Task 14.2 later adds
+`.phosphor::before` and `::after` for the loading and ending looks. The canvas keeps `aria-hidden="true"`,
+`tabindex="-1"` and `pointer-events: none` (19.19). The Station_Silhouettes stay behind the Cabinet; the black
+`#surface` hides them inside the view (19.23).
+
+**Requirements.** 19.1 to 19.24; 9.1, 9.6 to 9.9; 2.3, 2.5 to 2.7, 2.10.
+
+**Tests.** Properties 8 and 10 to 14 (Correctness Properties). Unit: `doorways` for all 16 heading and facing pairs,
+projection examples, motion examples and `paintView` on a recording fake context (Testing Strategy).
+
+**Ships in** group 3. Needs `exitDirection` (task 8.1) and the `known` set in `main.ts` (task 8.6).
 
 ### Station_Silhouettes (Requirement 11)
 
@@ -1230,7 +1382,73 @@ export interface MapModel { points: MapPoint[]; facing: { x: number; y: number; 
 export function projectMap(world: World, visited: readonly string[], nodeId: string, facingDeg: number): MapModel;
 ```
 
-### `src/player/visualizer.ts` additions (Requirement 9)
+### `src/player/visualizer.ts` additions for the First_Person_View (Requirement 19, D11)
+
+```ts
+import type { Vec3, Node } from '../engine/types.ts';
+import { exitDirection, type ExitDir, type KnownExits } from './exits.ts'; // task 8.1, no second formula (D12)
+
+export const FOV_DEG = 90, NEAR_M = 0.1, HORIZON = 0.45, EYE_HEIGHT_M = 1.6, GRID_M = 1;
+export const GRID_FAR_M = MAX_DISTANCE_M; // 12 m
+export const DOOR_AHEAD_M = 5, WALL_M = 1.8;
+export const PAN_MS = 400, WALK_MS = 600, SWAY_PERIOD_MS = 6000, SWAY_PX = 3;
+export const FLICKER_DEPTH = 0.12, FLICKER_MIN_PERIOD_MS = 1500;
+export const LIGHT_RADIUS_M = 0.15, LIGHT_MAX = 0.08;
+export const TRAIL_MS = 700, TRAIL_SPACING_MS = 80, TRAIL_SHARE = 0.45, TRAIL_DOT = 0.7, STILL_TRAIL_SAMPLES = 8;
+
+export interface ViewParams { width: number; height: number; fovDeg: number; yawOffsetDeg: number; swayX: number; swayY: number }
+export interface Projected { x: number; y: number; size: number; depth: number } // size = pixels per metre at depth
+
+/** Listener_Space point of a Blip, the inverse of soundRadar's azimuth, elevation and distance. null if not finite. */
+export function blipToListenerPoint(b: Pick<RadarBlip, 'azimuthDeg' | 'elevationDeg' | 'distance'>): Vec3 | null;
+/** View_Projection (19.8, 19.10): rotate by yawOffsetDeg, pinhole project; null when depth < NEAR_M or not finite. */
+export function projectPoint(p: Vec3, view: ViewParams): Projected | null;
+
+export interface Doorway { exitId: string; dir: ExitDir; slot: number; of: number }
+/** One model per Known_Exit of node (only while known.nodeId === node.id); dir from exitDirection; sorted ahead, left,
+ *  right, behind, then Known_Exit order; slot/of count exits of the same dir (19.5 to 19.7). */
+export function doorways(node: Node, known: KnownExits, facingDeg: number): Doorway[];
+/** The four Listener_Space corners of a frame (design table), or null for dir 'behind'. */
+export function doorwayQuad(d: Doorway): [Vec3, Vec3, Vec3, Vec3] | null;
+
+export function shortestDelta(fromDeg: number, toDeg: number): number;        // (−180, 180]
+export interface Pan { fromDeg: number; toDeg: number }
+export function panStep(pan: Pan, elapsedMs: number): number;                    // the Shown_Facing (19.12)
+export interface Walk { startT: number }
+export function walkStep(walk: Walk, elapsedMs: number): { t: number; gridShiftM: number; placeAlpha: number }; // 19.13
+export function idleSway(tMs: number, amplitudePx: number): { dx: number; dy: number };                       // 19.14
+export function flicker(id: string, tMs: number): number;                       // in [1 − FLICKER_DEPTH, 1] (19.14)
+
+export function lightAlpha(gain: number, distance: number): number;            // non-decreasing in gain, non-increasing in distance
+export function lightRadius(size: number, width: number, height: number): number; // non-decreasing in size
+export interface Light { id: string; p: Vec3; distance: number; alpha: number; moving: boolean }
+/** Per-light alpha fade; reuses fadeMarks for the alpha (haunted-radio-ui Property 15), carries p by id. */
+export function fadeLights(prev: readonly Light[], target: readonly Light[], dtMs: number, reducedMotion: boolean): Light[];
+
+export interface TrailPoint { id: string; p: Vec3; ageMs: number; alpha0: number } // Listener_Space
+export function trailStep(prev: readonly TrailPoint[], lights: readonly Light[], moving: ReadonlySet<string>, dtMs: number): TrailPoint[];
+export function trailAlpha(p: TrailPoint): number;
+export function stillTrail(samples: readonly (readonly Light[])[], moving: ReadonlySet<string>): TrailPoint[];
+export function movingIds(blips: readonly RadarBlip[]): Set<string>;
+
+export interface ViewScene {
+  view: ViewParams; gridShiftM: number; placeAlpha: number;
+  doorways: readonly Doorway[]; lights: readonly Light[]; trail: readonly TrailPoint[];
+  flickerAt: number | null; // null under Reduced_Motion: flicker = 1
+}
+/** RadarContext gains moveTo, lineTo and closePath only (Canvas 2D methods). */
+export interface RadarContext { /* …existing… */ moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; closePath(): void }
+/** Draws the First_Person_View: grid, horizon, doorways and Behind_Arrow, trail, lights; resets globalAlpha to 1. */
+export function paintView(g: RadarContext, width: number, height: number, scene: ViewScene): void;
+```
+
+`blipMarks`, `fadeMarks`, `paintRadar`, `Mark`, `PAD`, `MAX_DISTANCE_M`, `FADE_MS`, `RING_COLOUR` and `MARK_COLOUR`
+stay as they are. `main.ts` no longer calls `blipMarks` or `paintRadar`. Their tests (haunted-radio-ui Properties 14 and
+15 and the task 7.2 examples) stay green with no edit; `fadeMarks` keeps real use through `fadeLights`.
+
+### `src/player/visualizer.ts` additions for the flat radar (Requirement 9), superseded by D11
+
+Kept for the record only; not built.
 
 ```ts
 export const PAD = 0.12;              // was 0.08 (D3): a rim mark with its glow stays inside the canvas
@@ -1278,11 +1496,15 @@ export function paintRadar(g: RadarContext, width: number, height: number, marks
 a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications
 and machine-verifiable correctness guarantees.*
 
-These nine properties cover the input-varying logic this spec adds. The rest of the spec is CSS, markup and
+These properties cover the input-varying logic this spec adds. Properties 7 and 9 belonged to the flat radar and are
+superseded by D11; their numbers are kept so references stay readable. Property 8 is adapted to the
+First_Person_View. Properties 10 to 14 are new for Requirement 19. The rest of the spec is CSS, markup and
 accessibility, which the Testing Strategy covers with hygiene example tests, contrast checks and e2e; those are not
 property-based (a stylesheet is not a function over inputs). Requirement 2.10 asks for property tests over Exit_Direction
 (Property 2), the Known_Exit set with the Maze case (Properties 1 and 3, and the Maze example) and the Map_Projection
-with Tower floors stacked and unvisited never drawn (Properties 5 and 6); all are present.
+with Tower floors stacked and unvisited never drawn (Properties 5 and 6), the View_Projection (Properties 10 and 11),
+the Doorway_Frame placement (Property 12, plus the 16-pair unit table), the motion bounds (Property 13) and the Trail
+fade (Property 8); all are present.
 
 ### Property 1: The Known_Exit set never exceeds what the Engine named, and resets on a node change
 
@@ -1333,7 +1555,9 @@ smaller screen `y` (drawn higher), and a node's screen `y` depends only on its `
 
 **Validates: Requirements 8.5**
 
-### Property 7: A rim Blip fits inside the canvas
+### Property 7: A rim Blip fits inside the canvas (superseded by Property 10)
+
+Superseded by D11: the view has no rim and `radarGeometry` is not built. Not tested. Original text:
 
 *For all* canvas sizes with a positive finite smaller side, `radarGeometry` returns a rim radius `R > 0` such that a
 mark on the rim with its glow, `R + glow`, is at most `min(width, height) / 2`, so no rim mark, glow, Degree_Tick or
@@ -1341,23 +1565,74 @@ Trail point is clipped.
 
 **Validates: Requirements 9.5**
 
-### Property 8: The Trail only fades and never flashes
+### Property 8: The Trail only fades and never flashes (adapted to the First_Person_View)
 
-*For all* sequences of mark lists, moving-id sets and frame intervals, every `trailStep` point's `trailAlpha` lies in
-[0, 1] and does not increase as the point ages; a point dropped at `TRAIL_MS` never reappears; and a point is born dimmer
-than the mark that spawned it, so a pixel on a Trail path changes luminance at most once as a mark passes, below the
-three-per-second Flash limit.
+*For all* sequences of Sound_Light lists, moving-id sets and frame intervals (including negative and non-finite ones),
+every `trailStep` point's `trailAlpha` lies in [0, 1] and does not increase as the point ages; a point dropped at
+`TRAIL_MS` never reappears; and a point is born dimmer than the light that spawned it, so a pixel on a Trail path
+changes luminance at most once as a light passes, below the three-per-second Flash limit.
 
-**Validates: Requirements 9.3, 9.8**
+**Validates: Requirements 19.11, 19.15, 9.8**
 
-### Property 9: The painter's brightness is bounded and input-independent
+### Property 9: The painter's brightness is bounded and input-independent (superseded by Property 14)
+
+Superseded by D11: `paintRadar` is no longer drawn. Not tested by this spec. Original text:
 
 *For all* mark lists and Trail lists, every drawing `paintRadar` issues uses an alpha that is either a fixed scope
 constant (Range_Rings, Degree_Ticks, Listener_Head) or a value derived only from a mark's or Trail point's own alpha
 (never from time or frame count), and every alpha stays in [0, 1]; drawing the same marks and trail twice issues the
 same calls.
 
-**Validates: Requirements 9.3, 9.8**
+**Validates: Requirements 9.3, 9.8** (superseded)
+
+### Property 10: The View_Projection keeps left, right, ahead and depth
+
+*For all* finite Listener_Space points and view sizes with positive width and height, and `yawOffsetDeg = 0`:
+`projectPoint` returns `null` exactly when `−z < NEAR_M`; otherwise a point with `x = 0` lands on the centre line
+(`x = width / 2 + swayX`), a point with `x < 0` lands left of it and `x > 0` right of it; and for two points on the same
+ray from the player, the farther one has a strictly smaller `size`. For any `yawOffsetDeg`, rotating the point with the
+rotation of the View_Projection formula and projecting with offset 0 gives the same result within 1e-9.
+
+**Validates: Requirements 19.8, 19.9, 19.10, 19.12**
+
+### Property 11: A Blip's Listener_Space point round-trips to its azimuth, elevation and distance
+
+*For all* Blips with finite `azimuthDeg` in (−180, 180], `elevationDeg` in (−90, 90) and `distance` > 0, the point from
+`blipToListenerPoint` gives back the same azimuth (`atan2(x, −z)`), elevation (`atan2(y, hypot(x, z))`) and distance
+(`hypot(x, y, z)`) within 1e-9, the formulas `soundRadar` uses.
+
+**Validates: Requirements 19.8**
+
+### Property 12: Doorway_Frames follow the Known_Exits and Exit_Direction
+
+*For all* real nodes of the three Stations, folded Known_Exit sets and `facingDeg` in {0, 90, 180, 270}, the ids that
+`doorways` returns are exactly the Known_Exit ids that are exits of that node (none while `known.nodeId` differs), each
+`dir` equals `exitDirection(exit.headingDeg, facingDeg)`, `slot` runs 0 to `of − 1` inside each direction, and, with
+offset 0, the centre of every left `doorwayQuad` projects into the left half of the view, every right one into the
+right half, a single ahead one onto the centre line, and several ahead ones in slot order from left to right,
+symmetric about the centre line.
+
+**Validates: Requirements 19.5, 19.6, 19.7, 7.2, 7.5**
+
+### Property 13: Pan, Walk_Motion, Idle_Sway and Light_Flicker are bounded and slower than the Flash limit
+
+*For all* angles, ids, times and elapsed times (including negative and non-finite ones): `shortestDelta` is in
+(−180, 180]; `panStep` stays on the short arc between `fromDeg` and `toDeg`, moves monotonically, and equals `toDeg` for
+`elapsedMs ≥ PAN_MS`; `walkStep` gives `gridShiftM` in [0, `GRID_M`] and `placeAlpha` in [0, 1], both non-decreasing in
+elapsed time and never below the value at `startT`; `idleSway` gives `|dx|` and `|dy|` at most the amplitude and is
+periodic with period `SWAY_PERIOD_MS`; `flicker` stays in [1 − `FLICKER_DEPTH`, 1] and, sampled every 10 ms over any 1 s
+window, has at most one local minimum.
+
+**Validates: Requirements 19.12, 19.13, 19.14, 19.15**
+
+### Property 14: Sound_Lights grow and brighten with nearness and gain, and the painter stays bounded
+
+*For all* Blips in front of the player: along one direction, `lightRadius` of the projected `size` and `lightAlpha` do
+not increase as `distance` grows, and `lightAlpha` does not decrease as `gain` grows. *For all* scenes drawn through a
+recording fake `RadarContext`, every alpha the painter sets is in [0, 1], and painting the same scene twice issues the
+same calls.
+
+**Validates: Requirements 19.9, 19.15, 9.8**
 
 ## Error Handling
 
@@ -1371,8 +1646,13 @@ play, which stays possible with no screen.
 | A Known_Exit id that is no longer an exit of the node (stale data) | `exitButtons` keeps only ids that are real exits of the current node, so no button points nowhere | 7.2 |
 | A non-finite or unexpected `headingDeg`/`facingDeg` | `exitDirection` snaps to the nearest quarter and returns `'ahead'` for a non-finite input; never throws | 7.5 |
 | `visited` holds an unknown id, a duplicate, or is empty | `projectMap` drops unknown ids and duplicates and returns an empty model for empty `visited`; `renderMap` then clears the SVG | 8.1, 8.2 |
-| A zero-size or not-yet-laid-out canvas (`radarGeometry` returns `null`) | `paintRadar` clears and draws nothing, as today; the game is unaffected | 9.10 |
-| The radar canvas, its 2D context or the `AudioContext` is missing | `drawRadar` returns false and the loop stops, as today; the Trail and marks reset cleanly | 9.6, 9.9 |
+| A zero-size or not-yet-laid-out canvas | `paintView` clears and draws nothing when width or height is not a positive finite number; the game is unaffected | 19.20 |
+| The radar canvas, its 2D context or the `AudioContext` is missing | the draw returns false and the loop stops, as today; the Trail, lights, Pan and Walk_Motion reset cleanly | 9.6, 9.9, 19.17 |
+| A Blip with a non-finite `azimuthDeg`, `elevationDeg` or `distance`, or a point behind or too close to the player | `blipToListenerPoint` or `projectPoint` returns `null`, and that Sound_Light or Trail point is skipped for the frame | 19.10 |
+| A Doorway_Frame corner does not project (only possible during a Pan) | that frame is skipped for that frame; the next frames draw it once it is in front again | 19.5 |
+| The current node is missing from the world, or has no Known_Exit (an ending node included) | `doorways` returns an empty list; the view draws the Floor_Grid, the Horizon_Line and any Sound_Lights | 19.20 |
+| A non-finite time, angle or elapsed time reaches a motion function | `panStep` returns `toDeg`, `walkStep` returns the end state, `idleSway` returns 0 offset, `flicker` returns 1 | 19.12 to 19.14 |
+| Several turns or walks arrive within one Pan or Walk_Motion | a new Pan starts from the current Shown_Facing; a new Walk_Motion continues from the current `t`; nothing jumps or restarts | 19.12, 19.13, 19.15 |
 | `#fm-scale`, `#visited-map` or a pad button is missing from the DOM (a bad edit) | each builder guards its lookup and returns; the game still runs, and the hygiene test catches the missing element in CI | 4.1, 6.1, 8.1 |
 | `@property` or the `content: … / ""` glyph syntax is unsupported | the declaration is dropped; the Magic_Eye shows its angle as a step and a pad key shows its text with no glyph | 5.5, 6.6 |
 | `prefers-reduced-motion` unknown to the browser | the CSS media query simply does not match (motion stays on in CSS); `main.ts` already treats a missing `matchMedia` as motion off | 9.7 |
@@ -1406,9 +1686,14 @@ each tagged with a comment:
 | 4 | `fc.double({ min: 88, max: 108 })` pairs | range [0,1], endpoints, strict monotonicity; the three Stations distinct and ordered |
 | 5 | random subsets (with duplicates and unknown ids) of a real world's node ids as `visited`, a current id, a facing | point ids = distinct visited ∩ nodes; current flag; no unvisited point |
 | 6 | random subsets of Tower node ids at distinct `y` | screen-y order is the reverse of node-y order; screen-y a function of y only |
-| 7 | `fc.nat` widths and heights, including 0 and huge values | `R > 0` and `R + glow ≤ min(w,h)/2` when the smaller side is positive and finite; `null` otherwise |
-| 8 | sequences of mark lists, `moving` sets and `dtMs` in 1..100 (and some negative/non-finite) | each point's `trailAlpha` in [0,1] and non-increasing in age; dropped points do not return; birth alpha < mark alpha |
-| 9 | random mark and trail lists through a recording fake `RadarContext` | every issued alpha in [0,1] and equal to a scope constant or a function of the item's own alpha; determinism on a repeat |
+| 7 | superseded by D11, not tested | none |
+| 8 | sequences of Sound_Light lists with Listener_Space points, `moving` sets and `dtMs` in 1..100 (and some negative/non-finite) | each point's `trailAlpha` in [0,1] and non-increasing in age; dropped points do not return; birth alpha < light alpha |
+| 9 | superseded by D11 (Property 14 replaces it), not tested | none |
+| 10 | finite Listener_Space points (`fc.double` per axis, `noNaN`), view sizes from `fc.integer({ min: 1, max: 4000 })`, a distance factor > 1 for the same-ray pair, any `yawOffsetDeg` | `null` exactly when `−z < NEAR_M`; centre, left and right by the sign of `x`; strictly smaller `size` farther on a ray; yaw offset equals pre-rotation |
+| 11 | `azimuthDeg` in (−180, 180], `elevationDeg` in (−89, 89), `distance` in (0.01, 50] | `atan2`, `hypot` give back the inputs within 1e-9 |
+| 12 | a real node from `story/*.json`, a random subset of its exit ids (plus foreign ids) folded as a Known_Exit set, `facingDeg` from `fc.constantFrom(0, 90, 180, 270)`, sometimes a `known.nodeId` of another node | ids = known ∩ node exits (empty for another node); `dir` = `exitDirection`; slots 0..of−1; projected quad centres on the right side, ahead ones in slot order and symmetric |
+| 13 | angles, ids (`fc.string`), times and elapsed times from `fc.double` including negative, `NaN` and `Infinity`, amplitudes in [0, 8] | the bounds and monotonicity of Property 13; flicker sampled every 10 ms over a random 1 s window has at most one local minimum |
+| 14 | Blips along one random direction with increasing distance, random gains; random `ViewScene`s through a recording fake `RadarContext` | radius and `lightAlpha` non-increasing in distance, `lightAlpha` non-decreasing in gain; every alpha in [0,1]; same calls on a repeat |
 
 ### Unit tests (`test/radio-visual.units.test.ts`, new, and additions to `test/player-units.test.ts`)
 
@@ -1422,11 +1707,21 @@ each tagged with a comment:
   `unlocked`, then operable and unlocked; ids outside the node are dropped.
 - `projectMap`: the Tower with `f6_landing`, `f5_landing`, `f4_landing` stacks 6 above 5 above 4; the Maze plan with
   `m_entrance` and `m_hall`; a single visited node at the centre; an empty model for empty `visited`.
-- `radarGeometry` examples and `null` for a zero side; `paintRadar` on the recording fake context draws three rings,
-  twelve ticks and one Listener_Head for an empty list, then trail dots and marks for a non-empty one; `trailStep`
-  adds, ages and drops points; `stillTrail` ages by sample index. The existing `paintRadar` examples of
-  `haunted-radio-ui` task 7.2 in `test/player-units.test.ts` are updated to the new scope (empty list now draws the
-  scope, not just one ring).
+- (Superseded by D11: the `radarGeometry` and new `paintRadar` scope examples are not written. The existing
+  `paintRadar` examples of `haunted-radio-ui` task 7.2 in `test/player-units.test.ts` stay unchanged.)
+- `doorways` at all 16 pairs of exit `headingDeg` and `facingDeg` (0, 90, 180, 270 each): `dir` is ahead, right, behind
+  or left as the relative heading says, on a one-exit fake node; a real node with two exits in one direction gives
+  slots 0 and 1; an id that is not a Known_Exit gives no doorway; `doorwayQuad` is `null` for behind.
+- `projectPoint` examples: `(0, 0, −5)` lands on the centre line; `(−1, 0, −5)` left and `(1, 0, −5)` right of it;
+  `(0, 0, 1)` and `(0, 0, −0.05)` give `null`; `yawOffsetDeg = 30` (view turned right) moves `(0, 0, −5)` left of the
+  centre line.
+- Motion examples: `panStep` at 0, 200 and 400 ms for a +90 and a −90 turn and for 350 to 10 degrees across 0;
+  `walkStep` at 0, 300 and 600 ms and with a `startT` of 0.5; `idleSway` at 0 and a quarter period; `flicker` at 0 and
+  half its period.
+- `paintView` on the recording fake context: an empty scene draws grid lines and one Horizon_Line; a scene with a
+  behind doorway draws one Behind_Arrow; a scene with lights draws a glow and a core per light; `globalAlpha` ends at 1.
+- `trailStep` adds, ages and drops points; `stillTrail` ages points by sample index; `movingIds` picks the `moving`
+  Blips; `fadeLights` keeps the last point of a vanished light while it fades.
 - The Control_Pad mapping, read from `index.html` as text: six `#pad button[data-key]`, and `keyToAction` of each key
   gives `forward`, `turn_left`, `act`, `turn_right`, `back`, `listen` in DOM order; none maps to `talk_start`.
 
@@ -1497,8 +1792,11 @@ The `visual-review` skill runs at the end of each delivery group (`npm run dev`,
 - Checkpoint 1 (group 1): the Notice card in English and Spanish, the Cabinet at rest, the Dial with the Needle on each
   Station, the one visible caption, the phone layout.
 - Checkpoint 2 (group 2): the Control_Pad, Exit_Buttons in each direction including a locked exit.
-- Checkpoint 3 (group 3): the radar with rings, ticks, head and a Trail on the Maze bells; each Station silhouette.
+- Checkpoint 3 (group 3): the First_Person_View on each Station (Tower, Maze, Booth); a turn (one capture mid-Pan and
+  one after); a walk (one capture during the Walk_Motion and one after); the Maze bells with their Trail; the view in
+  its 390×844 box; the caption above the fold at 1280×900; each Station silhouette.
 - Checkpoint 4 (group 4): the speaking, listening, loading and ending looks; the Intensity_Knob at each level; the
-  Visited_Map; the Credits overlay; an ending screen; the radar at 390×844; the full capture list for the demo video.
+  Visited_Map; the Credits overlay; an ending screen; the First_Person_View at 390×844; the full capture list for the
+  demo video.
 
 Captures stay out of the repository (they are scratch output).
