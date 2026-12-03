@@ -641,8 +641,8 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
   - [ ]* 11.2 Not needed (replaced by task 24.12): Add Phosphor_Screen checks to `test/radio-ui.hygiene.test.ts`
     - Not needed. Do not run.
 
-- [ ] 12. Station_Silhouettes (Requirement 11)
-  - [ ] 12.1 Draw `public/silhouette-tower.svg`, `public/silhouette-maze.svg` and `public/silhouette-booth.svg`
+- [x] 12. Station_Silhouettes (Requirement 11)
+  - [x] 12.1 Draw `public/silhouette-tower.svg`, `public/silhouette-maze.svg` and `public/silhouette-booth.svg`
     - Each file: `viewBox="0 0 1600 700"`, presentation attributes only, no `<text>` element, no `<style>`, no
       `style` attribute, no reference to another file or origin.
     - Tower: a tall apartment block against the night with rows of dark windows and one window high up lit in dim
@@ -654,7 +654,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 2.3_
     - _Design: Station_Silhouettes (assets)_
 
-  - [ ] 12.2 Show the silhouettes in `index.html` and `src/player/style.css`
+  - [x] 12.2 Show the silhouettes in `index.html` and `src/player/style.css`
     - `index.html`: `<div class="silhouette" aria-hidden="true">` as the first child of `#radio`, with three empty
       spans `.sil.sil-tower`, `.sil.sil-maze` and `.sil.sil-booth`.
     - `style.css`: `#radio { position: relative; isolation: isolate; }`; `.silhouette` fixed full-window at
@@ -1200,7 +1200,7 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.3, 20.6, 20.7, 20.11, 20.13, 20.14, 20.15, 20.16, 20.17, 20.18, 20.19, 20.20_
     - _Design: Haunted_Scenery (Frame loop changes, Painter draw order), D15 to D18, Error Handling_
 
-  - [ ] 25.16 Set the Structural_Prop flags and add `kindSpec` in `src/player/props.ts`
+  - [~] 25.16 Set the Structural_Prop flags and add `kindSpec` in `src/player/props.ts`
     - Change `drip`, `chime`, `speaker`, `lampBuzz` and `onAir` to `structural: false`, so exactly `carousel`,
       `phone`, `tv`, `elevator`, `door`, `mirror`, `gate`, `tape` and `stairs` are structural. `onAir` keeps
       `danger: true`.
@@ -1212,7 +1212,7 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.26, 20.29_
     - _Design: D19, Haunted_Scenery (Prop_Table, "Amended by D19"), Data Models (Prop placement block)_
 
-  - [ ] 25.17 Add the Prop_Anchor rules to `src/player/visualizer.ts`
+  - [~] 25.17 Add the Prop_Anchor rules to `src/player/visualizer.ts`
     - Add `SELF_M`, `SELF_AHEAD_M`, `CAROUSEL_AHEAD_M`, `PROP_FOG_MAX_M`, `PROP_ALPHA_FLOOR`, the `PropRule` and
       `PropAnchor` types, `propAnchors(lights, props, facingDeg, arrivalFacingDeg)`, `propFogDepth(depthM)` and
       `propShownAlpha(a0, fogF, coneF, floored, placeAlpha)` from design "Data Models" (Prop placement block).
@@ -1225,7 +1225,7 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.24, 20.25, 20.26, 20.29, 20.30, 20.32, 20.33_
     - _Design: Prop placement and visibility (Step 1, Alpha), D19, Error Handling (D19 rows)_
 
-  - [ ] 25.18 Add the on-screen and Edge_Silhouette placement to `src/player/visualizer.ts`
+  - [~] 25.18 Add the on-screen and Edge_Silhouette placement to `src/player/visualizer.ts`
     - Add `PROP_MIN_FRAC`, `PROP_REF_DEPTH_M`, `PROP_MAX_FRAC`, `EDGE_FRAC`, `EDGE_W_FRAC`, `EDGE_BASE`,
       `EDGE_INSET_FRAC`, `EDGE_STEP_FRAC`, `EDGE_MAX_SLOT`, `BELOW_FOOT_SCALE`, the `PropBox` and `PropPlacement`
       types, `propBox(kind, below)`, the exported `propScale(kind, below, size, depth, width, height)` and
@@ -1242,42 +1242,42 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.5, 20.22, 20.23, 20.25, 20.26, 20.27, 20.28_
     - _Design: Prop placement and visibility (Step 2, Alpha, Scale), D19_
 
-  - [ ] 25.19 Write property test for the Prop placement in `test/radio-visual.properties.test.ts`
+  - [~] 25.19 Write property test for the Prop placement in `test/radio-visual.properties.test.ts`
     - **Property 21: Every Prop is placed on screen or as an Edge_Silhouette on its source's side**
     - **Validates: Requirements 20.5, 20.22, 20.23, 20.28, 20.34**
     - Generators and oracle as in design "Testing Strategy", row 21.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 21: …`. Required by Requirement 20.35.
     - Journal line.
 
-  - [ ] 25.20 Write property test for the fog clamp and the alpha floor in `test/radio-visual.properties.test.ts`
+  - [~] 25.20 Write property test for the fog clamp and the alpha floor in `test/radio-visual.properties.test.ts`
     - **Property 22: The fog depth is clamped and Structural_Props and the ON AIR lamp keep the alpha floor**
     - **Validates: Requirements 20.2, 20.25, 20.26**
     - Generators and oracle as in design "Testing Strategy", row 22.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 22: …`. Required by Requirement 20.35.
     - Journal line.
 
-  - [ ] 25.21 Write property test for the floor-plane base in `test/radio-visual.properties.test.ts`
+  - [~] 25.21 Write property test for the floor-plane base in `test/radio-visual.properties.test.ts`
     - **Property 23: Floor-standing Props have their base on the floor plane**
     - **Validates: Requirements 20.24, 20.29, 20.33**
     - Generators and oracle as in design "Testing Strategy", row 23.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 23: …`. Required by Requirement 20.35.
     - Journal line.
 
-  - [ ] 25.22 Write property test for the minimum Prop height in `test/radio-visual.properties.test.ts`
+  - [~] 25.22 Write property test for the minimum Prop height in `test/radio-visual.properties.test.ts`
     - **Property 24: A near Prop is at least 14 % of the canvas height, and no Prop grows as it moves away**
     - **Validates: Requirements 20.27**
     - Generators and oracle as in design "Testing Strategy", row 24.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 24: …`. Required by Requirement 20.35.
     - Journal line.
 
-  - [ ] 25.23 Write property test for the carousel anchor in `test/radio-visual.properties.test.ts`
+  - [~] 25.23 Write property test for the carousel anchor in `test/radio-visual.properties.test.ts`
     - **Property 25: The carousel stands still in the room**
     - **Validates: Requirements 20.30, 20.32**
     - Generators and oracle as in design "Testing Strategy", row 25.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 25: …`. Required by Requirement 20.35.
     - Journal line.
 
-  - [ ] 25.24 Write unit tests for the Prop placement and the four checkpoint nodes in `test/radio-visual.units.test.ts`
+  - [~] 25.24 Write unit tests for the Prop placement and the four checkpoint nodes in `test/radio-visual.units.test.ts`
     - The Structural_Prop list and `kindSpec`, the `propAnchors` examples and the `propPlacements` examples of design
       "Testing Strategy" (Unit tests, D19 bullets).
     - The four checkpoint nodes: `f6_landing`, `f3_landing`, `m_carousel` and `b_lobby` at their Arrival_Facing (0),
@@ -1290,7 +1290,7 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.22, 20.23, 20.24, 20.26, 20.27, 20.28, 20.29, 20.30, 20.33, 20.34, 20.35_
     - _Design: Testing Strategy (Unit tests, D19 bullets), Prop placement and visibility ("Why" table)_
 
-  - [ ] 25.25 Draw the placed Props in `paintView` (`src/player/visualizer.ts`)
+  - [~] 25.25 Draw the placed Props in `paintView` (`src/player/visualizer.ts`)
     - Add the optional `placement` scene field. With `placement` and `props`, build the anchors from the lights'
       shown alpha before fog (as `shown` computes it), run `propPlacements`, and draw: on-screen Props far to near,
       then the Edge_Silhouettes. A `below` placement draws the descending steps from the floor line at its base, then
@@ -1306,7 +1306,7 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.3, 20.5, 20.6, 20.16, 20.18, 20.19, 20.22, 20.23, 20.26, 20.27, 20.28, 20.29, 20.33_
     - _Design: Prop placement and visibility (Step 3, What stays), Painter draw order, D19_
 
-  - [ ] 25.26 Write unit tests for `paintView` with `placement` in `test/radio-visual.units.test.ts`
+  - [~] 25.26 Write unit tests for `paintView` with `placement` in `test/radio-visual.units.test.ts`
     - On the recording fake context, as design "Testing Strategy" (Unit tests, last D19 bullet) lists: a `below`
       placement draws step lines under its floor line; an Edge_Silhouette draws inside the canvas on its side; only
       `onAir` uses `DANGER_ACCENT`; every alpha is in [0, 1]; the same scene twice issues the same calls; without
@@ -1316,7 +1316,7 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.6, 20.22, 20.23, 20.33, 20.35_
     - _Design: Testing Strategy (Unit tests)_
 
-  - [ ] 25.27 Wire the Arrival_Facing and the placement into `src/player/main.ts`
+  - [~] 25.27 Wire the Arrival_Facing and the placement into `src/player/main.ts`
     - Add `arrivalFacingDeg` to the view state. `resetView` sets it to `s.facingDeg`; `viewStep` sets it to
       `s.facingDeg` when `s.nodeId` differs from `viewNodeId`, under Reduced_Motion too. A turn leaves it alone, so
       the carousel turns with the room on a Pan.

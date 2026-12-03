@@ -713,6 +713,131 @@
         "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
         "timestamp": 1796322030056
       }
+    ],
+    "25.16 Set the Structural_Prop flags and add `kindSpec` in `src/player/props.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323158080
+      }
+    ],
+    "25.17 Add the Prop_Anchor rules to `src/player/visualizer.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323159015
+      }
+    ],
+    "25.18 Add the on-screen and Edge_Silhouette placement to `src/player/visualizer.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323160033
+      }
+    ],
+    "25.19 Write property test for the Prop placement in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323161533
+      }
+    ],
+    "25.20 Write property test for the fog clamp and the alpha floor in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323162513
+      }
+    ],
+    "25.21 Write property test for the floor-plane base in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323164040
+      }
+    ],
+    "25.22 Write property test for the minimum Prop height in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323165005
+      }
+    ],
+    "25.23 Write property test for the carousel anchor in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323166028
+      }
+    ],
+    "25.24 Write unit tests for the Prop placement and the four checkpoint nodes in `test/radio-visual.units.test.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323167526
+      }
+    ],
+    "25.25 Draw the placed Props in `paintView` (`src/player/visualizer.ts`)": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323168534
+      }
+    ],
+    "25.26 Write unit tests for `paintView` with `placement` in `test/radio-visual.units.test.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323170013
+      }
+    ],
+    "25.27 Wire the Arrival_Facing and the placement into `src/player/main.ts`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323170692
+      }
+    ],
+    "12.1 Draw `public/silhouette-tower.svg`, `public/silhouette-maze.svg` and `public/silhouette-booth.svg`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323178613
+      },
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323182462
+      },
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323417810
+      }
+    ],
+    "12.2 Show the silhouettes in `index.html` and `src/player/style.css`": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323178759
+      },
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323428844
+      },
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323619863
+      }
+    ],
+    "12. Station_Silhouettes (Requirement 11)": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796323619997
+      }
     ]
   }
 }

@@ -72,8 +72,25 @@ summary { cursor: pointer; color: var(--ink); }
 
 /* position: relative keeps the visually hidden #status box inside the radio section (D5). The width is capped with
    min() against 100 %, so the radio fills a 1280 px window (R3.3) and never pushes a narrow page sideways (R15.1).
-   The .5rem gap is the space between the Cabinet and the caption (caption above the fold, see .cabinet). */
-#radio { position: relative; width: min(100%, 64rem); display: flex; flex-direction: column; gap: .5rem; }
+   The .5rem gap is the space between the Cabinet and the caption (caption above the fold, see .cabinet).
+   isolation: isolate makes #radio a stacking context, so the z-index: -1 Station_Silhouettes paint above the black
+   body background and below the radio (R11). */
+#radio { position: relative; isolation: isolate; width: min(100%, 64rem); display: flex; flex-direction: column; gap: .5rem; }
+/* Station_Silhouettes (R11; design D4): one faint same-origin backdrop per Station, chosen by body[data-station]
+   through CSS only. Decorative and aria-hidden, nothing focusable inside; the Dial radios report the Station (R11.5).
+   position: fixed fills the window behind the Cabinet and adds no layout height or scroll width. The transition sits
+   on the base rule only (the hold: 350 ms delay), so a fast run through the Dial changes each layer at most three
+   times a second (R2.6); under Reduced_Motion the global block zeroes the duration and each swap is one step (R11.6).
+   The black #surface hides the backdrop inside the view (R19.23). */
+.silhouette { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.sil {
+  position: absolute; inset: auto 0 0 0; height: min(70vh, 40rem); background: no-repeat 50% 100% / contain;
+  opacity: 0; transition: opacity 900ms ease 350ms;
+}
+.sil-tower { background-image: url(/silhouette-tower.svg); }
+.sil-maze { background-image: url(/silhouette-maze.svg); }
+.sil-booth { background-image: url(/silhouette-booth.svg); }
+body[data-station="tower"] .sil-tower, body[data-station="maze"] .sil-maze, body[data-station="booth"] .sil-booth { opacity: .55; }
 /* Cabinet (R3): the bakelite radio body and the layout grid, one column in DOM order. The grain lines and the sheen
    use stops between --bakelite-0 and --bakelite-2 only, so the contrast block bounds every text on the body.
    Caption above the fold (owner decision at checkpoint 1, tasks.md Notes): at 1280x900 the whole #caption is in view
