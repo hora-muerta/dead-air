@@ -590,6 +590,18 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     - _Requirements: 19.19, 19.21, 19.22, 19.23, 9.1, 2.3, 2.7_
     - _Design: First_Person_View (Box and overlay), Radar and Phosphor_Screen (the `.phosphor` rule only)_
 
+  - [x] 24.13 Write property test for the doorway fade and grid symmetry in `test/radio-visual.properties.test.ts`
+    - **Property 15: Doorways cross-fade once during a Pan, and the Floor_Grid maps onto itself under a quarter turn**
+    - **Validates: Requirements 19.3, 19.5, 19.12, 19.15**
+    - Added at checkpoint 3 (task 13 follow-up, owner-approved turn-jump fix, design D14).
+    - Tests: the `describe('Property 15: …')` block in `test/radio-visual.properties.test.ts` (about line 1158) with
+      three properties at 200 runs each, tagged `// Feature: radio-visual-polish, Property 15: …`.
+    - Unit tests in `test/radio-visual.units.test.ts`: `describe('panDoorFade: the doorway cross-fade during a Pan
+      (R19.12, R19.15; D14)')` › "keeps the old set for the first half, then fades monotonically to the new set, alphas
+      in [0, 1]", and in `describe('paintView on a recording fake context …')` › "the first frame of a 90 degree turn
+      still draws doorway frames and as many grid segments as at rest (D14)".
+    - Journal line already written at checkpoint 3.
+
   - [ ]* 24.12 Add First_Person_View checks to `test/radio-ui.hygiene.test.ts`
     - `.phosphor` is `aria-hidden="true"` and holds no focusable element; there is still exactly one `canvas.radar`;
       the `.radar ignores pointer input` check stays green.
@@ -1010,7 +1022,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
   in the Task Dependency Graph.
 - **Tests that are not optional.** Requirement 2.10 requires unit tests for every new pure function and fast-check
   properties for the ones whose behavior varies with input, Requirement 9.8 requires the Trail property, and
-  Requirement 19.24 requires the First_Person_View tests. So 3.2, 3.3, 8.2 to 8.5, 24.3 to 24.9 and 16.2 to 16.4 have
+  Requirement 19.24 requires the First_Person_View tests. So 3.2, 3.3, 8.2 to 8.5, 24.3 to 24.9, 24.13 and 16.2 to 16.4 have
   no `*`. The contrast rows (Requirement 2.8) and the hygiene fixture-anchor moves (3.4, 19.2) sit inside
   implementation tasks, because without them the existing suite fails. `paintRadar` stays unchanged (design D11), so
   its examples in `test/player-units.test.ts` need no update.
@@ -1069,7 +1081,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     { "id": 10, "tasks": ["8.4", "8.6"] },
     { "id": 11, "tasks": ["8.7", "8.8"] },
     { "id": 12, "tasks": ["24.1", "12.1"] },
-    { "id": 13, "tasks": ["24.2", "24.3", "24.11"] },
+    { "id": 13, "tasks": ["24.2", "24.3", "24.11", "24.13"] },
     { "id": 14, "tasks": ["24.4", "24.9", "24.10", "12.2"] },
     { "id": 15, "tasks": ["24.5", "24.12"] },
     { "id": 16, "tasks": ["24.6", "12.3"] },
