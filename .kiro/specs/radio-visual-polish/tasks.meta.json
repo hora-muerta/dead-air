@@ -3,6 +3,18 @@
     "3.3 Write property test for `fmPosition` in `test/radio-visual.properties.test.ts` (new file)": {
       "status": "passed",
       "lastRunTimestamp": 1796250397630
+    },
+    "8.2 Write property test for `exitDirection` in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796260219709
+    },
+    "8.3 Write property test for the Known_Exit fold in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796260332664
+    },
+    "8.4 Write property test for the Exit_Button view model in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796260512507
     }
   },
   "executionHistory": {
@@ -169,6 +181,138 @@
         "executionId": "e46204c0-534c-4c0e-a323-33928adfe6f4",
         "chatSessionId": "sess_8615ab59-3d02-4c08-8aa5-e919cd288efc",
         "timestamp": 1796258091618
+      }
+    ],
+    "7.1 Add the Control_Pad and Exit_Button strings to `src/player/i18n.ts`": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796259660762
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796259741525
+      }
+    ],
+    "7.2 Build the Control_Pad and the deck in `index.html`, `src/player/style.css` and `src/player/main.ts`": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796259763555
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260020558
+      }
+    ],
+    "7. Control_Pad (Requirement 6)": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260020607
+      }
+    ],
+    "8.1 Create `src/player/exits.ts`": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260029857
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260146925
+      }
+    ],
+    "8.2 Write property test for `exitDirection` in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260154659
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260234729
+      }
+    ],
+    "8.3 Write property test for the Known_Exit fold in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260241450
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260352740
+      }
+    ],
+    "8.4 Write property test for the Exit_Button view model in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260359535
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260536433
+      }
+    ],
+    "8.5 Write unit tests for `exits.ts` in `test/radio-visual.units.test.ts`": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260543942
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260670007
+      }
+    ],
+    "8.6 Render the Exit_Buttons in `index.html`, `src/player/style.css` and `src/player/main.ts`": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796260677010
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796261158032
+      }
+    ],
+    "8. Exit_Buttons (Requirement 7)": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796261158172
+      }
+    ],
+    "9. Checkpoint 2: visual review of group 2": [
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796261170858
+      },
+      {
+        "executionId": "446bd34b-d86e-4622-a304-3bc36bd98755",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796261922429
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796262073743
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796262602061
       }
     ]
   }

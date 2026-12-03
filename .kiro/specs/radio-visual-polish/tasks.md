@@ -292,8 +292,8 @@ tested with Vitest and fast-check, as in `design.md`.
 
 ### Group 2: on-screen controls
 
-- [ ] 7. Control_Pad (Requirement 6)
-  - [ ] 7.1 Add the Control_Pad and Exit_Button strings to `src/player/i18n.ts`
+- [x] 7. Control_Pad (Requirement 6)
+  - [x] 7.1 Add the Control_Pad and Exit_Button strings to `src/player/i18n.ts`
     - English and Spanish, in the existing `UI` shape: `move` ("Move" / "Moverse"), `navForward` ("Forward" /
       "Avanzar"), `navLeft` ("Turn left" / "Girar a la izquierda"), `navAct` ("Act" / "Actuar"), `navRight`
       ("Turn right" / "Girar a la derecha"), `navBack` ("Back" / "Atrás"), `navListen` ("Listen around" /
@@ -304,7 +304,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - _Requirements: 6.5, 6.6, 7.6, 7.8_
     - _Design: Data Models (`i18n.ts` additions), Control_Pad (label table)_
 
-  - [ ] 7.2 Build the Control_Pad and the deck in `index.html`, `src/player/style.css` and `src/player/main.ts`
+  - [x] 7.2 Build the Control_Pad and the deck in `index.html`, `src/player/style.css` and `src/player/main.ts`
     - `index.html`: add `<div class="deck">` inside `.cabinet` after `.grille`, holding `#pad` (`role="group"`,
       `aria-labelledby="pad-label"`) with `<p id="pad-label" class="deck-label"></p>` and `.pad-grid` holding six
       `<button class="key" type="button">` in this DOM order: `#pad-forward` (`data-key="ArrowUp"`), `#pad-left`
@@ -346,8 +346,8 @@ tested with Vitest and fast-check, as in `design.md`.
     - Journal line.
     - _Requirements: 6.2, 6.3_
 
-- [ ] 8. Exit_Buttons (Requirement 7)
-  - [ ] 8.1 Create `src/player/exits.ts`
+- [x] 8. Exit_Buttons (Requirement 7)
+  - [x] 8.1 Create `src/player/exits.ts`
     - Export `ExitDir`, `exitDirection`, `KnownExits`, `noKnownExits`, `knownExitsStep`, `ExitButton` and
       `exitButtons` with the signatures in design "Data Models". Import only engine types.
     - `exitDirection(headingDeg, facingDeg)`: `(headingDeg − facingDeg + 360) mod 360` → ahead 0, right 90, behind
@@ -367,7 +367,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.8_
     - _Design: Exit_Buttons (logic, Maze rule), Data Models (`exits.ts`), D6, Error Handling_
 
-  - [ ] 8.2 Write property test for `exitDirection` in `test/radio-visual.properties.test.ts`
+  - [x] 8.2 Write property test for `exitDirection` in `test/radio-visual.properties.test.ts`
     - **Property 2: Exit_Direction is the relative heading**
     - **Validates: Requirements 7.5**
     - Generator: `fc.constantFrom(0, 90, 180, 270)` for both angles, plus a few non-`Heading` and non-finite values.
@@ -376,7 +376,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 2: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 8.3 Write property test for the Known_Exit fold in `test/radio-visual.properties.test.ts`
+  - [x] 8.3 Write property test for the Known_Exit fold in `test/radio-visual.properties.test.ts`
     - **Property 1: The Known_Exit set never exceeds what the Engine named, and resets on a node change**
     - **Validates: Requirements 7.1, 7.3, 7.4**
     - Generator: random lists of events built from a real world's exit ids (`offer_options`, `announce` exit,
@@ -386,7 +386,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 1: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 8.4 Write property test for the Exit_Button view model in `test/radio-visual.properties.test.ts`
+  - [x] 8.4 Write property test for the Exit_Button view model in `test/radio-visual.properties.test.ts`
     - **Property 3: Exit_Buttons show every Known_Exit of the node and nothing more**
     - **Validates: Requirements 7.2, 7.4, 7.8**
     - Generator: a real world node, a folded Known_Exit set, a random `facingDeg` and random `unlocked` subsets.
@@ -395,7 +395,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 3: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 8.5 Write unit tests for `exits.ts` in `test/radio-visual.units.test.ts`
+  - [x] 8.5 Write unit tests for `exits.ts` in `test/radio-visual.units.test.ts`
     - `exitDirection` table for all 16 `Heading` pairs, plus `NaN`.
     - `knownExitsStep` keeps the set on a `set_scene` to the same node (the `listen` and `act` case) and empties it on
       a different node; first-named order with a duplicate id.
@@ -407,7 +407,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - Journal line.
     - _Requirements: 2.10, 7.3, 7.4, 7.5, 7.8_
 
-  - [ ] 8.6 Render the Exit_Buttons in `index.html`, `src/player/style.css` and `src/player/main.ts`
+  - [x] 8.6 Render the Exit_Buttons in `index.html`, `src/player/style.css` and `src/player/main.ts`
     - `index.html`: in `.deck` after `#pad`, add `#exits` (`role="group"`, `aria-labelledby="exits-label"`) with
       `<p id="exits-label" class="deck-label"></p>` and `.compass` holding four empty
       `<div class="exit-cell" data-dir="…">` in the order ahead, left, right, behind.
@@ -448,7 +448,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - Journal line.
     - _Requirements: 7.2, 7.4, 7.7_
 
-- [ ] 9. Checkpoint 2: visual review of group 2
+- [x] 9. Checkpoint 2: visual review of group 2
   - Run `npm test` and make sure every test passes.
   - Run the existing e2e suite with `CHROME=/usr/bin/google-chrome-stable npm run e2e`. Every check that passes today
     must still pass (Requirement 2.9). The deferred e2e sub-tasks add no new checks in the first pass.

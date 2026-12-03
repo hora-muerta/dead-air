@@ -29,6 +29,7 @@ import { clearInert, CREDITS_BACKGROUND_IDS, setInertExcept } from './inert.ts';
 import { soundRadar } from '../engine/radar.ts';
 import { blipMarks, fadeMarks, paintRadar, type Mark } from './visualizer.ts';
 import { initialPhase, phaseOf, phaseStep, type PhaseInput, type PhaseModel } from './phase.ts';
+import { exitButtons, knownExitsStep, noKnownExits, type KnownExits } from './exits.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -121,6 +122,19 @@ function renderTexts(): void {
   $('btn-help').textContent = ui().help;
   $('btn-repeat').textContent = ui().repeat;
   $('btn-credits-radio').textContent = ui().credits;
+  // Control_Pad (R6.6): the group label and the six Navigation_Button labels.
+  $('pad-label').textContent = ui().move;
+  $('pad-forward').textContent = ui().navForward;
+  $('pad-left').textContent = ui().navLeft;
+  $('pad-act').textContent = ui().navAct;
+  $('pad-right').textContent = ui().navRight;
+  $('pad-back').textContent = ui().navBack;
+  // Short visible word so the key fits one line at 390 px; the accessible name starts with it (WCAG 2.5.3).
+  $('pad-listen').textContent = ui().navListenShort;
+  $('pad-listen').setAttribute('aria-label', ui().navListen);
+  // Exit_Buttons (R7.6): the group label, then the buttons again so their labels follow the locale.
+  $('exits-label').textContent = ui().waysYouKnow;
+  renderExits();
   $('btn-credits-notice').textContent = ui().credits;
   $('btn-retry').textContent = ui().retry;
   $('surface').setAttribute('aria-label', ui().surface);
@@ -367,6 +381,47 @@ function exitLabel(exitId: string): string {
   return e?.phrases[s.lang][0] ?? exitId;
 }
 
+/** The Known_Exit set of the current node (D6). Reset by beginGame and restart; folded in run() from s.events only,
+ *  so the touch-choices offer that talk() builds after repeated misses is not counted. */
+let known: KnownExits = noKnownExits(world.id, world.startNodeId);
+
+/** Rebuilds the Exit_Buttons from exitButtons(): one native button per model in its direction cell, the label with
+ *  textContent, and for a locked exit a decorative .lock-mark padlock and the visible word in .lock-word. A locked
+ *  button gets aria-label "<label>, <locked>", so the name is exact (no stray space from the block-level parts) and
+ *  starts with the visible label; the button stays operable (R7.8). A click sends one { type: 'go', exitId } through
+ *  apply (R7.7). No announce (R7.9). */
+function renderExits(): void {
+  const cells = new Map<string, HTMLElement>();
+  for (const cell of document.querySelectorAll<HTMLElement>('#exits .exit-cell[data-dir]')) {
+    cell.replaceChildren();
+    cells.set(cell.dataset.dir ?? '', cell);
+  }
+  if (!s) return;
+  const node = world.nodes[s.nodeId];
+  if (!node) return;
+  for (const m of exitButtons(node, known, s)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'key exit';
+    const label = document.createElement('span');
+    label.className = 'exit-label';
+    label.textContent = m.label;
+    b.append(label);
+    if (m.locked) {
+      const mark = document.createElement('span');
+      mark.className = 'lock-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      const word = document.createElement('span');
+      word.className = 'lock-word';
+      word.textContent = ui().lockedWord;
+      b.append(mark, word);
+      b.setAttribute('aria-label', `${m.label}${ui().lockedSuffix}`);
+    }
+    b.addEventListener('click', () => apply({ type: 'go', exitId: m.exitId }));
+    cells.get(m.direction)?.append(b);
+  }
+}
+
 /** exitIds of the visible Option_List, in button order (number keys, R8.10). Empty when no Option_List is shown. */
 let shownOptions: string[] = [];
 /** True while #options holds the end screen instead of an Option_List. */
@@ -494,6 +549,8 @@ function interpret(effects: readonly UiEffect[]): { groups: Segment[][]; menuFoc
  *  show_menu effect moved focus to the Dial, so apply() leaves it there (R2.10). */
 function run(events: readonly EngineEvent[]): boolean {
   hideOptions();
+  known = knownExitsStep(known, world.id, s.nodeId, events); // Engine_Events only (D6, R7.1, R7.3)
+  renderExits();
   const effects = routeEvents(events, routeCtx());
   const { groups, menuFocused } = interpret(effects);
   const endCaption = effects.some((fx) => fx.kind === 'end') ? ui().ending : null;
@@ -547,6 +604,8 @@ let gameToken = 0;
 function beginGame(w: World, saved: GameState | null): void {
   world = w;
   s = startState(w, saved, lang, profile.name);
+  known = noKnownExits(w.id, s.nodeId); // a new game names no exit yet (R7.3)
+  renderExits();
   $<HTMLInputElement>('intensity').value = String(s.intensity);
   // start() and tune() play the first sentence after a short delay. Until speak() takes over, the tick gate treats
   // it as playing: a tick now would replace s.events before the player hears them (R1.9, R1.10).
@@ -575,6 +634,7 @@ function restart(): void {
   gameToken++;
   const level = clampLevel(Number($<HTMLInputElement>('intensity').value));
   s = { ...initialState(world, lang, profile.name), intensity: level };
+  known = noKnownExits(world.id, s.nodeId); // run() below folds the first scene's events into it (R7.3)
   feedPhase({ kind: 'game_started' }); // Play again (R22.8)
   showIntensity();
   syncRadar(); // Reduced_Motion: the still frame shows the new game's first scene
@@ -1028,6 +1088,18 @@ async function start(mode: 'binaural' | 'stereo'): Promise<void> {
   }
 }
 
+/** Control_Pad (R6): a button's data-key goes through keyToAction, the one key map in touch-keyboard.ts, then doAction,
+ *  exactly as the same key on the Game_Surface does (6.2 to 6.4). No announce here: the Live_Region text comes from
+ *  the step's Engine_Events (6.7). apply() then moves focus to the Game_Surface (haunted-radio-ui R8.5). */
+function wirePad(): void {
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#pad button[data-key]')) {
+    b.addEventListener('click', () => {
+      const a = keyToAction(b.dataset.key ?? '');
+      if (a && s) doAction(a);
+    });
+  }
+}
+
 function boot(): void {
   if (worldErrors.length) {
     document.body.textContent = `World failed validation:\n${formatErrors(worldErrors)}`;
@@ -1101,6 +1173,7 @@ function boot(): void {
     apply(resolveUtterance(world, s, text, matchUtterance));
   });
   wireSurface();
+  wirePad();
   wireCredits();
   wireReducedMotion();
 }

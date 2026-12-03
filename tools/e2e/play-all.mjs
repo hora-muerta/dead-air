@@ -473,8 +473,14 @@ const WATCH_APP = `(() => {
   const ownSvg = [...own].filter((n) => n.namespaceURI === SVG && n.localName === 'svg');
   const inOwnSvg = (el, parent) => el.namespaceURI === SVG && ownSvg.some((s) => s === parent || s.contains(parent));
   const where = (n) => (n.id ? '#' + n.id : n.nodeName.toLowerCase());
+  const exitCell = (p) => !!p && p.nodeName === 'DIV' && p.classList.contains('exit-cell') && p.closest('#exits') !== null;
+  const exitButton = (p) => !!p && p.nodeName === 'BUTTON' && exitCell(p.parentElement);
+  const exitPart = (el) => el.nodeName === 'SPAN' && ['exit-label', 'lock-mark', 'lock-word', 'vh'].some((c) => el.classList.contains(c));
+  const exitSpan = (el, parent) => exitPart(el) && exitButton(parent);
   const allowed = (el, parent) =>
     (el.nodeName === 'BUTTON' && parent.id === 'options') ||
+    (el.nodeName === 'BUTTON' && exitCell(parent)) ||
+    exitSpan(el, parent) ||
     (el.nodeName === 'LI' && (parent.id === 'controls-list' || parent.id === 'credits-voices')) ||
     inOwnSvg(el, parent);
   new MutationObserver((records) => {
@@ -483,8 +489,9 @@ const WATCH_APP = `(() => {
         if (node.nodeType !== 1) continue;
         if (!allowed(node, r.target)) added.push(node.nodeName.toLowerCase() + ' in ' + where(r.target));
         const svgPart = inOwnSvg(node, r.target);
+        const exitBtn = node.nodeName === 'BUTTON' && exitCell(r.target);
         for (const d of node.querySelectorAll('*')) {
-          if (!(svgPart && d.namespaceURI === SVG)) added.push(d.nodeName.toLowerCase() + ' inside ' + node.nodeName.toLowerCase() + ' in ' + where(r.target));
+          if (!(svgPart && d.namespaceURI === SVG) && !(exitBtn && d.parentElement === node && exitPart(d))) added.push(d.nodeName.toLowerCase() + ' inside ' + node.nodeName.toLowerCase() + ' in ' + where(r.target));
         }
       }
     }

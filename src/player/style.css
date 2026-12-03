@@ -83,7 +83,7 @@ summary { cursor: pointer; color: var(--ink); }
    padding are tighter. */
 .cabinet {
   position: relative; display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "top" "dial" "knobs" "screen";
+  grid-template-areas: "top" "dial" "knobs" "screen" "deck";
   padding: clamp(.75rem, 1.5vw, 1rem) clamp(.75rem, 2.5vw, 1.5rem);
   border: 2px solid var(--brass-dark); border-radius: 2.25rem 2.25rem 1.25rem 1.25rem;
   box-shadow: inset 0 0 0 .35rem var(--bakelite-0), inset 0 0 0 calc(.35rem + 1px) var(--brass-dark), 0 1.5rem 3rem #000;
@@ -196,6 +196,65 @@ summary { cursor: pointer; color: var(--ink); }
 .knobs label { color: var(--dim); }
 input[type=range] { accent-color: var(--amber); width: 8rem; min-height: 44px; }
 
+/* Deck (D2): the Control_Pad under the grille on a phone and beside it from 56em. It has no background of its own, so
+   .deck-label sits on the Cabinet stops (contrast block). One DOM order at every size. Caption above the fold (task
+   8.6): with the compass under the pad, the deck gaps, the pad and compass gaps and the key block padding are tighter
+   than design.md, so the deck is no taller than the grille at 1280x900. Text sizes and the 44 px minimum are kept. */
+.deck { grid-area: deck; display: grid; gap: .25rem; align-content: start; min-width: 0; }
+.deck-label { margin: 0; color: var(--dim); font-size: .95rem; text-align: center; }
+/* Control_Pad (R6): a cross read row by row in DOM order (Forward; Turn left, Act, Turn right; Back, Listen around),
+   so the visual order and the Tab order match. The keys are key caps (44 x 44 px minimum from the key-cap rule).
+   No transition and no animation (R6.8). */
+.pad-grid {
+  display: grid; gap: .3rem; width: 100%; max-width: 24rem; margin-inline: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: ". fwd ." "left act right" ". back listen";
+}
+.pad-grid .key { padding: .25rem .5rem; line-height: 1.25; }
+#pad-forward { grid-area: fwd; } #pad-left { grid-area: left; } #pad-act { grid-area: act; }
+#pad-right { grid-area: right; } #pad-back { grid-area: back; } #pad-listen { grid-area: listen; }
+/* Direction glyph above each key's text. The empty alternative text keeps it out of the accessible name; a browser
+   without that syntax drops the content declaration and shows the text alone. */
+#pad .key::before { display: block; color: var(--amber); }
+#pad-forward::before { content: "\2191" / ""; } #pad-left::before { content: "\2190" / ""; }
+#pad-act::before { content: "\25CF" / ""; } #pad-right::before { content: "\2192" / ""; }
+#pad-back::before { content: "\2193" / ""; } #pad-listen::before { content: "\25CE" / ""; }
+
+/* Exit_Buttons (R7): a compass read row by row in DOM order (ahead; left, right; behind), so the Tab order matches the
+   picture (R7.9, R15.3). It keeps the height of three key rows when empty, so the caption below does not jump when
+   exits appear. The centre dot marks the player (generated content, no text). No transition and no animation (R7.11).
+   Checkpoint 2: three fixed 44 px row minimums, so an empty ahead or behind row keeps its place and the middle row
+   always lines up with the centre dot; a cell centres its buttons in a row made taller by a wrapped neighbour. */
+.compass {
+  display: grid; gap: .3rem; width: 100%; max-width: 24rem; margin-inline: auto; min-height: calc(3 * 44px + .6rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(44px, auto));
+  align-content: start; grid-template-areas: ". ahead ." "left you right" ". behind .";
+}
+.exit-cell { display: flex; flex-direction: column; justify-content: center; gap: .3rem; min-width: 0; }
+.exit-cell[data-dir="ahead"] { grid-area: ahead; } .exit-cell[data-dir="left"] { grid-area: left; }
+.exit-cell[data-dir="right"] { grid-area: right; } .exit-cell[data-dir="behind"] { grid-area: behind; }
+.compass::after {
+  content: ""; grid-area: you; place-self: center; width: .9rem; height: .9rem; border-radius: 50%;
+  background: var(--amber); box-shadow: 0 0 .5rem #e8a33d80;
+}
+.exit-cell .key { padding: .25rem .5rem; line-height: 1.25; }
+/* Lock_Mark: a closed amber padlock, 18 x 20 px, from backgrounds and borders only: a solid 18 x 12 body, a ::before
+   shackle whose two legs run 2 px into the body (so both meet it), and a ::after keyhole. Decorative (aria-hidden).
+   The visible word sits beside it in .lock-word; the button's aria-label carries "<label>, locked" (R7.8). */
+.exit-label { display: block; }
+.lock-mark {
+  position: relative; display: inline-block; box-sizing: border-box; width: 18px; height: 12px; margin: 8px .3rem 0 0;
+  background: var(--amber); border-radius: 2px; vertical-align: -1px;
+}
+.lock-mark::before {
+  content: ""; position: absolute; left: 3px; bottom: calc(100% - 2px); box-sizing: border-box; width: 12px;
+  height: 10px; border: 2px solid var(--amber); border-bottom: 0; border-radius: 6px 6px 0 0;
+}
+.lock-mark::after {
+  content: ""; position: absolute; left: 7px; top: 3px; width: 4px; height: 5px; border-radius: 2px 2px 1px 1px;
+  background: var(--key-1);
+}
+.lock-word { color: var(--amber); }
+
 #surface {
   position: relative; height: 46vh; min-height: 220px; border-radius: 18px; background: #000;
   touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
@@ -270,8 +329,12 @@ input[type=text] { font: inherit; width: 100%; background: #14100b; color: var(-
    Option_List, Say_Form and Retry). 1280x900 at 100 % is wide; 390x844 and 1280x900 at 200 % (640 CSS px) are narrow.
    Rules here change layout only, never a colour, so the contrast checks hold at every size (R15.5). No CSS order, no
    grid placement ahead of an earlier DOM element and no positive tabindex anywhere, so the Tab order is the DOM order
-   at every width and zoom (R15.3). The Cabinet stays one column until the deck lands (task 7.2). */
+   at every width and zoom (R15.3). From 56em the Cabinet has two columns: the grille and the deck share the last row. */
 @media (min-width: 56em) {
+  .cabinet {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas: "top top" "dial dial" "knobs knobs" "screen deck";
+  }
   .dial-stations { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fm-num:nth-of-type(1), .fm-num:nth-of-type(4) { display: revert; } /* all five FM numerals on a wide track */
 }

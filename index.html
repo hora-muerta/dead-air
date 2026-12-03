@@ -76,6 +76,28 @@
               <canvas class="radar" aria-hidden="true" tabindex="-1"></canvas>
             </div>
           </div>
+          <div class="deck">
+            <div id="pad" role="group" aria-labelledby="pad-label">
+              <p id="pad-label" class="deck-label"></p>
+              <div class="pad-grid">
+                <button id="pad-forward" class="key" type="button" data-key="ArrowUp"></button>
+                <button id="pad-left" class="key" type="button" data-key="ArrowLeft"></button>
+                <button id="pad-act" class="key" type="button" data-key="Enter"></button>
+                <button id="pad-right" class="key" type="button" data-key="ArrowRight"></button>
+                <button id="pad-back" class="key" type="button" data-key="ArrowDown"></button>
+                <button id="pad-listen" class="key" type="button" data-key="e"></button>
+              </div>
+            </div>
+            <div id="exits" role="group" aria-labelledby="exits-label">
+              <p id="exits-label" class="deck-label"></p>
+              <div class="compass">
+                <div class="exit-cell" data-dir="ahead"></div>
+                <div class="exit-cell" data-dir="left"></div>
+                <div class="exit-cell" data-dir="right"></div>
+                <div class="exit-cell" data-dir="behind"></div>
+              </div>
+            </div>
+          </div>
         </div>
         <p id="caption"></p>
         <p id="sysline" class="sysline" aria-hidden="true"></p>

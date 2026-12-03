@@ -168,6 +168,9 @@ describe('palette contrast from style.css (Req 5.2, R6.4, R8.1, R8.9)', () => {
     ['.on-air', 'lampOff'], ['.on-air', 'lampOn'],
     ['input[type=text]', 'textInput'],
     ['.dial legend', 'cabinet'], ['.knobs label', 'cabinet'],
+    ['.deck-label', 'cabinet'], // Control_Pad group label; the deck has no background of its own
+    ['#pad .key::before', 'key'], // Control_Pad direction glyphs on the key caps
+    ['.lock-word', 'key'], // the visible "locked" word beside the Lock_Mark on an Exit_Button key cap
     ['.fm-scale', 'dialWindow'], // FM numerals and ticks paint currentColor from this rule
     ['.dial label', 'dialTile'], ['.dial label:has(input:checked)', 'dialTile'],
     ['#credits', 'credits'], ['#credits h2', 'credits'], ['#credits h3', 'credits'], ['#credits p, #credits li', 'credits'],
