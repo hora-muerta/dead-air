@@ -442,7 +442,36 @@ function shadowBody(c: Ctx, input: SceneryInput): void {
   const top = pr.y + 0.62 * k;
   if (!(fl.y > top)) return;
   const g = c.g;
-  g.globalAlpha = a;
+  // A dim backlight behind the figure (21.23): a soft amber patch on the wall behind it and a pool on the floor at its
+  // feet, so the black silhouette reads against it. Peak alpha 0.2 of MARK_COLOUR added to the dark wall keeps the
+  // patch below the lit back wall in the cone. Drawn only with the lower body, and static per state.
+  const wall = projectPoint({ x: sign * (WALL_M - 0.01), y: SHADOW_NECK_Y - 0.3, z }, c.view);
+  const h = fl.y - (pr.y - 0.25 * k);
+  if (wall && h > 0) {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 1;
+    g.translate(wall.x, wall.y);
+    g.scale(0.6, 1);
+    const back = g.createRadialGradient(0, 0, 0, 0, 0, 0.75 * h);
+    back.addColorStop(0, rgba(C_MARK, 0.2));
+    back.addColorStop(0.55, rgba(C_MARK, 0.09));
+    back.addColorStop(1, rgba(C_MARK, 0));
+    g.fillStyle = back;
+    g.fillRect(-0.75 * h, -0.75 * h, 1.5 * h, 1.5 * h);
+    g.restore();
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.translate(fl.x, fl.y);
+    g.scale(1, 0.22);
+    const pool = g.createRadialGradient(0, 0, 0, 0, 0, 0.9 * k);
+    pool.addColorStop(0, rgba(C_MARK, 0.16));
+    pool.addColorStop(1, rgba(C_MARK, 0));
+    g.fillStyle = pool;
+    g.fillRect(-0.9 * k, -0.9 * k, 1.8 * k, 1.8 * k);
+    g.restore();
+  }
+  g.globalAlpha = Math.max(a, 0.85);
   poly(g, [[pr.x - 0.26 * k, top], [pr.x + 0.26 * k, top], [pr.x + 0.2 * k, fl.y], [pr.x - 0.2 * k, fl.y]], BLACK);
   g.globalAlpha = 1;
 }
