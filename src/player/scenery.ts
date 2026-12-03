@@ -423,8 +423,8 @@ function dressing(c: Ctx, input: SceneryInput, holes: { back: Hole[]; left: Hole
   }
 }
 
-/** The Shadow_Figure's lower body (21.23): solid black from the chest line of the bust paintView draws down to the floor,
- *  at the same place and with the same fade, and only when paintView shows the figure. */
+/** The Shadow_Figure's body (21.23): one solid black standing person (head, neck, shoulders, torso, coat to the floor)
+ *  at the place drawShadowFigure uses, under paintView's bust, and only when paintView shows the figure. */
 function shadowBody(c: Ctx, input: SceneryInput): void {
   const p = input.shadow;
   if (typeof p !== 'object' || p === null || (p.side !== 'left' && p.side !== 'right') || !Number.isFinite(p.xFrac)) return;
@@ -439,40 +439,78 @@ function shadowBody(c: Ctx, input: SceneryInput): void {
   const a = clamp01(fog(pr.depth, c.fogPow) * coneFactor(pr.x, pr.y, c.view));
   const k = Math.min(SHADOW_MAX_SCALE * Math.min(c.view.width, c.view.height), pr.size);
   if (!(a > 0) || !(k > 0)) return;
-  const top = pr.y + 0.62 * k;
-  if (!(fl.y > top)) return;
+  const chest = pr.y + 0.62 * k;
+  if (!(fl.y > chest)) return;
   const g = c.g;
-  // A dim backlight behind the figure (21.23): a soft amber patch on the wall behind it and a pool on the floor at its
-  // feet, so the black silhouette reads against it. Peak alpha 0.2 of MARK_COLOUR added to the dark wall keeps the
-  // patch below the lit back wall in the cone. Drawn only with the lower body, and static per state.
-  const wall = projectPoint({ x: sign * (WALL_M - 0.01), y: SHADOW_NECK_Y - 0.3, z }, c.view);
-  const h = fl.y - (pr.y - 0.25 * k);
-  if (wall && h > 0) {
-    g.save();
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 1;
-    g.translate(wall.x, wall.y);
-    g.scale(0.6, 1);
-    const back = g.createRadialGradient(0, 0, 0, 0, 0, 0.75 * h);
-    back.addColorStop(0, rgba(C_MARK, 0.2));
-    back.addColorStop(0.55, rgba(C_MARK, 0.09));
-    back.addColorStop(1, rgba(C_MARK, 0));
-    g.fillStyle = back;
-    g.fillRect(-0.75 * h, -0.75 * h, 1.5 * h, 1.5 * h);
-    g.restore();
-    g.save();
-    g.globalCompositeOperation = 'lighter';
-    g.translate(fl.x, fl.y);
-    g.scale(1, 0.22);
-    const pool = g.createRadialGradient(0, 0, 0, 0, 0, 0.9 * k);
-    pool.addColorStop(0, rgba(C_MARK, 0.16));
-    pool.addColorStop(1, rgba(C_MARK, 0));
-    g.fillStyle = pool;
-    g.fillRect(-0.9 * k, -0.9 * k, 1.8 * k, 1.8 * k);
-    g.restore();
-  }
+  // A dim backlight behind the figure (21.23): a soft amber glow centred on the figure's own screen position at chest
+  // height, wide enough to rim the head and shoulders, and a pool on the floor at its feet. Peak alpha 0.2 of
+  // MARK_COLOUR added to the dark wall at the cone edge stays below the lit back wall. Static per state.
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = 1;
+  g.translate(pr.x, pr.y + 0.2 * k);
+  g.scale(1, 1.6);
+  const back = g.createRadialGradient(0, 0, 0, 0, 0, 0.75 * k);
+  back.addColorStop(0, rgba(C_MARK, 0.2));
+  back.addColorStop(0.6, rgba(C_MARK, 0.1));
+  back.addColorStop(1, rgba(C_MARK, 0));
+  g.fillStyle = back;
+  g.fillRect(-0.75 * k, -0.75 * k, 1.5 * k, 1.5 * k);
+  g.restore();
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.translate(fl.x, fl.y);
+  g.scale(1, 0.22);
+  const pool = g.createRadialGradient(0, 0, 0, 0, 0, 0.9 * k);
+  pool.addColorStop(0, rgba(C_MARK, 0.16));
+  pool.addColorStop(1, rgba(C_MARK, 0));
+  g.fillStyle = pool;
+  g.fillRect(-0.9 * k, -0.9 * k, 1.8 * k, 1.8 * k);
+  g.restore();
+  // One solid black standing person. Above the chest line the shape is in drawShadowFigure's own units (metres × k
+  // from the neck point), so paintView's bust lands on its head and shoulders; below it, `s` runs from the chest line
+  // (0) to the floor (1) in screen pixels. Smooth sides through the midpoints, no flat top.
+  const bustY = (v: number): number => pr.y + v * k;
+  const lowY = (t: number): number => chest + t * (fl.y - chest);
+  const half: [number, number][] = [
+    [0.045, bustY(-0.03)], // neck
+    [0.06, bustY(0.02)],
+    [0.18, bustY(0.06)], // shoulder slope
+    [0.27, bustY(0.13)], // shoulder
+    [0.26, bustY(0.35)], // upper arm
+    [0.235, lowY(0)], // chest
+    [0.195, lowY(0.22)], // waist
+    [0.21, lowY(0.4)], // hips
+    [0.2, lowY(0.75)], // coat
+    [0.15, lowY(0.97)], // hem
+    [0.13, fl.y], // foot
+    [0.035, fl.y],
+    [0.02, lowY(0.86)], // between the feet
+  ];
+  const pts: [number, number][] = [
+    ...half.map(([u, y]): [number, number] => [pr.x + u * k, y]),
+    ...[...half].reverse().map(([u, y]): [number, number] => [pr.x - u * k, y]),
+  ];
   g.globalAlpha = Math.max(a, 0.85);
-  poly(g, [[pr.x - 0.26 * k, top], [pr.x + 0.26 * k, top], [pr.x + 0.2 * k, fl.y], [pr.x - 0.2 * k, fl.y]], BLACK);
+  g.fillStyle = BLACK;
+  g.beginPath();
+  const mid = (i: number): [number, number] => {
+    const p0 = pts[i % pts.length]!;
+    const p1 = pts[(i + 1) % pts.length]!;
+    return [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+  };
+  const m0 = mid(0);
+  g.moveTo(m0[0], m0[1]);
+  for (let i = 1; i <= pts.length; i++) {
+    const p1 = pts[i % pts.length]!;
+    const m = mid(i);
+    g.quadraticCurveTo(p1[0], p1[1], m[0], m[1]);
+  }
+  g.closePath();
+  g.fill();
+  g.beginPath();
+  g.ellipse(pr.x, pr.y - 0.13 * k, 0.09 * k, 0.115 * k, 0, 0, Math.PI * 2);
+  g.fill();
   g.globalAlpha = 1;
 }
 
