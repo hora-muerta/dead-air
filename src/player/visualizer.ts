@@ -511,6 +511,9 @@ export interface ViewScene {
    *  Horizon_Line, so the lines read as seams over the filled scenery. Optional; missing or non-finite counts as 1,
    *  and the value is clamped to [0, 1]. */
   shellScale?: number;
+  /** Lit_Scenery (Requirement 21.9, 20.36): called with each Prop placement, before the Prop's strokes, instead of the
+   *  opaque black box fill. Optional; missing or not a function keeps the black fill. */
+  propUnder?: (pl: PropPlacement) => void;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -866,7 +869,8 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
       // Opaque black over the Prop's box at its shown alpha, before its strokes (20.36): the Floor_Grid and the
       // Doorway_Frame lines do not show through an outline-only Prop. Black is the background, not a palette entry.
       g.fillStyle = BACKGROUND_COLOUR;
-      pRect(g, pl.x - pl.box.hw * pl.k, pl.centreY - pl.box.up * pl.k, 2 * pl.box.hw * pl.k, (pl.box.up + pl.box.down) * pl.k, a, 'fill');
+      if (typeof s.propUnder === 'function') s.propUnder(pl);
+      else pRect(g, pl.x - pl.box.hw * pl.k, pl.centreY - pl.box.up * pl.k, 2 * pl.box.hw * pl.k, (pl.box.up + pl.box.down) * pl.k, a, 'fill');
       if (pl.below) {
         // The descending steps, top step on the floor line at the base, then the kind's own shape at their foot.
         drawProp(g, 'stairs', pl.id, pl.x, pl.centreY, pl.k, a, lw, flickerAt);

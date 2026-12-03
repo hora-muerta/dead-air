@@ -34,7 +34,7 @@ import {
   type ShadowPlacement, type TrailPoint, type ViewScene, type Walk,
 } from './visualizer.ts';
 import { propFor, type PropKind } from './props.ts';
-import { paintScenery, type SceneryLamp, type SceneryStation } from './scenery.ts';
+import { paintPropUnderlay, paintScenery, type SceneryLamp, type SceneryStation } from './scenery.ts';
 import { initialPhase, phaseOf, phaseStep, type PhaseInput, type PhaseModel } from './phase.ts';
 import { exitButtons, knownExitsStep, noKnownExits, type KnownExits } from './exits.ts';
 
@@ -941,6 +941,7 @@ function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
     // The same placement in the motion frames and the still snapshot (placeAlpha 1 there) (20.22 to 20.34).
     placement: { facingDeg: s.facingDeg, arrivalFacingDeg },
     shellScale: 0.45,
+    propUnder: (pl) => paintPropUnderlay(gfx.g, pl, flickerAt, ui().onAir),
   });
   // The scenery goes behind everything paintView drew, shifted by the sway and shake (21.13, 21.14).
   const scenery = scenerySurface(

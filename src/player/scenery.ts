@@ -219,3 +219,323 @@ export function paintScenery(g: CanvasRenderingContext2D, width: number, height:
   }
   g.globalAlpha = 1;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Prop solids (Requirement 21.10 to 21.12): the solid body of each Prop, drawn in place of the black box of 20.36 and
+// under the Prop's own amber strokes. Everything stays inside the Prop's box (propBox), in drawProp's own coordinates
+// (x, centre y, k pixels per metre), at the placement's shown alpha.
+// ---------------------------------------------------------------------------------------------------------------
+
+const C_BONE = hexRgb(BONE);
+const C_NIGHT = hexRgb(NIGHT);
+const rgba = (c: Rgb, a: number): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${clamp01(a).toFixed(3)})`;
+type Pt = readonly [number, number];
+
+function poly(g: CanvasRenderingContext2D, pts: readonly Pt[], fill: string | CanvasGradient): void {
+  g.beginPath();
+  g.moveTo(pts[0]![0], pts[0]![1]);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i]![0], pts[i]![1]);
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+}
+function rect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string): void {
+  g.fillStyle = fill;
+  g.fillRect(x, y, w, h);
+}
+function ellipse(g: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, fill: string | CanvasGradient): void {
+  g.beginPath();
+  g.ellipse(cx, cy, Math.max(0.01, rx), Math.max(0.01, ry), 0, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+}
+function line(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, w: number, stroke: string): void {
+  g.beginPath();
+  g.moveTo(x0, y0);
+  g.lineTo(x1, y1);
+  g.lineWidth = Math.max(1, w);
+  g.strokeStyle = stroke;
+  g.stroke();
+}
+function radial(g: CanvasRenderingContext2D, x: number, y: number, r: number, c: Rgb, a: number): void {
+  const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(0.5, r));
+  gr.addColorStop(0, rgba(c, a));
+  gr.addColorStop(1, rgba(c, 0));
+  g.fillStyle = gr;
+  g.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+/** A pale glow: `lighter` composite, restored by the caller's save/restore. */
+function additive(g: CanvasRenderingContext2D): void { g.globalCompositeOperation = 'lighter'; }
+
+/** A carousel horse silhouette facing right, centred on (x, y), s pixels long (the same outline drawProp uses). */
+const HORSE: readonly Pt[] = [
+  [-0.5, -0.05], [0.3, -0.05], [0.5, -0.4], [0.7, -0.35], [0.5, 0.05], [0.4, 0.2], [0.35, 0.45], [0.28, 0.45],
+  [0.25, 0.2], [-0.3, 0.2], [-0.35, 0.45], [-0.42, 0.45], [-0.45, 0.2], [-0.6, 0.1],
+];
+const horsePts = (x: number, y: number, s: number): Pt[] => HORSE.map(([u, v]) => [x + u * s, y + v * s] as const);
+
+/** Slow 0..1 triangle-free wave of period `ms`; 0.5 when the time is null (Reduced_Motion: still). */
+const slow = (tMs: number | null, ms: number, phase = 0): number => (tMs === null || !Number.isFinite(tMs) ? 0.5 : 0.5 + 0.5 * Math.sin(2 * Math.PI * (tMs / ms + phase)));
+
+export interface PropUnderPlacement {
+  kind: string; x: number; centreY: number; k: number; below: boolean; alpha: number;
+  box: { hw: number; up: number; down: number };
+}
+
+export function paintPropUnderlay(g: CanvasRenderingContext2D, pl: PropUnderPlacement, tMs: number | null, onAirText: string): void {
+  const k = pl.k;
+  const x = pl.x;
+  const y = pl.centreY;
+  const a = clamp01(num(pl.alpha, 0));
+  if (!(a > 0) || !(k > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  const { hw, up, down } = pl.box;
+  g.save();
+  g.lineCap = 'round';
+  g.globalAlpha = a;
+  // The opaque base of 20.36 stays: the Floor_Grid and the Doorway_Frame lines must not show through a Prop.
+  rect(g, x - hw * k, y - up * k, 2 * hw * k, (up + down) * k, '#000000');
+  const kind = pl.below ? 'stairs' : pl.kind;
+  switch (kind) {
+    case 'lampBuzz': {
+      g.save();
+      additive(g);
+      const cone = g.createLinearGradient(0, y, 0, y + 0.8 * k);
+      cone.addColorStop(0, rgba(C_HI, 0.5));
+      cone.addColorStop(1, rgba(C_MARK, 0));
+      poly(g, [[x - 0.15 * k, y], [x + 0.15 * k, y], [x + 0.5 * k, y + 0.8 * k], [x - 0.5 * k, y + 0.8 * k]], cone);
+      const pool = g.createRadialGradient(x, y + 0.75 * k, 0, x, y + 0.75 * k, 0.5 * k);
+      pool.addColorStop(0, rgba(C_MARK, 0.35));
+      pool.addColorStop(1, rgba(C_MARK, 0));
+      g.save();
+      g.translate(0, y + 0.75 * k);
+      g.scale(1, 0.2);
+      g.translate(0, -(y + 0.75 * k));
+      ellipse(g, x, y + 0.75 * k, 0.5 * k, 0.5 * k, pool);
+      g.restore();
+      radial(g, x, y, 0.4 * k, C_HI, 0.35);
+      g.restore();
+      line(g, x, y - 0.6 * k, x, y - 0.15 * k, 0.02 * k, rgba(C_RING, 1));
+      poly(g, [[x - 0.08 * k, y - 0.15 * k], [x + 0.08 * k, y - 0.15 * k], [x + 0.2 * k, y], [x - 0.2 * k, y]], rgba(C_RING, 1));
+      for (const f of [-0.1, 0, 0.1]) line(g, x + f * k, y - 0.14 * k, x + f * 1.9 * k, y, 0.012 * k, 'rgba(0,0,0,0.7)');
+      break;
+    }
+    case 'stairs': {
+      const top = y - 0.2 * k;
+      const n = 6;
+      poly(g, [[x - 0.6 * k, top], [x + 0.6 * k, top], [x + 0.6 * k * 0.4, top + 0.85 * k], [x - 0.6 * k * 0.4, top + 0.85 * k]], '#000000');
+      for (let i = 0; i < n; i++) {
+        const w0 = 0.6 * k * (1 - i * 0.12);
+        const w1 = 0.6 * k * (1 - (i + 1) * 0.12);
+        const yy = top + i * 0.13 * k;
+        const t = 1 - i / n;
+        poly(g, [[x - w0, yy], [x + w0, yy], [x + w1, yy + 0.06 * k], [x - w1, yy + 0.06 * k]], rgba(C_MARK, 0.5 * t * t));
+        rect(g, x - w0, yy, 2 * w0, Math.max(1, 0.012 * k), rgba(C_HI, 0.55 * t * t));
+      }
+      const deep = g.createLinearGradient(0, top + 0.3 * k, 0, top + 0.67 * k + (y - top));
+      deep.addColorStop(0, 'rgba(0,0,0,0)');
+      deep.addColorStop(1, 'rgba(0,0,0,1)');
+      g.fillStyle = deep;
+      g.fillRect(x - 0.6 * k, top + 0.3 * k, 1.2 * k, 0.55 * k);
+      for (let i = 0; i < n; i++) {
+        const w0 = 0.6 * k * (1 - i * 0.12);
+        const yy = top + i * 0.13 * k;
+        line(g, x - w0, yy, x - w0, yy - 0.18 * k * (1 - i / n), 0.02 * k, rgba(C_RING, 1));
+      }
+      line(g, x - 0.6 * k, top - 0.18 * k, x - 0.6 * k * (1 - (n - 1) * 0.12), top + (n - 1) * 0.13 * k - 0.1 * k, 0.025 * k, rgba(C_RING, 1));
+      break;
+    }
+    case 'door': {
+      const w = 0.45 * k;
+      rect(g, x - w, y - k, 2 * w, 2 * k, rgba(C_RING, 1));
+      rect(g, x - w * 0.7, y - k * 0.85, w * 1.4, k * 0.7, 'rgba(0,0,0,0.4)');
+      rect(g, x - w * 0.7, y + k * 0.1, w * 1.4, k * 0.7, 'rgba(0,0,0,0.4)');
+      rect(g, x - 0.08 * k, y - 0.62 * k, 0.16 * k, 0.09 * k, rgba(C_BONE, 0.8));
+      rect(g, x - 0.05 * k, y - 0.595 * k, 0.1 * k, 0.04 * k, 'rgba(0,0,0,0.55)');
+      ellipse(g, x + w * 0.75, y + 0.05 * k, 0.03 * k, 0.03 * k, rgba(C_HI, 0.8));
+      g.save();
+      additive(g);
+      rect(g, x - w * 0.9, y + 0.965 * k, 1.8 * w, 0.02 * k, rgba(C_HI, 0.55));
+      g.restore();
+      break;
+    }
+    case 'carousel': {
+      const rx = k;
+      const ry = 0.22 * k;
+      const plat = y + 0.4 * k;
+      const apex = y - 0.95 * k;
+      const eave = y - 0.5 * k;
+      ellipse(g, x, plat + 0.05 * k, rx * 1.05, ry * 1.1, 'rgba(0,0,0,0.9)');
+      ellipse(g, x, plat, rx, ry, rgba(C_RING, 1));
+      ellipse(g, x, plat - 0.02 * k, rx * 0.98, ry * 0.8, rgba(C_MARK, 0.12));
+      for (let i = 0; i < 6; i++) {
+        const x0 = x - rx + (i * 2 * rx) / 6;
+        const x1 = x - rx + ((i + 1) * 2 * rx) / 6;
+        poly(g, [[x, apex], [x1, eave], [x0, eave]], i % 2 ? rgba(C_RING, 1) : rgba(C_BONE, 0.55));
+      }
+      rect(g, x - rx, eave, 2 * rx, 0.1 * k, rgba(C_RING, 1));
+      for (let i = 0; i < 8; i++) ellipse(g, x - rx + ((i + 0.5) * 2 * rx) / 8, eave + 0.1 * k, rx / 8, 0.05 * k, rgba(C_BONE, 0.4));
+      rect(g, x - 0.1 * k, eave + 0.1 * k, 0.2 * k, plat - eave - 0.1 * k, rgba(C_RING, 1));
+      rect(g, x - 0.1 * k, eave + 0.1 * k, 0.06 * k, plat - eave - 0.1 * k, rgba(C_MARK, 0.3));
+      const base = tMs === null || !Number.isFinite(tMs) ? 0.13 : 0.13 + tMs / 12000;
+      for (let i = 0; i < 4; i++) {
+        const th = 2 * Math.PI * (base + i / 4);
+        const front = 0.5 + 0.5 * Math.cos(th);
+        const hx = x + rx * 0.85 * Math.sin(th);
+        const hy = plat + ry * 0.85 * Math.cos(th) - 0.3 * k;
+        const s = 0.28 * k * (0.8 + 0.2 * front);
+        line(g, hx, eave + 0.1 * k, hx, hy + 0.2 * s, 0.02 * k, rgba(C_RING, 1));
+        poly(g, horsePts(hx, hy, s), rgba(C_BONE, 0.55 + 0.4 * front));
+        poly(g, [[hx - 0.3 * s, hy - 0.05 * s], [hx + 0.2 * s, hy - 0.05 * s], [hx + 0.2 * s, hy + 0.04 * s], [hx - 0.3 * s, hy + 0.04 * s]], 'rgba(0,0,0,0.65)');
+        poly(g, horsePts(hx, hy - 0.04 * s, s * 0.96).slice(0, 4), rgba(C_MARK, 0.3 * front));
+      }
+      g.save();
+      additive(g);
+      for (let i = 0; i <= 8; i++) {
+        const bx = x - rx + (i * 2 * rx) / 8;
+        radial(g, bx, eave + 0.02 * k, 0.07 * k, C_HI, i % 3 === 1 ? 0.15 : 0.6);
+      }
+      g.restore();
+      break;
+    }
+    case 'mirror': {
+      const pw = 0.55 * k;
+      const hh = 0.9 * k;
+      const gap = 0.1 * k;
+      let n = 0;
+      for (const x0 of [x - gap / 2 - pw, x + gap / 2]) {
+        rect(g, x0 - 0.02 * k, y - hh - 0.02 * k, pw + 0.04 * k, 2 * hh + 0.04 * k, rgba(C_MARK, 0.35));
+        rect(g, x0, y - hh, pw, 2 * hh, rgba(C_NIGHT, 1));
+        poly(g, [[x0 + 0.15 * pw, y - 0.9 * hh], [x0 + 0.3 * pw, y - 0.9 * hh], [x0 + 0.6 * pw, y - 0.3 * hh], [x0 + 0.45 * pw, y - 0.3 * hh]], rgba(C_HI, 0.12));
+        if (n === 1) {
+          const cx = x0 + pw / 2;
+          ellipse(g, cx, y + 0.45 * hh, 0.34 * pw, 0.3 * hh, 'rgba(0,0,0,0.85)');
+          ellipse(g, cx, y - 0.05 * hh, 0.17 * pw, 0.2 * hh, 'rgba(0,0,0,0.9)');
+          g.beginPath();
+          g.arc(cx, y + 0.02 * hh, 0.1 * pw, 0.15 * Math.PI, 0.85 * Math.PI);
+          g.lineWidth = Math.max(1, 0.012 * k);
+          g.strokeStyle = rgba(C_BONE, 0.35);
+          g.stroke();
+          ellipse(g, cx - 0.06 * pw, y - 0.1 * hh, Math.max(0.8, 0.01 * k), Math.max(0.8, 0.008 * k), rgba(C_BONE, 0.8));
+          ellipse(g, cx + 0.06 * pw, y - 0.1 * hh, Math.max(0.8, 0.01 * k), Math.max(0.8, 0.008 * k), rgba(C_BONE, 0.8));
+          g.beginPath();
+          g.ellipse(cx, y - 0.05 * hh, 0.17 * pw, 0.2 * hh, 0, 1.1 * Math.PI, 1.9 * Math.PI);
+          g.strokeStyle = rgba(C_HI, 0.3);
+          g.stroke();
+        }
+        n++;
+      }
+      break;
+    }
+    case 'gate': {
+      const w = 0.8 * k;
+      const h = k;
+      const bar = Math.max(2, 0.05 * k);
+      line(g, x - w, y - h, x + w, y - h, bar, rgba(C_RING, 1));
+      line(g, x - w, y + h, x + w, y + h, bar, rgba(C_RING, 1));
+      line(g, x - w, y - 0.3 * k, x + w, y - 0.3 * k, bar * 0.6, rgba(C_RING, 1));
+      for (let i = 0; i <= 6; i++) {
+        const bx = x - w + (i * 2 * w) / 6;
+        line(g, bx, y - h - 0.08 * k, bx, y + h, bar, rgba(C_RING, 1));
+        line(g, bx - bar * 0.25, y - h, bx - bar * 0.25, y + h, bar * 0.25, rgba(C_MARK, 0.18));
+      }
+      g.beginPath();
+      g.arc(x, y - 0.1 * k, 0.22 * k, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.lineWidth = Math.max(1.5, 0.03 * k);
+      g.strokeStyle = rgba(C_RING, 1);
+      g.stroke();
+      rect(g, x - 0.06 * k, y + 0.11 * k, 0.12 * k, 0.12 * k, '#000000');
+      rect(g, x - 0.06 * k, y + 0.11 * k, 0.12 * k, Math.max(1, 0.015 * k), rgba(C_MARK, 0.5));
+      break;
+    }
+    case 'phone': {
+      rect(g, x - 0.19 * k, y + 0.045 * k, 0.38 * k, 0.035 * k, rgba(C_RING, 1));
+      poly(g, [[x - 0.16 * k, y + 0.045 * k], [x + 0.16 * k, y + 0.045 * k], [x + 0.12 * k, y - 0.04 * k], [x - 0.12 * k, y - 0.04 * k]], '#000000');
+      line(g, x - 0.12 * k, y - 0.04 * k, x + 0.12 * k, y - 0.04 * k, 0.012 * k, rgba(C_MARK, 0.7));
+      poly(g, [[x - 0.17 * k, y - 0.06 * k], [x - 0.14 * k, y - 0.12 * k], [x + 0.14 * k, y - 0.12 * k], [x + 0.17 * k, y - 0.06 * k], [x + 0.13 * k, y - 0.07 * k], [x - 0.13 * k, y - 0.07 * k]], '#000000');
+      line(g, x - 0.14 * k, y - 0.12 * k, x + 0.14 * k, y - 0.12 * k, 0.012 * k, rgba(C_HI, 0.7));
+      g.beginPath();
+      g.arc(x, y + 0.01 * k, 0.04 * k, 0, Math.PI * 2);
+      g.lineWidth = Math.max(1, 0.01 * k);
+      g.strokeStyle = rgba(C_RING, 1);
+      g.stroke();
+      for (let i = 0; i < 8; i++) {
+        const th = (i / 8) * 2 * Math.PI;
+        ellipse(g, x + 0.028 * k * Math.cos(th), y + 0.01 * k + 0.028 * k * Math.sin(th), Math.max(0.6, 0.004 * k), Math.max(0.6, 0.004 * k), rgba(C_MARK, 0.5));
+      }
+      g.save();
+      additive(g);
+      radial(g, x, y - 0.02 * k, 0.17 * k, C_MARK, 0.18);
+      g.restore();
+      break;
+    }
+    case 'tv': {
+      const r = 0.12 * k;
+      const l = x - 0.9 * k;
+      const t = y - 0.4 * k;
+      const wd = 1.8 * k;
+      const ht = 0.6 * k;
+      g.beginPath();
+      g.roundRect(l, t, wd, ht, r);
+      g.fillStyle = rgba(C_RING, 1);
+      g.fill();
+      const glow = 0.35 + 0.3 * slow(tMs, 6000);
+      const sg = g.createLinearGradient(0, t, 0, t + ht);
+      sg.addColorStop(0, rgba(C_NIGHT, 1));
+      sg.addColorStop(1, rgba(mix(C_NIGHT, C_BONE, glow), 1));
+      g.beginPath();
+      g.roundRect(l + 0.08 * k, t + 0.07 * k, wd - 0.16 * k, ht - 0.14 * k, r * 0.6);
+      g.fillStyle = sg;
+      g.fill();
+      rect(g, x - 0.65 * k, y + 0.2 * k, 0.1 * k, 0.2 * k, rgba(C_RING, 1));
+      rect(g, x + 0.55 * k, y + 0.2 * k, 0.1 * k, 0.2 * k, rgba(C_RING, 1));
+      g.save();
+      additive(g);
+      radial(g, x, y - 0.1 * k, 0.8 * k, C_BONE, 0.07 * (0.5 + glow));
+      g.restore();
+      break;
+    }
+    case 'elevator': {
+      const w = 0.6 * k;
+      const h = 1.05 * k;
+      const gap = 0.04 * k;
+      rect(g, x - w - 0.08 * k, y - h - 0.08 * k, 2 * w + 0.16 * k, 2 * h + 0.08 * k, rgba(C_RING, 0.9));
+      rect(g, x - w, y - h, w - gap, 2 * h, rgba(C_RING, 1));
+      rect(g, x + gap, y - h, w - gap, 2 * h, rgba(C_RING, 1));
+      rect(g, x - w, y - h, w - gap, 2 * h, 'rgba(0,0,0,0.35)');
+      rect(g, x + gap, y - h, w - gap, 2 * h, 'rgba(0,0,0,0.35)');
+      g.save();
+      additive(g);
+      const slit = g.createLinearGradient(x - 3 * gap, 0, x + 3 * gap, 0);
+      slit.addColorStop(0, rgba(C_MARK, 0));
+      slit.addColorStop(0.5, rgba(C_HI, 0.8));
+      slit.addColorStop(1, rgba(C_MARK, 0));
+      g.fillStyle = slit;
+      g.fillRect(x - 3 * gap, y - h, 6 * gap, 2 * h);
+      g.restore();
+      break;
+    }
+    case 'onAir': {
+      const b = 0.75 + 0.25 * slow(tMs, 6000);
+      g.save();
+      additive(g);
+      radial(g, x, y, 1.6 * k * 0.42 + 0.3 * k, C_DANGER, 0.55 * b);
+      g.restore();
+      rect(g, x - 0.42 * k, y - 0.2 * k, 0.84 * k, 0.4 * k, '#000000');
+      g.save();
+      additive(g);
+      g.shadowColor = rgba(C_DANGER, 1);
+      g.shadowBlur = 0.18 * k;
+      rect(g, x - 0.3 * k, y - 0.1 * k, 0.6 * k, 0.2 * k, rgba(C_DANGER, 0.95 * b));
+      g.restore();
+      g.font = `bold ${Math.max(6, Math.round(0.15 * k))}px sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = rgba(C_HI, 0.85 * b);
+      g.fillText(String(onAirText), x, y + 0.005 * k, 0.56 * k);
+      break;
+    }
+    default:
+      rect(g, x - hw * k, y - up * k, 2 * hw * k, (up + down) * k, rgba(C_RING, 1));
+  }
+  g.restore();
+}
