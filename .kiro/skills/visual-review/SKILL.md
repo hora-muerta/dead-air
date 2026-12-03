@@ -7,7 +7,8 @@ The Costume Contest judges the screen. This skill looks at the real UI the way a
 It reports. It does not fix. It never edits a source file and never adds one.
 The playwright MCP writes every snapshot, screenshot and console log as a file in `.playwright-mcp/` under the
 working folder, even when no `filename` is passed. Those files are scratch output and must never reach the
-repository. The last step of the review removes them (see "Start and stop the dev server").
+repository. The last step of the review moves the screenshots to a folder outside the repository, where the owner
+can look at them, and removes the rest (see "Start and stop the dev server").
 ## Ground rules
 - Read `.kiro/steering/visual-design.md` and `.kiro/steering/accessibility.md` first. They are the rubric.
 - Use only the `playwright` MCP tools that are auto-approved: `browser_navigate`, `browser_snapshot`,
@@ -33,13 +34,22 @@ repository. The last step of the review removes them (see "Start and stop the de
 4. When the review ends, call `browser_close` and stop the dev server. `npm run dev` leaves a child process, so end
    the children of the saved process ID first (`pkill -P <pid>`), then the process ID itself. Check that the port
    no longer answers.
-5. Delete the scratch output, and only that: `rm -- .playwright-mcp/*.png .playwright-mcp/*.yml
-   .playwright-mcp/*.log` and then `rmdir .playwright-mcp`. Run `git status --short` and confirm that nothing from
-   `.playwright-mcp/` is left. If `.gitignore` does not list `.playwright-mcp/`, say so in the report.
+5. Keep the screenshots outside the repository and delete the rest of the scratch output, and only that. Set
+   `dest=/tmp/hora-muerta-capturas/<run>`, where `<run>` is the checkpoint name when the review is a spec checkpoint
+   (for example `checkpoint-2`) and the output of `date +%Y%m%d-%H%M` otherwise. If that folder already exists, add
+   `-$(date +%H%M%S)` to the name. Then run `mkdir -p -- "$dest"`, `mv -- .playwright-mcp/*.png "$dest"/`,
+   `rm -f -- .playwright-mcp/*.yml .playwright-mcp/*.log` and `rmdir .playwright-mcp`. Run `git status --short` and
+   confirm that nothing from `.playwright-mcp/` and no image file is left. Give the folder in the report. If
+   `.gitignore` does not list `.playwright-mcp/`, say so in the report.
 ## Captures
 Start at 1280x900 (`browser_resize` if the window differs). After each step read the `browser_console_messages`
 output once and note any error or warning.
-1. **Notice screen, English.** `browser_navigate` to `http://127.0.0.1:5173/`, `browser_snapshot`, one screenshot.
+Save each screenshot with `filename` set to `.playwright-mcp/<nn>-<capture>-<width>.png`, for example
+`.playwright-mcp/03-tower-1280.png`. A bare file name is saved in the repository root instead.
+1. **Notice screen, English.** `browser_navigate` to `http://127.0.0.1:5173/`, click the button "English"
+   (`#lang-en`), `browser_snapshot`, one screenshot. The page opens in the browser's language
+   (`pickLang(navigator.language)` in `src/player/main.ts`), which may not be English. Checkpoint 1 of
+   `radio-visual-polish` found that the Playwright browser on the owner's machine opens in Spanish.
 2. **Notice screen, Spanish.** Click the button "Español", one screenshot. Compare the text length and wrapping with
    English.
 3. **Radio, Tower (88.3).** Set the language back to English, click the primary start button (binaural), wait with
@@ -60,7 +70,8 @@ output once and note any error or warning.
    `docs/a11y-manual-test.md` step 6, type "seven three" in the text field, and wait for the end screen buttons
    ("Tune to ..." and "Play again"). One screenshot. If the narration keeps the keypad from being reached in a
    reasonable time, say so and take the nearest state you could reach.
-10. **Radio at 390x844.** `browser_resize` to 390x844 and take one screenshot of the Notice screen, then start the
+10. **Radio at 390x844.** `browser_resize` to 390x844, `browser_navigate` to `http://127.0.0.1:5173/` again, click
+    the button "English" (`#lang-en`) as in step 1 and take one screenshot of the Notice screen, then start the
     game and take one of the radio. Check that nothing scrolls sideways, nothing is cut off, and each control is
     still a visible, reachable target. Return to 1280x900.
 Finish with `browser_network_requests` once: every request must go to the local origin. Any other origin is a
