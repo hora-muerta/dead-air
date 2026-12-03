@@ -1271,7 +1271,13 @@ describe('Property 15: Doorways cross-fade once during a Pan, and the Floor_Grid
   it('the old and new doorway alphas each change direction at most once over a Pan (no Flash)', () => {
     fc.assert(
       fc.property(fc.array(elapsed, { minLength: 2, maxLength: 40 }), (raw) => {
-        const ts = [...raw].sort((a, b) => a - b);
+        // Non-finite inputs (NaN, ±Infinity) map to the rest state (0, 1), not onto the fade curve, so they
+        // are asserted separately and left out of the ordered check (NaN would also break the sort).
+        for (const bad of [Number.NaN, Infinity, -Infinity, ...raw.filter((t) => !Number.isFinite(t))]) {
+          expect(panDoorFade(bad)).toEqual({ oldAlpha: 0, newAlpha: 1 });
+        }
+        const ts = raw.filter((t) => Number.isFinite(t)).sort((a, b) => a - b);
+        if (ts.length < 2) return;
         for (const pick of [(t: number) => panDoorFade(t).oldAlpha, (t: number) => panDoorFade(t).newAlpha]) {
           let turns = 0;
           let dir = 0;

@@ -603,6 +603,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
       still draws doorway frames and as many grid segments as at rest (D14)".
     - Journal line already written at checkpoint 3.
 
+    - Flaky fix (3 Dec 2026): the no-Flash test sorted values that could be NaN, which left NaN mid-array and counted a false direction change. It now filters non-finite values before sorting and asserts separately that `panDoorFade` of a non-finite value returns the rest state (0, 1). Test only; `src/` unchanged.
   - [ ]* 24.12 Add First_Person_View checks to `test/radio-ui.hygiene.test.ts`
     - `.phosphor` is `aria-hidden="true"` and holds no focusable element; there is still exactly one `canvas.radar`;
       the `.radar ignores pointer input` check stays green.
