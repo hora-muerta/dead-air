@@ -25,6 +25,10 @@ export interface SceneryInput {
   coarse: boolean;
   /** Canvas pixels per CSS pixel; the 26 px split limit and the 0.8 px seam stroke are in CSS pixels. Default 1. */
   dpr?: number;
+  /** The floor number painted on the Tower back wall, when the node id gives one; otherwise none. */
+  floor?: number | null;
+  /** True when a carousel Prop is placed: the Maze mirror panels then show a dim reflection of its bulbs. */
+  carousel?: boolean;
 }
 
 const FLOOR_Y = -EYE_HEIGHT_M;
@@ -35,6 +39,8 @@ const CELL_COARSE_M = 0.4;
 const SPLIT_PX = 26;
 const MAX_SPLIT = 2;
 const OFF_PAD_PX = 48;
+const DOOR_TOP_M = 0.5;
+const OPEN_RAD = 0.45;
 
 const clamp01 = (v: number): number => (v > 1 ? 1 : v > 0 ? v : 0);
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -202,6 +208,7 @@ export function paintScenery(g: CanvasRenderingContext2D, width: number, height:
   surface(c, (x, y) => ({ x, y, z: -BACK_WALL_M }), { x: 0, y: 0, z: 1 }, -WALL_M, WALL_M, FLOOR_Y, CEIL_Y, holes.back, 0.9, 3, true);
   surface(c, (z, y) => ({ x: -WALL_M, y, z }), { x: 1, y: 0, z: 0 }, -BACK_WALL_M, -NEAR_WALL_M, FLOOR_Y, CEIL_Y, holes.left, 0.9, 4, true);
   surface(c, (z, y) => ({ x: WALL_M, y, z }), { x: -1, y: 0, z: 0 }, -BACK_WALL_M, -NEAR_WALL_M, FLOOR_Y, CEIL_Y, holes.right, 0.9, 5, true);
+  dressing(c, input, holes);
   // Doorway_Openings: pure black (21.5).
   g.fillStyle = '#000000';
   for (const d of Array.isArray(input.doorways) ? input.doorways : []) {
@@ -216,6 +223,240 @@ export function paintScenery(g: CanvasRenderingContext2D, width: number, height:
     for (let i = 1; i < 4; i++) g.lineTo(p[i]!.x, p[i]!.y);
     g.closePath();
     g.fill();
+  }
+  doorDetail(c, input);
+  g.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Station_Dressing (Requirement 21.18 to 21.22): the wall motifs of each Station, drawn on the wall planes over the lit
+// cells. Decor only: it carries no meaning a player needs. Anything that overlaps a Doorway_Opening is skipped.
+// ---------------------------------------------------------------------------------------------------------------
+
+const BLACK = '#000000';
+const TOP_Y = CEIL_Y;
+const NORMAL_L: Vec3 = { x: 1, y: 0, z: 0 };
+const NORMAL_R: Vec3 = { x: -1, y: 0, z: 0 };
+
+/** Fills a Listener_Space polygon at `alpha`; false when a corner does not project. */
+function quad3(c: Ctx, pts: readonly Vec3[], fill: string, alpha: number): boolean {
+  const p = pts.map((v) => projectPoint(v, c.view));
+  if (p.some((v) => v === null) || !(alpha > 0)) return false;
+  const g = c.g;
+  g.globalAlpha = clamp01(alpha);
+  g.beginPath();
+  g.moveTo(p[0]!.x, p[0]!.y);
+  for (let i = 1; i < p.length; i++) g.lineTo(p[i]!.x, p[i]!.y);
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  return true;
+}
+const sideRect = (x: number, z0: number, z1: number, y0: number, y1: number): Vec3[] =>
+  [{ x, y: y0, z: z0 }, { x, y: y0, z: z1 }, { x, y: y1, z: z1 }, { x, y: y1, z: z0 }];
+
+function litAt(c: Ctx, p: Vec3, n: Vec3): { a: number; red: number } {
+  const q = projectPoint(p, c.view);
+  return q ? lightAt(c, p, n, q.x, q.y, q.depth) : { a: 0, red: 0 };
+}
+
+/** A thick line between two Listener_Space points. */
+function line3(c: Ctx, p: Vec3, q: Vec3, w: number, stroke: string, alpha: number): void {
+  const a = projectPoint(p, c.view);
+  const b = projectPoint(q, c.view);
+  if (!a || !b) return;
+  c.g.globalAlpha = clamp01(alpha);
+  line(c.g, a.x, a.y, b.x, b.y, w * c.dpr, stroke);
+}
+
+function dressing(c: Ctx, input: SceneryInput, holes: { back: Hole[]; left: Hole[]; right: Hole[] }): void {
+  const g = c.g;
+  const sides: { x: number; n: Vec3; holes: readonly Hole[]; sgn: number }[] = [
+    { x: -WALL_M + 0.005, n: NORMAL_L, holes: holes.left, sgn: -1 },
+    { x: WALL_M - 0.005, n: NORMAL_R, holes: holes.right, sgn: 1 },
+  ];
+  const hit = (hs: readonly Hole[], z0: number, z1: number): boolean => hs.some((h) => z1 > h.u0 - 0.1 && z0 < h.u1 + 0.1);
+  const lo = Math.min;
+  // Every Station: a black skirting board, the lower third of the side walls in NIGHT under an amber wainscot rail.
+  for (const sd of sides) {
+    for (let z = -BACK_WALL_M; z < -0.2; z += 0.5) {
+      const z0 = z;
+      const z1 = lo(z + 0.5, -NEAR_WALL_M);
+      if (hit(sd.holes, z0, z1)) continue;
+      const L = litAt(c, { x: sd.x, y: FLOOR_Y + 0.4, z: (z0 + z1) / 2 }, sd.n);
+      quad3(c, sideRect(sd.x, z0, z1, FLOOR_Y + 0.14, FLOOR_Y + CEIL_M / 3), rgba(C_NIGHT, 1), 0.3 + 0.2 * clamp01(L.a));
+      quad3(c, sideRect(sd.x, z0, z1, FLOOR_Y, FLOOR_Y + 0.14), BLACK, 0.8);
+      quad3(c, sideRect(sd.x, z0, z1, FLOOR_Y + CEIL_M / 3, FLOOR_Y + CEIL_M / 3 + 0.04), rgba(C_MARK, 1), 0.6 * clamp01(L.a));
+    }
+  }
+  const station = input.station;
+  if (station === 'tower') {
+    // Checkered floor: every other 0.4 m tile 25 % darker.
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 13; j++) {
+        if ((i + j) % 2) continue;
+        const x0 = -WALL_M + i * 0.4;
+        const z0 = -BACK_WALL_M + j * 0.4;
+        if (z0 > -NEAR_WALL_M) continue;
+        quad3(c, [{ x: x0, y: FLOOR_Y, z: z0 }, { x: x0 + 0.4, y: FLOOR_Y, z: z0 }, { x: x0 + 0.4, y: FLOOR_Y, z: lo(z0 + 0.4, -NEAR_WALL_M) }, { x: x0, y: FLOOR_Y, z: lo(z0 + 0.4, -NEAR_WALL_M) }], BLACK, 0.25);
+      }
+    }
+    // About 14 thin black drips from the ceiling line on the side walls.
+    for (let i = 0; i < 14; i++) {
+      const sd = sides[i % 2]!;
+      const z = -0.6 - hash2(i, 7) * 4.2;
+      const len = 0.3 + hash2(i, 9) * 1.3;
+      const w = 0.03 + hash2(i, 3) * 0.06;
+      if (hit(sd.holes, z - w, z)) continue;
+      for (let j = 0; j < 4; j++) quad3(c, sideRect(sd.x, z - w * (1 - j * 0.2), z, TOP_Y - (len * (j + 1)) / 4, TOP_Y - (len * j) / 4), BLACK, 0.5 - j * 0.1);
+    }
+    // A RING_COLOUR pipe along the right ceiling edge.
+    quad3(c, [{ x: WALL_M - 0.02, y: TOP_Y - 0.12, z: -0.2 }, { x: WALL_M - 0.02, y: TOP_Y - 0.12, z: -BACK_WALL_M }, { x: WALL_M - 0.02, y: TOP_Y - 0.2, z: -BACK_WALL_M }, { x: WALL_M - 0.02, y: TOP_Y - 0.2, z: -0.2 }], rgba(C_RING, 1), 0.95);
+    // The floor number and a down arrow, painted on the back wall.
+    const fl = input.floor;
+    const cx = -1.15;
+    if (typeof fl === 'number' && Number.isFinite(fl) && !hit(holes.back.map((h) => ({ u0: h.u0, u1: h.u1, v0: h.v0, v1: h.v1 })), cx - 0.5, cx + 0.5)) {
+      const pr = projectPoint({ x: cx, y: -0.05, z: -BACK_WALL_M + 0.01 }, c.view);
+      if (pr && pr.size > 8) {
+        const L = litAt(c, { x: cx, y: -0.05, z: -BACK_WALL_M }, { x: 0, y: 0, z: 1 });
+        g.globalAlpha = clamp01(0.3 + 0.4 * clamp01(L.a));
+        g.fillStyle = rgba(C_BONE, 1);
+        g.font = `bold ${Math.round(0.55 * pr.size)}px sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(String(Math.round(fl)), pr.x, pr.y);
+        const ay = pr.y + 0.45 * pr.size;
+        const aw = 0.12 * pr.size;
+        poly(g, [[pr.x - aw, ay], [pr.x + aw, ay], [pr.x, ay + 0.2 * pr.size]], rgba(C_BONE, 1));
+      }
+    }
+    // A thin cobweb in the back-left upper corner.
+    const cw = { x: -WALL_M + 0.01, y: TOP_Y - 0.01, z: -BACK_WALL_M + 0.01 };
+    const web = rgba(C_BONE, 1);
+    for (const f of [0.15, 0.4, 0.7, 1]) {
+      line3(c, cw, { x: cw.x + 0.9 * f, y: TOP_Y - 0.9 * (1 - f) * 0.9, z: cw.z }, 0.7, web, 0.28);
+      line3(c, cw, { x: cw.x, y: TOP_Y - 0.9 * (1 - f) * 0.9, z: cw.z + 0.9 * f }, 0.7, web, 0.28);
+    }
+    for (const r of [0.3, 0.6, 0.9]) {
+      line3(c, { x: cw.x + r, y: TOP_Y - 0.01, z: cw.z }, { x: cw.x + r * 0.7, y: TOP_Y - r * 0.7, z: cw.z }, 0.7, web, 0.22);
+      line3(c, { x: cw.x, y: TOP_Y - 0.01, z: cw.z + r }, { x: cw.x, y: TOP_Y - r * 0.7, z: cw.z + r * 0.7 }, 0.7, web, 0.22);
+    }
+  }
+  if (station === 'maze') {
+    // Tent stripes on the ceiling, running toward the back wall.
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const x0 = -WALL_M + (i * 2 * WALL_M) / n;
+      const x1 = -WALL_M + ((i + 1) * 2 * WALL_M) / n;
+      for (let z = -BACK_WALL_M; z < -NEAR_WALL_M - 1e-9; z += 1) {
+        const z1 = lo(z + 1, -NEAR_WALL_M);
+        const L = litAt(c, { x: (x0 + x1) / 2, y: TOP_Y, z: (z + z1) / 2 }, { x: 0, y: -1, z: 0 });
+        const poly3 = [{ x: x0, y: TOP_Y - 0.005, z }, { x: x1, y: TOP_Y - 0.005, z }, { x: x1, y: TOP_Y - 0.005, z: z1 }, { x: x0, y: TOP_Y - 0.005, z: z1 }];
+        if (i % 2) quad3(c, poly3, rgba(C_BONE, 1), 0.12 + 0.3 * clamp01(L.a));
+        else quad3(c, poly3, rgba(C_RING, 1), 0.55);
+      }
+    }
+    // Four tall mirror panels per side wall.
+    for (const sd of sides) {
+      for (let k = 0; k < 4; k++) {
+        const z1 = -0.4 - k * 1.15;
+        const z0 = z1 - 0.95;
+        if (hit(sd.holes, z0, z1)) continue;
+        const L = litAt(c, { x: sd.x, y: 0, z: (z0 + z1) / 2 }, sd.n);
+        const yb = FLOOR_Y + 0.16;
+        const yt = TOP_Y - 0.22;
+        quad3(c, sideRect(sd.x, z0 - 0.04, z1 + 0.04, FLOOR_Y + 0.1, TOP_Y - 0.15), rgba(C_MARK, 1), 0.15 + 0.4 * clamp01(L.a));
+        quad3(c, sideRect(sd.x, z0, z1, yb, yt), rgba(C_NIGHT, 1), 0.95);
+        const s0 = z0 + 0.25;
+        quad3(c, [{ x: sd.x, y: yt - 0.08, z: s0 + 0.2 }, { x: sd.x, y: yt - 0.08, z: s0 + 0.32 }, { x: sd.x, y: yb + 0.14, z: s0 + 0.12 }, { x: sd.x, y: yb + 0.14, z: s0 }], rgba(C_HI, 1), 0.05 + 0.14 * clamp01(L.a));
+        if (input.carousel) {
+          for (let b = 0; b < 5; b++) {
+            const q = projectPoint({ x: sd.x, y: -0.2 + 0.04 * Math.sin(b * 1.7), z: z0 + 0.15 + (b * (z1 - z0 - 0.3)) / 4 }, c.view);
+            if (q) {
+              g.globalAlpha = clamp01(0.2 + 0.3 * clamp01(L.a));
+              ellipse(g, q.x, q.y, Math.max(0.8, 0.02 * q.size), Math.max(0.8, 0.02 * q.size), rgba(C_MARK, 1));
+            }
+          }
+        }
+      }
+    }
+  }
+  if (station === 'booth') {
+    // A ceiling tile grid.
+    g.lineCap = 'butt';
+    for (let x = -WALL_M; x <= WALL_M + 1e-9; x += 0.6) line3(c, { x, y: TOP_Y - 0.005, z: -BACK_WALL_M }, { x, y: TOP_Y - 0.005, z: -NEAR_WALL_M }, 1, BLACK, 0.55);
+    for (let z = -BACK_WALL_M; z <= -NEAR_WALL_M + 1e-9; z += 0.6) line3(c, { x: -WALL_M, y: TOP_Y - 0.005, z }, { x: WALL_M, y: TOP_Y - 0.005, z }, 1, BLACK, 0.55);
+    // Five framed photographs per side wall at eye height.
+    for (const sd of sides) {
+      for (let k = 0; k < 5; k++) {
+        const z1 = -0.7 - k * 0.85;
+        const z0 = z1 - 0.5;
+        if (hit(sd.holes, z0, z1)) continue;
+        const zc = (z0 + z1) / 2;
+        const L = litAt(c, { x: sd.x, y: 0, z: zc }, sd.n);
+        quad3(c, sideRect(sd.x, z0 - 0.04, z1 + 0.04, -0.42, 0.33), rgba(C_MARK, 1), 0.12 + 0.6 * clamp01(L.a));
+        quad3(c, sideRect(sd.x, z0, z1, -0.36, 0.27), BLACK, 0.95);
+        const oval = (cy: number, ry: number, rz: number, y0: number): Vec3[] => {
+          const o: Vec3[] = [];
+          for (let t = 0; t < 16; t++) {
+            const an = (t / 16) * Math.PI * 2;
+            const yy = cy + ry * Math.sin(an);
+            if (yy >= y0) o.push({ x: sd.x, y: yy, z: zc + rz * Math.cos(an) });
+          }
+          return o;
+        };
+        quad3(c, oval(-0.36, 0.2, 0.17, -0.36), rgba(C_RING, 1), 0.7);
+        quad3(c, oval(0.06, 0.1, 0.075, -1), rgba(C_BONE, 1), 0.2 + 0.5 * clamp01(L.a));
+        for (const dz of [-0.03, 0.03]) quad3(c, oval(0.07, 0.012, 0.012, -1).map((q) => ({ ...q, z: q.z + dz })), BLACK, 0.85);
+      }
+    }
+    // A dim carpet runner toward the ahead door, and a strip of red light under that door.
+    const door = holes.back[0];
+    if (door) {
+      const dxm = (door.u0 + door.u1) / 2;
+      quad3(c, [{ x: -0.3, y: FLOOR_Y + 0.003, z: -NEAR_WALL_M }, { x: 0.3, y: FLOOR_Y + 0.003, z: -NEAR_WALL_M }, { x: dxm + 0.3, y: FLOOR_Y + 0.003, z: -BACK_WALL_M }, { x: dxm - 0.3, y: FLOOR_Y + 0.003, z: -BACK_WALL_M }], rgba(C_DANGER, 1), 0.4);
+    }
+  }
+}
+
+/** Side Doorway_Openings get a door leaf swung into the room; the Booth ahead door gets its light line. */
+function doorDetail(c: Ctx, input: SceneryInput): void {
+  const g = c.g;
+  for (const d of Array.isArray(input.doorways) ? input.doorways : []) {
+    if (typeof d !== 'object' || d === null) continue;
+    const q = doorwayQuad(d);
+    if (!q) continue;
+    if (d.dir === 'left' || d.dir === 'right') {
+      const sgn = d.dir === 'left' ? -1 : 1;
+      const near = q[0].z;
+      const far = q[2].z;
+      const len = Math.abs(far - near);
+      const hx = q[0].x - sgn * Math.sin(OPEN_RAD) * len;
+      const hz = near - Math.cos(OPEN_RAD) * len;
+      const top = FLOOR_Y + (DOOR_TOP_M - FLOOR_Y);
+      const leaf: Vec3[] = [{ x: q[0].x, y: FLOOR_Y, z: near }, { x: q[0].x, y: top, z: near }, { x: hx, y: top, z: hz }, { x: hx, y: FLOOR_Y, z: hz }];
+      const L = litAt(c, { x: (q[0].x + hx) / 2, y: -0.5, z: (near + hz) / 2 }, { x: -sgn, y: 0, z: 0 });
+      quad3(c, leaf, rgba(C_RING, 1), 1);
+      quad3(c, leaf, rgba(C_MARK, 1), clamp01(L.a * 0.18));
+      const a = projectPoint(leaf[2]!, c.view);
+      const b = projectPoint(leaf[3]!, c.view);
+      if (a && b) {
+        g.globalAlpha = 0.9;
+        line(g, a.x, a.y, b.x, b.y, 1.5 * c.dpr, rgba(C_HI, 1));
+      }
+    } else if (d.dir === 'ahead' && input.station === 'booth') {
+      const a = projectPoint(q[0], c.view);
+      const b = projectPoint(q[3], c.view);
+      if (a && b) {
+        g.globalAlpha = 0.9;
+        rect(g, a.x, a.y - 3 * c.dpr, b.x - a.x, 3 * c.dpr, rgba(C_DANGER, 1));
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = 0.6;
+        rect(g, a.x + 2, a.y - 1.5 * c.dpr, b.x - a.x - 4, 1.5 * c.dpr, rgba(C_DANGER, 1));
+        g.restore();
+      }
+    }
   }
   g.globalAlpha = 1;
 }

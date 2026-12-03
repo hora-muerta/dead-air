@@ -840,10 +840,16 @@ function sceneryLamps(props: ReadonlyMap<string, PropKind>, yawOffsetDeg: number
   return out;
 }
 
+/** The floor number a Tower node id gives ('f3_landing' is 3), or null. */
+function floorOfNode(id: string): number | null {
+  const m = /^f(\d+)_/.exec(id);
+  return m ? Number(m[1]) : null;
+}
+
 /** Repaints the offscreen scenery only when its inputs change (21.13), then returns it. */
 function scenerySurface(
   width: number, height: number, dpr: number, yawOffsetDeg: number, fearLevel: number, fogPow: number,
-  doors: readonly Doorway[], lamps: readonly SceneryLamp[], coarse: boolean,
+  doors: readonly Doorway[], lamps: readonly SceneryLamp[], coarse: boolean, carousel: boolean,
 ): { canvas: HTMLCanvasElement; margin: number } | null {
   const margin = Math.ceil((SWAY_PX + SHAKE_PX) * dpr);
   if (!sceneryCanvas) sceneryCanvas = document.createElement('canvas');
@@ -853,7 +859,7 @@ function scenerySurface(
   const station = document.body.dataset.station ?? '';
   const q = (v: number): number => Math.round(v * 4) / 4;
   const key = [
-    s.nodeId, s.facingDeg, yawOffsetDeg.toFixed(2), w, h, dpr, fearLevel, station, coarse ? 1 : 0,
+    s.nodeId, s.facingDeg, yawOffsetDeg.toFixed(2), w, h, dpr, fearLevel, station, coarse ? 1 : 0, carousel ? 1 : 0,
     doors.map((d) => `${d.dir}${d.slot}/${d.of}`).join(','),
     lamps.map((l) => `${l.p.x.toFixed(2)},${l.p.y.toFixed(2)},${l.p.z.toFixed(2)},${l.danger ? 1 : 0},${q(l.gain)}`).join(';'),
   ].join('|');
@@ -865,7 +871,7 @@ function scenerySurface(
     og.setTransform(1, 0, 0, 1, margin, margin);
     paintScenery(og, width, height, {
       view: { width, height, fovDeg: FOV_DEG, yawOffsetDeg, swayX: 0, swayY: 0 },
-      doorways: doors, fogPow, lamps, coarse, dpr,
+      doorways: doors, fogPow, lamps, coarse, dpr, carousel, floor: floorOfNode(s.nodeId),
       station: station === 'tower' || station === 'maze' || station === 'booth' ? (station as SceneryStation) : null,
     });
     sceneryKey = key;
@@ -947,6 +953,7 @@ function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
   const scenery = scenerySurface(
     width, height, dpr, yawOffsetDeg, s.intensity, fear.fogPow, doors, sceneryLamps(props, yawOffsetDeg),
     !still && nowMs - pan.startMs < PAN_MS,
+    [...props.values()].includes('carousel'),
   );
   if (scenery) {
     const g = gfx.g;
