@@ -458,20 +458,34 @@ const BODY_NOW = `(() => ({
 }))()`;
 
 /** Records every element added under #app, except the ones main.ts adds by design: the #options buttons (Option_List
- *  and end screen) and the list items of #controls-list and #credits-voices (R12.6). */
+ *  and end screen), the list items of #controls-list and #credits-voices, and SVG elements added inside one of the
+ *  page's own svg elements, such as the FM_Scale ticks (R12.6). An element in the HTML namespace added inside one of
+ *  those svg elements is still recorded.
+ *  __e2eOwn: the page's own img and svg elements, read once here, after boot and before any Game_Text reaches the page:
+ *  the markup of index.html and what main.ts builds at boot. FINAL leaves exactly these nodes out of its element
+ *  check, so any img or svg created later, by Game_Text or a broken copy of main.ts, is still reported. */
 const WATCH_APP = `(() => {
   const added = [];
   Object.defineProperty(window, '__e2eAdded', { value: added, configurable: true });
+  const own = new Set(document.querySelectorAll('img, svg'));
+  Object.defineProperty(window, '__e2eOwn', { value: own, configurable: true });
+  const SVG = 'http://www.w3.org/2000/svg';
+  const ownSvg = [...own].filter((n) => n.namespaceURI === SVG && n.localName === 'svg');
+  const inOwnSvg = (el, parent) => el.namespaceURI === SVG && ownSvg.some((s) => s === parent || s.contains(parent));
   const where = (n) => (n.id ? '#' + n.id : n.nodeName.toLowerCase());
   const allowed = (el, parent) =>
     (el.nodeName === 'BUTTON' && parent.id === 'options') ||
-    (el.nodeName === 'LI' && (parent.id === 'controls-list' || parent.id === 'credits-voices'));
+    (el.nodeName === 'LI' && (parent.id === 'controls-list' || parent.id === 'credits-voices')) ||
+    inOwnSvg(el, parent);
   new MutationObserver((records) => {
     for (const r of records) {
       for (const node of r.addedNodes) {
         if (node.nodeType !== 1) continue;
         if (!allowed(node, r.target)) added.push(node.nodeName.toLowerCase() + ' in ' + where(r.target));
-        for (const d of node.querySelectorAll('*')) added.push(d.nodeName.toLowerCase() + ' inside ' + node.nodeName.toLowerCase() + ' in ' + where(r.target));
+        const svgPart = inOwnSvg(node, r.target);
+        for (const d of node.querySelectorAll('*')) {
+          if (!(svgPart && d.namespaceURI === SVG)) added.push(d.nodeName.toLowerCase() + ' inside ' + node.nodeName.toLowerCase() + ' in ' + where(r.target));
+        }
       }
     }
   }).observe(document.getElementById('app'), { childList: true, subtree: true });
@@ -570,18 +584,21 @@ const LIVE = `(() => {
   };
 })()`;
 
-/** The page state the end checks need, read once after the run. */
+/** The page state the end checks need, read once after the run. `tags` leaves out the page's own img and svg nodes
+ *  that WATCH_APP kept in __e2eOwn; without that set every img and svg counts. */
 const FINAL = `(() => {
   const label = (el) => (el.id ? '#' + el.id : el.nodeName.toLowerCase());
   const handlers = [];
   for (const el of document.querySelectorAll('*')) {
     for (const a of el.attributes) if (/^on/i.test(a.name)) handlers.push(label(el) + '[' + a.name + ']');
   }
+  const own = window.__e2eOwn ?? new Set();
   return {
     ready: window.__e2eReady ?? null,
     csp: window.__e2eCsp ? window.__e2eCsp.slice() : null,
     added: window.__e2eAdded ? window.__e2eAdded.slice() : null,
-    tags: [...document.querySelectorAll('img, b, iframe, object, embed, svg, style, script:not([src])')].map(label),
+    own: window.__e2eOwn ? [...own].map(label) : null,
+    tags: [...document.querySelectorAll('img, b, iframe, object, embed, svg, style, script:not([src])')].filter((el) => !own.has(el)).map(label),
     body: window.__e2eBody ? window.__e2eBody.slice() : null,
     handlers,
     title: document.title,
@@ -1191,8 +1208,9 @@ function browserChecks(final) {
   check('Markup: Game_Text with markup creates no element, runs no script and fires no request',
     final !== null && added !== null && added.length === 0 && final.tags.length === 0 && final.handlers.length === 0 && dialogs.length === 0 && probes.length === 0,
     final === null ? 'page state not read'
-      : `elements added under #app other than #options buttons and list items: ${added === null ? 'watcher missing' : added.slice(0, 5).join(', ') || 'none'}; `
-      + `img, b, iframe, object, embed, svg, style or inline script in the page: ${final.tags.join(', ') || 'none'}; on* attributes: ${final.handlers.join(', ') || 'none'}; `
+      : `elements added under #app other than #options buttons, list items and SVG inside the page's own svg: ${added === null ? 'watcher missing' : added.slice(0, 5).join(', ') || 'none'}; `
+      + `the page's own img and svg, read before any Game_Text and not counted: ${final.own === null ? 'not read' : final.own.join(', ') || 'none'}; `
+      + `other img, b, iframe, object, embed, svg, style or inline script in the page: ${final.tags.join(', ') || 'none'}; on* attributes: ${final.handlers.join(', ') || 'none'}; `
       + `dialogs: ${dialogs.length}; requests for ${PROBE_FILE}: ${probes.length}`);
 }
 

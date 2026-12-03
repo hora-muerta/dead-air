@@ -20,7 +20,7 @@ import { UI } from './i18n.ts';
 import { segmentsFor, type Segment, type SegmentEvent } from './segments.ts';
 import { createFailureNotice, playSentence } from './sentence.ts';
 import { initialLoading, loadingStep, markSentenceStarts, type LoadingInput, type LoadingModel } from './loading.ts';
-import { noticeText, startState, stationLabel, stationOrder, stepStation, tunePlan, type StationId } from './dial.ts';
+import { fmPosition, fmTicks, noticeText, startState, stationLabel, stationOrder, stepStation, tunePlan, type StationId } from './dial.ts';
 import { clampLevel, intensityIntent, knobText } from './intensity.ts';
 import { focusSurfaceAfter, joinLive, liveText, optionKeyIntent, routeEvents, sayText, shouldTick, type FocusHolder, type RouteCtx, type UiEffect } from './routing.ts';
 import { bulletinName, parseProfile, PROFILE_KEY, profileField, serializeProfile, type Profile } from './profile.ts';
@@ -100,6 +100,7 @@ function renderTexts(): void {
   $('controls-list').replaceChildren(...ui().controls.map((c) => Object.assign(document.createElement('li'), { textContent: c })));
   $('lang-en').setAttribute('aria-pressed', String(lang === 'en'));
   $('lang-es').setAttribute('aria-pressed', String(lang === 'es'));
+  $('on-air-text').textContent = ui().onAir; // the Cabinet's ON AIR lamp, inside the aria-hidden top row
   $('dial-label').textContent = ui().dial;
   for (const st of DIAL) {
     $(`dial-${st.id}-text`).textContent = stationLabel(st, lang); // frequency and title (R2.1, R2.9)
@@ -164,6 +165,41 @@ function showStation(): void {
   setData(document.body, 'station', world.id);
 }
 
+// ---------- FM_Scale (radio-visual-polish R4.1, R4.3; design D1) ----------
+/** The only attributes buildFmScale sets: geometry, the class and the pip's Station. Never `style` (R2.3). */
+type FmAttr = 'class' | 'x1' | 'x2' | 'y1' | 'y2' | 'x' | 'y' | 'text-anchor' | 'cx' | 'cy' | 'r' | 'data-station';
+/** A track position as an SVG percentage: fmPosition × 100 to two decimals, the same values as the Needle rules in
+ *  style.css, so a Station's pip sits exactly under the Needle. */
+const fmPercent = (mhz: number): string => `${(fmPosition(mhz) * 100).toFixed(2)}%`;
+/** Builds the FM_Scale once at boot: one <line> per fmTicks() entry (a major tick runs longer), one <text> numeral per
+ *  labelled tick (anchored at its own end of the track at 88 and 108, centred otherwise) and one <circle> pip per Dial
+ *  Station at its frequency. Children take the namespace of #fm-scale itself, which the HTML parser put in the SVG
+ *  namespace, so no namespace URL appears in the source. Numerals are written with textContent (R2.4). The scale sits
+ *  in the aria-hidden Dial_Window and only repeats what the checked radio reports (R4.8). A missing #fm-scale draws
+ *  nothing; the game does not need it. */
+function buildFmScale(): void {
+  const svg = document.getElementById('fm-scale');
+  const ns = svg?.namespaceURI ?? null;
+  if (!svg || ns === null) return;
+  const make = (tag: 'line' | 'text' | 'circle', attrs: Partial<Record<FmAttr, string>>): Element => {
+    const el = document.createElementNS(ns, tag);
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    return el;
+  };
+  const parts: Element[] = [];
+  for (const t of fmTicks()) {
+    const x = fmPercent(t.mhz);
+    parts.push(make('line', { class: t.major ? 'fm-tick major' : 'fm-tick', x1: x, x2: x, y1: '38%', y2: t.major ? '66%' : '58%' }));
+    if (t.label === null) continue;
+    const at = fmPosition(t.mhz);
+    const num = make('text', { class: 'fm-num', x, y: '26%', 'text-anchor': at === 0 ? 'start' : at === 1 ? 'end' : 'middle' });
+    num.textContent = t.label;
+    parts.push(num);
+  }
+  for (const st of DIAL) parts.push(make('circle', { class: 'fm-pip', 'data-station': st.id, cx: fmPercent(st.dial), cy: '82%', r: '4' }));
+  svg.replaceChildren(...parts);
+}
+
 // ---------- Live_Region ----------
 /** Last text written to #status, so an identical text is still announced again (R8.12). */
 let liveLast = '';
@@ -171,6 +207,14 @@ let liveLast = '';
 function announce(text: string): void {
   liveLast = liveText(liveLast, text);
   $('status').textContent = liveLast;
+}
+/** A system message that has no caption (radio-visual-polish R14.1, design D5): the Live_Region announces it through
+ *  announce(), and #sysline (aria-hidden, not live) shows it to sighted players, since #status is hidden from sight.
+ *  Used for micOn, micOff, micDenied, noVoice, the loading text, tuneFailed and audioFailed. Never used for
+ *  narration, hint or bulletin text, which only #caption shows. */
+function announceSystem(text: string): void {
+  announce(text);
+  $('sysline').textContent = text;
 }
 
 // ---------- speech queue ----------
@@ -188,7 +232,7 @@ function segmentsOf(e: SegmentEvent): Segment[] {
 let lastSentence: readonly (readonly Segment[])[] = [];
 // R13.7: announce once from the first missing clip until Retry.
 const failure = createFailureNotice({
-  announce,
+  announce: announceSystem, // audioFailed has no caption of its own (D5)
   message: () => ui().audioFailed,
   get retry() { return $('btn-retry'); },
 });
@@ -213,7 +257,7 @@ function feedLoading(input: LoadingInput, label: string | null = null): number {
     switch (fx.kind) {
       case 'play_static': mixer.playCue('ui/static'); feedPhase({ kind: 'loading_started' }); break;
       case 'loading_text':
-        announce(label === null ? ui().tuning : `${label}. ${ui().tuning}`);
+        announceSystem(label === null ? ui().tuning : `${label}. ${ui().tuning}`);
         feedPhase({ kind: 'loading_started' }); // R22.3
         break;
       case 'arm_timer': {
@@ -273,6 +317,9 @@ async function speak(groups: readonly (readonly Segment[])[]): Promise<boolean> 
   lastSentence = groups;
   const marked = markSentenceStarts(groups);
   narrating = marked.length > 0;
+  // A new sentence starts: an old system message must not sit under its caption (D5). A call with nothing to say
+  // starts no sentence and leaves the message, as it leaves the caption.
+  if (narrating) $('sysline').textContent = '';
   let call = 0; // playSentence calls playNarration once per segment, in order, so call k is segment k
   const done = await playSentence(marked.map((m) => m.item), s.lang, {
     playNarration: (ref, l, text, onStart) =>
@@ -704,7 +751,7 @@ function startTalking(): void {
     // Voice-off path (R9.9, R9.10): no session and no mic_on; the Talk_Button stays not pressed; the text again
     // on every press (liveText re-announces an identical text, R8.12).
     $('btn-talk').setAttribute('aria-pressed', 'false');
-    announce(recognizer.available ? ui().micDenied : ui().noVoice);
+    announceSystem(recognizer.available ? ui().micDenied : ui().noVoice);
     mixer.playCue('gesture_fail');
     return;
   }
@@ -715,7 +762,7 @@ function startTalking(): void {
   feedPhase({ kind: 'listen_started' }); // R22.7
   $('btn-talk').setAttribute('aria-pressed', 'true'); // true only while this session is active (R9.6)
   mixer.playCue('mic_on'); // once per session (R9.4)
-  announce(ui().micOn);
+  announceSystem(ui().micOn);
   const node = world.nodes[s.nodeId]!;
   const phrases = phraseTable(node, s.lang).map((p) => p.phrase);
   // A recognizer that throws (for example its constructor) ends the session as an error, so the session always
@@ -731,10 +778,10 @@ function startTalking(): void {
     if (!res.ok && (res.reason === 'not-allowed' || res.reason === 'unsupported')) {
       voiceDisabled = true;
       // The stopped text and the voice-off text in one Live_Region write, each once (R9.5, R9.9).
-      announce(`${ui().micOff} ${ui().micDenied}`);
+      announceSystem(`${ui().micOff} ${ui().micDenied}`);
       return;
     }
-    announce(ui().micOff);
+    announceSystem(ui().micOff);
     // Opening the Credits_Screen stops the session; a result that arrives while it is open sends no Intent and
     // starts no sentence (R13.9).
     if (creditsOpen) return;
@@ -842,7 +889,7 @@ function tuneFailed(): void {
   const radio = document.getElementById(`dial-${world.id}`);
   if (radio instanceof HTMLInputElement) radio.checked = true;
   showStation();
-  announce(ui().tuneFailed);
+  announceSystem(ui().tuneFailed);
 }
 
 /** A Dial selection, as tunePlan decides (R2.5 to R2.8). `world` and `s` change only after `init` resolves. */
@@ -986,6 +1033,7 @@ function boot(): void {
     document.body.textContent = `World failed validation:\n${formatErrors(worldErrors)}`;
     return;
   }
+  buildFmScale(); // once: the radio is hidden until a start button, so no paint shows the scale empty (R4.1)
   renderTexts(); // also body[data-station] (R22.11)
   showPhase(); // notice (R22.2)
   showIntensity();

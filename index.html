@@ -42,12 +42,24 @@
 
       <section id="radio" hidden aria-label="Radio">
         <div class="cabinet">
+          <div class="cabinet-top" aria-hidden="true">
+            <span class="on-air"><span id="on-air-text"></span></span>
+            <img class="badge" src="/logo.svg" alt="" width="48" height="48" />
+            <span class="magic-eye"></span>
+          </div>
           <fieldset class="dial" data-station="tower">
             <legend id="dial-label"></legend>
-            <label><input id="dial-tower" type="radio" name="station" value="tower" checked /><span id="dial-tower-text"></span></label>
-            <label><input id="dial-maze" type="radio" name="station" value="maze" /><span id="dial-maze-text"></span></label>
-            <label><input id="dial-booth" type="radio" name="station" value="booth" /><span id="dial-booth-text"></span></label>
-            <div class="needle" aria-hidden="true"></div>
+            <div class="dial-window" aria-hidden="true">
+              <div class="fm-track">
+                <svg id="fm-scale" class="fm-scale"></svg>
+                <div class="needle" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div class="dial-stations">
+              <label><input id="dial-tower" type="radio" name="station" value="tower" checked /><span id="dial-tower-text"></span></label>
+              <label><input id="dial-maze" type="radio" name="station" value="maze" /><span id="dial-maze-text"></span></label>
+              <label><input id="dial-booth" type="radio" name="station" value="booth" /><span id="dial-booth-text"></span></label>
+            </div>
           </fieldset>
           <div class="knobs">
             <label for="intensity" id="intensity-label"></label>
@@ -58,19 +70,21 @@
             <button id="btn-repeat" type="button"></button>
             <button id="btn-credits-radio" type="button"></button>
           </div>
+          <div class="grille">
+            <div id="surface" tabindex="0" role="application" aria-roledescription="game" aria-describedby="caption">
+              <div class="glow" aria-hidden="true"></div>
+              <canvas class="radar" aria-hidden="true" tabindex="-1"></canvas>
+            </div>
+          </div>
         </div>
-
-        <div id="surface" tabindex="0" role="application" aria-roledescription="game" aria-describedby="caption">
-          <div class="glow" aria-hidden="true"></div>
-          <canvas class="radar" aria-hidden="true" tabindex="-1"></canvas>
-        </div>
+        <p id="caption"></p>
+        <p id="sysline" class="sysline" aria-hidden="true"></p>
         <div id="options" role="group" hidden></div>
         <form id="say-form" class="row" autocomplete="off">
           <label for="say-input" id="say-label"></label>
           <input id="say-input" type="text" maxlength="120" spellcheck="false" />
           <button id="say-send" type="submit"></button>
         </form>
-        <p id="caption"></p>
         <p id="status" class="status" aria-live="polite"></p>
         <button id="btn-retry" type="button" hidden></button>
       </section>

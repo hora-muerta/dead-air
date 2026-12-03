@@ -1,0 +1,175 @@
+{
+  "pbtResults": {
+    "3.3 Write property test for `fmPosition` in `test/radio-visual.properties.test.ts` (new file)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796250397630
+    }
+  },
+  "executionHistory": {
+    "1.1 Edit `.kiro/steering/team-boundaries.md` and `.gitignore`, and commit the two files together": [
+      {
+        "executionId": "4fc6b10a-e6c9-45ff-b3cf-99dbdf73d435",
+        "chatSessionId": "sess_8f0540ff-94d1-4efc-8ca7-9fc9f4ac595d",
+        "timestamp": 1796243438544
+      },
+      {
+        "executionId": "4fc6b10a-e6c9-45ff-b3cf-99dbdf73d435",
+        "chatSessionId": "sess_8f0540ff-94d1-4efc-8ca7-9fc9f4ac595d",
+        "timestamp": 1796243729596
+      }
+    ],
+    "1. Grant this spec its files in the team-boundaries steering (Requirement 1)": [
+      {
+        "executionId": "4fc6b10a-e6c9-45ff-b3cf-99dbdf73d435",
+        "chatSessionId": "sess_8f0540ff-94d1-4efc-8ca7-9fc9f4ac595d",
+        "timestamp": 1796243729693
+      }
+    ],
+    "2.1 Draw `public/logo.svg`": [
+      {
+        "executionId": "ab467b7d-935c-4af0-9f0c-56fcc5603382",
+        "chatSessionId": "sess_aa7e83e1-4020-49e5-b230-667d26184ff6",
+        "timestamp": 1796244132737
+      },
+      {
+        "executionId": "ab467b7d-935c-4af0-9f0c-56fcc5603382",
+        "chatSessionId": "sess_aa7e83e1-4020-49e5-b230-667d26184ff6",
+        "timestamp": 1796244425379
+      }
+    ],
+    "2.2 Build the Cabinet in `index.html`, `src/player/style.css`, `src/player/i18n.ts` and `src/player/main.ts`": [
+      {
+        "executionId": "1b2c4e6d-af95-4f01-8ca2-31e9bfe6ee41",
+        "chatSessionId": "sess_f7545ba8-8920-408d-92eb-4ab64b3c19ce",
+        "timestamp": 1796244519410
+      },
+      {
+        "executionId": "1b2c4e6d-af95-4f01-8ca2-31e9bfe6ee41",
+        "chatSessionId": "sess_f7545ba8-8920-408d-92eb-4ab64b3c19ce",
+        "timestamp": 1796245048615
+      }
+    ],
+    "2. Cabinet, badge and key caps (Requirement 3, 16)": [
+      {
+        "executionId": "1b2c4e6d-af95-4f01-8ca2-31e9bfe6ee41",
+        "chatSessionId": "sess_f7545ba8-8920-408d-92eb-4ab64b3c19ce",
+        "timestamp": 1796245048686
+      }
+    ],
+    "3.1 Add `fmPosition` and `fmTicks` to `src/player/dial.ts`": [
+      {
+        "executionId": "599da985-d759-4fe4-8775-2c2174118289",
+        "chatSessionId": "sess_beebbf59-69f7-44df-aa6b-779cbd9fdc94",
+        "timestamp": 1796245307416
+      },
+      {
+        "executionId": "599da985-d759-4fe4-8775-2c2174118289",
+        "chatSessionId": "sess_beebbf59-69f7-44df-aa6b-779cbd9fdc94",
+        "timestamp": 1796246062152
+      }
+    ],
+    "3.2 Write unit tests for `fmPosition` and `fmTicks` in `test/radio-visual.units.test.ts` (new file)": [
+      {
+        "executionId": "987941e8-c06b-4e18-8d74-269089e912bb",
+        "chatSessionId": "sess_8028a616-706f-4328-bda4-5eea0b266668",
+        "timestamp": 1796246303427
+      },
+      {
+        "executionId": "987941e8-c06b-4e18-8d74-269089e912bb",
+        "chatSessionId": "sess_8028a616-706f-4328-bda4-5eea0b266668",
+        "timestamp": 1796247023837
+      }
+    ],
+    "3.3 Write property test for `fmPosition` in `test/radio-visual.properties.test.ts` (new file)": [
+      {
+        "executionId": "71a1aba1-f46f-43a5-9d21-e69f1751503b",
+        "chatSessionId": "sess_02d88466-4738-4a14-ba1b-f4d3decd03f1",
+        "timestamp": 1796249797873
+      },
+      {
+        "executionId": "71a1aba1-f46f-43a5-9d21-e69f1751503b",
+        "chatSessionId": "sess_02d88466-4738-4a14-ba1b-f4d3decd03f1",
+        "timestamp": 1796250417894
+      }
+    ],
+    "3.4 Build the Dial_Window, FM_Scale and Needle in `index.html`, `src/player/style.css` and `src/player/main.ts`": [
+      {
+        "executionId": "24716931-6f46-42e4-9ad4-a3f7369fb788",
+        "chatSessionId": "sess_9272c847-7947-4983-81a0-5d0380f98aa1",
+        "timestamp": 1796250516262
+      },
+      {
+        "executionId": "24716931-6f46-42e4-9ad4-a3f7369fb788",
+        "chatSessionId": "sess_9272c847-7947-4983-81a0-5d0380f98aa1",
+        "timestamp": 1796250929332
+      }
+    ],
+    "3. Dial: Dial_Window, FM_Scale and Needle (Requirement 4)": [
+      {
+        "executionId": "24716931-6f46-42e4-9ad4-a3f7369fb788",
+        "chatSessionId": "sess_9272c847-7947-4983-81a0-5d0380f98aa1",
+        "timestamp": 1796250929410
+      }
+    ],
+    "4.1 Hide `#status` visually and add `#sysline` in `index.html`, `src/player/style.css` and `src/player/main.ts`": [
+      {
+        "executionId": "64e2cd1a-c181-4a13-91e1-4678423b5a5e",
+        "chatSessionId": "sess_ade2c45a-9c40-4c5a-8743-cd2b694941fe",
+        "timestamp": 1796251349582
+      },
+      {
+        "executionId": "64e2cd1a-c181-4a13-91e1-4678423b5a5e",
+        "chatSessionId": "sess_ade2c45a-9c40-4c5a-8743-cd2b694941fe",
+        "timestamp": 1796251743748
+      }
+    ],
+    "4. One visible caption (Requirement 14)": [
+      {
+        "executionId": "64e2cd1a-c181-4a13-91e1-4678423b5a5e",
+        "chatSessionId": "sess_ade2c45a-9c40-4c5a-8743-cd2b694941fe",
+        "timestamp": 1796251743821
+      }
+    ],
+    "5.1 Add the single breakpoint and the narrow layout in `src/player/style.css`": [
+      {
+        "executionId": "ca6bb8d1-5e5e-4385-b90c-25acc92063a7",
+        "chatSessionId": "sess_5b46e524-eaf7-416f-8bd4-84c9e2197bc7",
+        "timestamp": 1796251950527
+      },
+      {
+        "executionId": "ca6bb8d1-5e5e-4385-b90c-25acc92063a7",
+        "chatSessionId": "sess_5b46e524-eaf7-416f-8bd4-84c9e2197bc7",
+        "timestamp": 1796252399713
+      }
+    ],
+    "5. Responsive skeleton (Requirement 15)": [
+      {
+        "executionId": "ca6bb8d1-5e5e-4385-b90c-25acc92063a7",
+        "chatSessionId": "sess_5b46e524-eaf7-416f-8bd4-84c9e2197bc7",
+        "timestamp": 1796252399800
+      }
+    ],
+    "6. Checkpoint 1: visual review of group 1": [
+      {
+        "executionId": "9943cc9f-eba1-4c07-94cb-a2d5c32dac3a",
+        "chatSessionId": "sess_8615ab59-3d02-4c08-8aa5-e919cd288efc",
+        "timestamp": 1796252549778
+      },
+      {
+        "executionId": "9943cc9f-eba1-4c07-94cb-a2d5c32dac3a",
+        "chatSessionId": "sess_8615ab59-3d02-4c08-8aa5-e919cd288efc",
+        "timestamp": 1796253963445
+      },
+      {
+        "executionId": "e46204c0-534c-4c0e-a323-33928adfe6f4",
+        "chatSessionId": "sess_8615ab59-3d02-4c08-8aa5-e919cd288efc",
+        "timestamp": 1796255885751
+      },
+      {
+        "executionId": "e46204c0-534c-4c0e-a323-33928adfe6f4",
+        "chatSessionId": "sess_8615ab59-3d02-4c08-8aa5-e919cd288efc",
+        "timestamp": 1796258091618
+      }
+    ]
+  }
+}

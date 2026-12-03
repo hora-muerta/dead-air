@@ -581,8 +581,8 @@ const CSS_CHECKS: Check<Sheet>[] = [
     swap('  100% { opacity: .6; }', '  100% { opacity: .8; }'),
   ] },
   { name: 'Needle positions are keyed on data-station for all three Stations', req: 'R2.14, R7.6', run: needleByStation, broken: [
-    swap('.dial[data-station="booth"] .needle { left: calc(100% - (100% - 1rem) / 6); }', ''),
-    swap('.dial[data-station="maze"] .needle { left: 50%; }', '.dial[data-station="maze"] .needle { left: calc((100% - 1rem) / 6); }'),
+    swap('.dial[data-station="booth"] .needle { left: 85.67%; }', ''),
+    swap('.dial[data-station="maze"] .needle { left: 50.23%; }', '.dial[data-station="maze"] .needle { left: 2.36%; }'),
   ] },
   { name: '.radar ignores pointer input', req: 'R5.4', run: radarIgnoresPointer, broken: [
     swap('height: 100%; pointer-events: none; }', 'height: 100%; pointer-events: auto; }'),

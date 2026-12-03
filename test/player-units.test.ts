@@ -143,10 +143,15 @@ describe('palette contrast from style.css (Req 5.2, R6.4, R8.1, R8.9)', () => {
     skip: '.skip:focus, .skip:focus-visible',
     button: 'button', // every button, including the Option_List and credits close button
     textInput: 'input[type=text]',
-    cabinet: '.cabinet', // radial gradient behind the Dial legend and the knob labels
+    cabinet: '.cabinet', // bakelite sheen and grain behind the Dial legend and the knob labels
     dialTile: '.dial label',
     surface: '#surface',
     credits: '#credits',
+    grille: '.grille', // Speaker_Grille cloth around the Game_Surface (no text; checked for the focus ring)
+    key: '.key, .knobs button, #options button', // key caps: knob row, Option_List, Control_Pad
+    lampOff: '.on-air', // ON AIR lamp at rest
+    lampOn: '.on-air::before', // ON AIR lamp lit (its layer covers the rest colour)
+    dialWindow: '.dial-window', // backlit glass behind the FM numerals: sheen, --glass-1 centre and --glass-0 edge
   };
   const bg = (key: string): string[] => colours(decl(BG[key]!, 'background'));
 
@@ -154,11 +159,16 @@ describe('palette contrast from style.css (Req 5.2, R6.4, R8.1, R8.9)', () => {
   const TEXT: [selector: string, bgKey: string][] = [
     ['html, body', 'page'], ['h1', 'page'], ['#notice p', 'page'], ['details', 'page'], ['summary', 'page'],
     ['legend', 'page'], ['label', 'page'], ['.status', 'page'], ['#caption', 'page'],
+    ['.sysline', 'page'], // system messages that have no caption, under #caption (radio-visual-polish D5)
     ['.skip:focus, .skip:focus-visible', 'skip'],
     ['button', 'button'], ['button.primary', 'button'], ['button[aria-pressed=true], button[aria-checked=true]', 'button'],
     ['button[aria-disabled=true]', 'button'],
+    // Key caps take their text colour from the button rules above.
+    ['button', 'key'], ['button[aria-pressed=true], button[aria-checked=true]', 'key'], ['button[aria-disabled=true]', 'key'],
+    ['.on-air', 'lampOff'], ['.on-air', 'lampOn'],
     ['input[type=text]', 'textInput'],
     ['.dial legend', 'cabinet'], ['.knobs label', 'cabinet'],
+    ['.fm-scale', 'dialWindow'], // FM numerals and ticks paint currentColor from this rule
     ['.dial label', 'dialTile'], ['.dial label:has(input:checked)', 'dialTile'],
     ['#credits', 'credits'], ['#credits h2', 'credits'], ['#credits h3', 'credits'], ['#credits p, #credits li', 'credits'],
     ['#credits-copyright, #credits-license', 'credits'], ['#credits a', 'credits'],

@@ -20,11 +20,14 @@ tested with Vitest and fast-check, as in `design.md`.
 
 - Work on the branch `spec/radio-visual-polish`.
 - Edit only the files the task names. Every one of them is in the "Files that change" table of `design.md`, including
-  `tools/e2e/play-all.mjs`, which only the e2e sub-tasks may edit (approved by the engine owner; see Notes).
+  `tools/e2e/play-all.mjs`, which only the e2e sub-tasks may edit (approved by the engine owner; see Notes). Task 8.6
+  may also edit it, for one change to its added-element watcher (next rule).
 - Do not touch `src/engine/`, `src/intent/`, `src/adapters/`, `src/player/phase.ts`, `src/player/routing.ts`,
   `story/`, `proxy/`, `deploy/`, `package.json` or `tools/` (design "Files that change", "Not changed"). The one
   exception is `tools/e2e/play-all.mjs`, and only inside the e2e sub-tasks (3.6, 4.3, 7.4, 8.8, 14.4, 15.3, 17.3,
-  18.3, 20.2).
+  18.3, 20.2). Task 8.6 may also change the added-element watcher `WATCH_APP` in that file, as 8.6 describes, and
+  nothing else there (approved by the owner at checkpoint 1). Checkpoint 1 (task 6) changed the markup check and that
+  watcher with the owner's approval (see Notes).
 - Add no runtime dependency and no external URL, and make no change to the Content Security Policy in
   `deploy/Caddyfile` (Requirement 2.1, 2.2).
 - Use no `style` attribute, no `element.style`, no `setAttribute('style', …)`, no CSSOM write and no inline `<style>`.
@@ -54,8 +57,8 @@ tested with Vitest and fast-check, as in `design.md`.
 
 ### Group 0: ownership
 
-- [ ] 1. Grant this spec its files in the team-boundaries steering (Requirement 1)
-  - [ ] 1.1 Edit `.kiro/steering/team-boundaries.md` and `.gitignore`, and commit the two files together
+- [x] 1. Grant this spec its files in the team-boundaries steering (Requirement 1)
+  - [x] 1.1 Edit `.kiro/steering/team-boundaries.md` and `.gitignore`, and commit the two files together
     - Check the branch with `git branch --show-current`. If it is not `spec/radio-visual-polish`, stop and ask.
     - Check that no file this task grants (index.html, style.css, public/*.svg, visualizer.ts, main.ts, the two test
       files) has an uncommitted change from this spec. If one has, stop and ask, because 1.5 requires the grant first.
@@ -82,8 +85,8 @@ tested with Vitest and fast-check, as in `design.md`.
 
 ### Group 1: the radio and its dial (highest impact)
 
-- [ ] 2. Cabinet, badge and key caps (Requirement 3, 16)
-  - [ ] 2.1 Draw `public/logo.svg`
+- [x] 2. Cabinet, badge and key caps (Requirement 3, 16)
+  - [x] 2.1 Draw `public/logo.svg`
     - `viewBox="0 0 128 128"`: an arched cathedral-radio cabinet in `#1f140c` with a `#a8834f` edge, an amber
       (`#e8a33d`) dial arc with a needle, three grille slots, and a small glowing tube dot (`#ffb347`).
     - No text, no `<style>` element, no `style` attribute, no `href` or `xlink:href`, and no URL other than the
@@ -93,7 +96,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - _Requirements: 16.1, 16.4_
     - _Design: Logo and favicon_
 
-  - [ ] 2.2 Build the Cabinet in `index.html`, `src/player/style.css`, `src/player/i18n.ts` and `src/player/main.ts`
+  - [x] 2.2 Build the Cabinet in `index.html`, `src/player/style.css`, `src/player/i18n.ts` and `src/player/main.ts`
     - `style.css` `:root`: add the palette tokens of the design table (`--bakelite-0..2`, `--brass`, `--brass-dark`,
       `--glass-0`, `--glass-1`, `--dial-ink`, `--needle`, `--key-0`, `--key-1`, `--lamp-off`, `--lamp-on-0`,
       `--lamp-on-1`, `--lamp-ink`, `--panel-0`, `--panel-1`) and `--display: Georgia, 'Times New Roman', serif`. The
@@ -139,8 +142,8 @@ tested with Vitest and fast-check, as in `design.md`.
     - Journal line.
     - _Requirements: 3.2, 3.4, 16.1, 16.3, 16.4, 2.7_
 
-- [ ] 3. Dial: Dial_Window, FM_Scale and Needle (Requirement 4)
-  - [ ] 3.1 Add `fmPosition` and `fmTicks` to `src/player/dial.ts`
+- [x] 3. Dial: Dial_Window, FM_Scale and Needle (Requirement 4)
+  - [x] 3.1 Add `fmPosition` and `fmTicks` to `src/player/dial.ts`
     - `fmPosition(mhz)` = `sin(π/2 × clamp((mhz − 88) / 20, 0, 1))`; `NaN` gives 0 (design D1).
     - `fmTicks()` returns the constant table: every 1 MHz from 88 to 100, then 102, 104 and 108; `major` with a
       `label` at 88, 92, 96, 100 and 108; `label: null` elsewhere.
@@ -149,7 +152,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - _Requirements: 4.1, 4.3_
     - _Design: Dial (FM_Scale law), Data Models (`dial.ts` additions)_
 
-  - [ ] 3.2 Write unit tests for `fmPosition` and `fmTicks` in `test/radio-visual.units.test.ts` (new file)
+  - [x] 3.2 Write unit tests for `fmPosition` and `fmTicks` in `test/radio-visual.units.test.ts` (new file)
     - `fmPosition` at 88 → 0, 88.3 → 2.36 %, 94.7 → 50.23 %, 101.1 → 85.67 %, 108 → 100 %, to two decimals.
     - `NaN` → 0; values below 88 clamp to 0 and above 108 clamp to 1.
     - `fmTicks` holds exactly the listed frequencies, and the five labelled ticks are 88, 92, 96, 100 and 108.
@@ -157,7 +160,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - Journal line.
     - _Requirements: 2.10, 4.1, 4.3_
 
-  - [ ] 3.3 Write property test for `fmPosition` in `test/radio-visual.properties.test.ts` (new file)
+  - [x] 3.3 Write property test for `fmPosition` in `test/radio-visual.properties.test.ts` (new file)
     - **Property 4: FM_Scale position is monotone and bounded**
     - **Validates: Requirements 4.3**
     - Generator: `fc.double({ min: 88, max: 108 })` pairs. Oracle: result in [0, 1], 0 at 88, 1 at 108, strictly
@@ -167,7 +170,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 3.4 Build the Dial_Window, FM_Scale and Needle in `index.html`, `src/player/style.css` and `src/player/main.ts`
+  - [x] 3.4 Build the Dial_Window, FM_Scale and Needle in `index.html`, `src/player/style.css` and `src/player/main.ts`
     - `index.html`: after the legend, `<div class="dial-window" aria-hidden="true"><div class="fm-track"><svg
       id="fm-scale" class="fm-scale"></svg><div class="needle" aria-hidden="true"></div></div></div>`, then
       `.dial-stations` holding the three Dial `<label>` lines with their exact text. The SVG has no `viewBox` and no
@@ -217,8 +220,8 @@ tested with Vitest and fast-check, as in `design.md`.
     - Journal line.
     - _Requirements: 4.7, 15.4_
 
-- [ ] 4. One visible caption (Requirement 14)
-  - [ ] 4.1 Hide `#status` visually and add `#sysline` in `index.html`, `src/player/style.css` and `src/player/main.ts`
+- [x] 4. One visible caption (Requirement 14)
+  - [x] 4.1 Hide `#status` visually and add `#sysline` in `index.html`, `src/player/style.css` and `src/player/main.ts`
     - `index.html`: move `#caption` (no `aria-live`) to right after the Cabinet and add
       `<p id="sysline" class="sysline" aria-hidden="true"></p>` after it. `#status` keeps its markup, its
       `aria-live="polite"` and its class (14.2, 14.3). Neither moved element is focusable, so the Tab order does not
@@ -257,8 +260,8 @@ tested with Vitest and fast-check, as in `design.md`.
     - Journal line.
     - _Requirements: 14.1, 14.3_
 
-- [ ] 5. Responsive skeleton (Requirement 15)
-  - [ ] 5.1 Add the single breakpoint and the narrow layout in `src/player/style.css`
+- [x] 5. Responsive skeleton (Requirement 15)
+  - [x] 5.1 Add the single breakpoint and the narrow layout in `src/player/style.css`
     - One breakpoint, `@media (min-width: 56em)`. Below it everything is one column in DOM order.
     - `main` padding `clamp(.75rem, 3vw, 1.5rem)`; grid tracks use `minmax(0, …)`; flex rows wrap; tiles and keys
       keep `overflow-wrap: anywhere`; text sizes in `rem`.
@@ -271,7 +274,7 @@ tested with Vitest and fast-check, as in `design.md`.
     - _Requirements: 15.1, 15.3, 15.4, 15.5, 3.3_
     - _Design: Responsive layout, Layout and Tab order, D2_
 
-- [ ] 6. Checkpoint 1: visual review of group 1
+- [x] 6. Checkpoint 1: visual review of group 1
   - Run `npm test` and make sure every test passes.
   - Run the existing e2e suite with `CHROME=/usr/bin/google-chrome-stable npm run e2e`. Every check that passes today
     must still pass (Requirement 2.9). The deferred e2e sub-tasks add no new checks in the first pass.
@@ -323,6 +326,7 @@ tested with Vitest and fast-check, as in `design.md`.
       `::before { content: "…" / ""; color: var(--amber); }` (↑ ← ● → ↓ ◎). Keys stay at least 44 × 44 px through the
       key-cap rule. No transition and no animation (6.8).
     - Contrast block: the glyph colour (`--amber`) on the key-cap stops; `.deck-label` on the `.cabinet` stops.
+    - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold").
     - Journal line.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 2.4, 2.8, 15.3_
     - _Design: Control_Pad, D2, Layout and Tab order, Cabinet (wide layout)_
@@ -420,6 +424,12 @@ tested with Vitest and fast-check, as in `design.md`.
     - `style.css`: the `.compass` grid from the design (areas `". ahead ." "left you right" ". behind ."`, kept height
       when empty), the four `.exit-cell[data-dir]` area rules, the `.compass::after` centre dot, and `.lock-mark` as a
       small amber padlock from borders only. No transition and no animation (7.11).
+    - `tools/e2e/play-all.mjs` (approved by the owner at checkpoint 1): in the added-element watcher `WATCH_APP`,
+      allow an added `button` only when its parent is an `.exit-cell` inside `#exits`, together with the spans
+      `renderExits()` puts inside it (`.exit-label`, and for a locked exit `.lock-mark` and `.vh`). This follows the
+      same pattern as the `#options` buttons. Every other added element is still recorded. Change nothing else in
+      that file, and the existing e2e suite must still pass.
+    - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold").
     - Journal line.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 2.4, 15.3_
     - _Design: Exit_Buttons (parts, script, CSS), D2, D6_
@@ -448,6 +458,7 @@ tested with Vitest and fast-check, as in `design.md`.
     locked exit. These go beyond the skill's standard list, so take one screenshot per state: press Listen around at a
     node with several exits so the Engine names them, and capture the Tower node with `front_door` before the keypad
     is solved for the Lock_Mark.
+  - Check "Caption above the fold" (Notes) at 1280×900 on the first scene of each Station.
   - Never commit captures. Check with `git status --short` that nothing from `.playwright-mcp/` and no image is left.
   - Fix every item of the returned list before group 3 starts, then run `npm test` again.
   - Ensure all tests pass, ask the user if questions arise.
@@ -543,6 +554,7 @@ tested with Vitest and fast-check, as in `design.md`.
       glass tint, the vignette and the still scanlines as three background layers. Nothing moves.
     - The canvas keeps `pointer-events: none` (9.9).
     - Contrast block: the existing `#surface` entry reads the new hex stops and the focus ring stays at 3:1.
+    - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold").
     - Journal line.
     - _Requirements: 9.1, 9.9, 2.3, 2.7, 2.8_
     - _Design: Radar and Phosphor_Screen ("Phosphor_Screen and the scope")_
@@ -595,6 +607,7 @@ tested with Vitest and fast-check, as in `design.md`.
     1280×900 and 390×844 only.
   - Captures for this checkpoint (design checkpoint 3): the radar with Range_Rings, Degree_Ticks, Listener_Head and a
     Trail on the Maze bells, and each Station_Silhouette (Tower, Maze, Booth).
+  - Check "Caption above the fold" (Notes) at 1280×900 on the first scene of each Station.
   - Never commit captures. Check with `git status --short` that nothing from `.playwright-mcp/` and no image is left.
   - Fix every item of the returned list before group 4 starts, then run `npm test` again.
   - Ensure all tests pass, ask the user if questions arise.
@@ -666,6 +679,7 @@ tested with Vitest and fast-check, as in `design.md`.
       `change` handler and `aria-valuetext` stay as today (5.4).
     - No colour or brightness changes with the level (5.6); the pointer moves in one step under Reduced_Motion (5.5).
     - Contrast block: `.knob-scale` (`--dim`) on the `.cabinet` stops; the focus ring on the knob face.
+    - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold").
     - Journal line.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 2.3, 2.8_
     - _Design: Intensity_Knob_
@@ -736,6 +750,7 @@ tested with Vitest and fast-check, as in `design.md`.
       the new Station's nodes (8.8).
     - `style.css`: `.visited-map` (`width: min(100%, 10rem); aspect-ratio: 1`, brass border, dark radial background)
       and the `.map-*` fills and strokes from the design. No text, no transition, no animation (8.7).
+    - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold").
     - Journal line.
     - _Requirements: 8.1, 8.3, 8.4, 8.6, 8.7, 8.8, 2.3, 2.7_
     - _Design: Visited_Map (parts, script, CSS)_
@@ -846,6 +861,7 @@ tested with Vitest and fast-check, as in `design.md`.
       the Credits panel.
     - Fix any rule that still makes the page scroll sideways or cuts off a control or the caption. Layout only, never a
       colour (15.5).
+    - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold").
     - Journal line.
     - _Requirements: 15.1, 15.2, 15.3, 15.5_
     - _Design: Responsive layout_
@@ -902,6 +918,7 @@ tested with Vitest and fast-check, as in `design.md`.
     Visited_Map; the Credits overlay; the radar at 390×844. The skill cannot hold the listening state, so the
     listening look is judged from its CSS and reported as "styled but not seen". A state that could not be reached is
     reported as "not captured".
+  - Check "Caption above the fold" (Notes) at 1280×900 on the first scene of each Station.
   - Never commit captures. Check with `git status --short` that nothing from `.playwright-mcp/` and no image is left.
   - Fix every item of the returned list before the demo video is recorded, then run `npm test` again.
   - Ensure all tests pass, ask the user if questions arise.
@@ -931,7 +948,13 @@ tested with Vitest and fast-check, as in `design.md`.
   7.4, 8.8, 14.4, 15.3, 17.3, 18.3, 20.2). It is the only file under `tools/` this spec may edit, and only inside
   those sub-tasks (design "Files that change"). All nine stay optional and are deferred: the first pass skips them.
   Every checkpoint (tasks 6, 9, 13, 22 and 23) runs the existing e2e suite with
-  `CHROME=/usr/bin/google-chrome-stable npm run e2e`, and every check that passes today must still pass.
+  `CHROME=/usr/bin/google-chrome-stable npm run e2e`, and every check that passes today must still pass. Two edits
+  outside those sub-tasks have the owner's approval, given at checkpoint 1. Checkpoint 1 (task 6) changed the markup
+  check and the added-element watcher `WATCH_APP`: the watcher now also allows SVG elements added inside the page's
+  own `svg` elements, and the markup check leaves out the page's own `img` and `svg` nodes, read once after boot.
+  Task 8.6 changes `WATCH_APP` once more, to allow its Exit_Button `button` elements in the `.exit-cell` divs of
+  `#exits` and the spans `renderExits()` puts inside them, the same pattern as the `#options` buttons. It changes
+  nothing else in the file.
 - **Property tests.** fast-check, at least 100 runs each, one test per property, each tagged
   `// Feature: radio-visual-polish, Property N: <title>`. Properties 1 to 9 are in `design.md` "Correctness
   Properties". `blipMarks` (9.4) stays covered by haunted-radio-ui Property 14 and `fadeMarks` by its Property 15.
@@ -948,6 +971,13 @@ tested with Vitest and fast-check, as in `design.md`.
   checkpoint 2 (task 9) after wave 11, checkpoint 3 (task 13) after wave 15, and tasks 22 and 23 after wave 25.
 - **Shared journal file.** Every task adds a journal line, so the graph does not count `docs/kiro-journal.md` as a
   shared-file conflict. When two parallel tasks both add a line, keep both, newest first (team-boundaries).
+- **Caption above the fold (owner decision, checkpoint 1).** At 1280×900, with the page scrolled to the top, the whole
+  `#caption` box is inside the viewport on the first scene of each Station (Tower, Maze, Booth). Checkpoint 1 (task 6)
+  met the rule by tightening the Cabinet and Dial spacing in `src/player/style.css`. Every task that adds or sizes
+  anything in the Cabinet keeps the rule: at least 7.2, 8.6, 11.1, 15.1, 16.5 and 20.1. The rule wins over a size in
+  `design.md`. For example, if `#surface` at `min(100%, 28rem, 70vh)` (task 11.1) breaks it, that task uses a smaller
+  term and says so in its journal line. Never shrink text below its current size, or a control below 44 × 44 px, to
+  meet the rule. The checkpoint tasks 9, 13 and 22 check it, and task 23 too if it runs the visual-review skill.
 
 ## Task Dependency Graph
 

@@ -50,6 +50,7 @@ export const UI = {
     creditsVoices: 'Voices',
     creditsLicense: 'License',
     creditsRepo: 'Source code on GitHub',
+    onAir: 'ON AIR',
   },
   es: {
     voicePrivacy: 'La entrada de voz usa el reconocimiento de voz de tu navegador. Algunos navegadores envían el audio a su propio servicio en la nube; este juego no lo recibe ni lo guarda. Teclas, toques y texto funcionan sin micrófono.',
@@ -100,6 +101,7 @@ export const UI = {
     creditsVoices: 'Voces',
     creditsLicense: 'Licencia',
     creditsRepo: 'Código fuente en GitHub',
+    onAir: 'AL AIRE',
   },
 } as const satisfies Record<Lang, Record<string, unknown>>;
 

@@ -46,3 +46,28 @@ export function noticeText(world: Pick<World, 'contentNotice'>, lang: Lang): str
   const text = world.contentNotice[lang];
   return text.trim() === '' ? world.contentNotice.en : text;
 }
+
+// FM_Scale geometry (radio-visual-polish R4.1, R4.3; design D1). Pure math and a constant table; main.ts draws it.
+const FM_LOW_MHZ = 88;
+const FM_SPAN_MHZ = 20;
+const FM_TICK_MHZ: readonly number[] = [88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 104, 108];
+const FM_MAJOR_MHZ: ReadonlySet<number> = new Set([88, 92, 96, 100, 108]);
+
+/** Fraction along the FM_Scale track for a frequency, quarter-sine dial law (D1):
+ *  sin(π/2 × clamp((mhz − 88) / 20, 0, 1)). Always in [0, 1]; strictly increasing on [88, 108]; NaN → 0. */
+export function fmPosition(mhz: number): number {
+  if (Number.isNaN(mhz)) return 0;
+  const t = Math.min(Math.max((mhz - FM_LOW_MHZ) / FM_SPAN_MHZ, 0), 1);
+  return Math.sin((Math.PI / 2) * t);
+}
+
+export interface FmTick { mhz: number; major: boolean; label: string | null }
+
+/** The ticks to draw: every 1 MHz from 88 to 100, then 102, 104, 108; major (with a numeral) at 88, 92, 96, 100, 108.
+ *  A pure constant table, independent of the Stations. Returns a fresh array on every call. */
+export function fmTicks(): FmTick[] {
+  return FM_TICK_MHZ.map((mhz) => {
+    const major = FM_MAJOR_MHZ.has(mhz);
+    return { mhz, major, label: major ? String(mhz) : null };
+  });
+}

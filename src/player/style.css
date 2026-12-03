@@ -5,12 +5,35 @@
   --amber: #e8a33d; /* accents, contrast ~9:1 */
   --line: #3a2f22;
   --focus: #ffd27a;
+  /* Tube-radio palette (radio-visual-polish design, "Shared visual rules"). Text sits only on surfaces whose stops
+     the contrast block of test/player-units.test.ts reads. */
+  --bakelite-0: #110b07; /* Cabinet body, darkest stop */
+  --bakelite-1: #1f140c;
+  --bakelite-2: #2e1d10; /* Cabinet body, lightest stop */
+  --brass: #a8834f; /* trim, never text */
+  --brass-dark: #5c4528; /* borders, never text */
+  --glass-0: #1a1108; /* Dial_Window edge */
+  --glass-1: #4a2f14; /* Dial_Window backlit centre */
+  --dial-ink: #f3e6c9; /* FM numerals and ticks */
+  --needle: #ff7a3d; /* Needle, never text */
+  --key-0: #2a1b0f; /* key caps, top stop */
+  --key-1: #1d130b; /* key caps, bottom stop */
+  --lamp-off: #24110b; /* ON AIR lamp at rest */
+  --lamp-on-0: #8a2e16; /* ON AIR lamp lit */
+  --lamp-on-1: #7a2914;
+  --lamp-ink: #f6d2b0; /* ON AIR text */
+  --panel-0: #1a120b; /* Notice card and Credits panel */
+  --panel-1: #120d09;
+  --display: Georgia, 'Times New Roman', serif; /* titles and the Dial legend only; the serif stack until a font is approved */
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 /* Author display rules (#radio, #options, #credits) must never override the hidden attribute. */
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 18px/1.5 Georgia, 'Times New Roman', serif; }
+/* Text sizes are in rem (R15.2): the root is 112.5 % of the reader's own font size, so 18px at the browser default,
+   and every rem follows the reader's setting as well as the browser zoom. */
+html { font-size: 112.5%; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: Georgia, 'Times New Roman', serif; line-height: 1.5; }
 
 /* Skip link: off screen until it has focus, then visible at the top left (R8.7). */
 .skip { position: absolute; left: -9999px; top: 1rem; }
@@ -19,7 +42,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   padding: .5rem .8rem; border: 1px solid var(--focus); border-radius: 8px;
 }
 
-main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; }
+/* The top padding stays at the phone value at every width: it is the space above the Cabinet, and the caption must sit
+   above the fold at 1280x900 (owner decision at checkpoint 1, tasks.md Notes "Caption above the fold"). */
+main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: clamp(.75rem, 3vw, 1.5rem); padding-top: .75rem; }
 h1 { font-weight: normal; letter-spacing: .08em; color: var(--amber); font-size: 1.6rem; text-align: center; }
 #notice { max-width: 36rem; }
 #notice p { color: var(--ink); }
@@ -29,6 +54,15 @@ button {
   background: #14100b; color: var(--ink); border: 1px solid var(--line); border-radius: 999px;
   padding: .6rem 1.1rem; min-height: 44px; min-width: 44px; cursor: pointer;
 }
+/* Key caps (baseline B15): one look for every radio key. Placed before the pressed and checked rules, so their amber
+   edge and text still win on .knobs buttons. No transition: :active is an instant inset press. */
+.key, .knobs button, #options button {
+  background: linear-gradient(180deg, var(--key-0), var(--key-1));
+  border: 1px solid var(--brass-dark); border-radius: .6rem;
+  min-height: 44px; min-width: 44px; overflow-wrap: anywhere;
+  box-shadow: inset 0 1px 0 #3a2716, 0 .15rem 0 #0a0705;
+}
+.key:active, .knobs button:active, #options button:active { box-shadow: inset 0 .15rem .35rem #000; }
 button.primary { border-color: var(--amber); color: var(--amber); }
 button[aria-pressed=true], button[aria-checked=true] { border-color: var(--amber); color: var(--amber); }
 button[aria-disabled=true] { color: var(--dim); }
@@ -36,33 +70,129 @@ button[aria-disabled=true] { color: var(--dim); }
 details { color: var(--dim); margin-top: 1rem; }
 summary { cursor: pointer; color: var(--ink); }
 
-#radio { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 1rem; }
-.cabinet { border: 1px solid var(--line); border-radius: 18px; padding: 1rem; background: radial-gradient(ellipse at top, #1a130c, #0b0907 70%); }
-
-/* Dial: a fieldset of three radio inputs in frequency order (R2.1, R2.2). */
-.dial {
-  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem;
-  margin: 0; padding: 0 0 1rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+/* position: relative keeps the visually hidden #status box inside the radio section (D5). The width is capped with
+   min() against 100 %, so the radio fills a 1280 px window (R3.3) and never pushes a narrow page sideways (R15.1).
+   The .5rem gap is the space between the Cabinet and the caption (caption above the fold, see .cabinet). */
+#radio { position: relative; width: min(100%, 64rem); display: flex; flex-direction: column; gap: .5rem; }
+/* Cabinet (R3): the bakelite radio body and the layout grid, one column in DOM order. The grain lines and the sheen
+   use stops between --bakelite-0 and --bakelite-2 only, so the contrast block bounds every text on the body.
+   Caption above the fold (owner decision at checkpoint 1, tasks.md Notes): at 1280x900 the whole #caption is in view
+   on each Station's first scene. The Cabinet, Dial and grille spacing is tightened for it: the gaps, the legend
+   margin and the block padding only. Inline padding, widths and text sizes are unchanged. The Cabinet and grille
+   block padding keep their 390 px values, so at 390 px only the gaps, the legend margin and the Dial_Window
+   padding are tighter. */
+.cabinet {
+  position: relative; display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "top" "dial" "knobs" "screen";
+  padding: clamp(.75rem, 1.5vw, 1rem) clamp(.75rem, 2.5vw, 1.5rem);
+  border: 2px solid var(--brass-dark); border-radius: 2.25rem 2.25rem 1.25rem 1.25rem;
+  box-shadow: inset 0 0 0 .35rem var(--bakelite-0), inset 0 0 0 calc(.35rem + 1px) var(--brass-dark), 0 1.5rem 3rem #000;
+  background:
+    repeating-linear-gradient(100deg, #24170d 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, var(--bakelite-2), var(--bakelite-1) 40%, var(--bakelite-0));
 }
-.dial legend { color: var(--dim); padding: 0; margin-bottom: .5rem; }
+/* Speaker_Grille: the cloth is the background of the box that holds the Game_Surface, with no element of its own (R3.2). */
+.grille {
+  grid-area: screen; display: grid; grid-template-columns: minmax(0, 1fr); padding: .5rem clamp(.5rem, 2vw, 1rem); border-radius: 1.25rem;
+  background: radial-gradient(circle, #3a2716 0 1.2px, transparent 1.6px) 0 0 / 7px 7px, linear-gradient(#1a110a, #0f0a06);
+  box-shadow: inset 0 0 1.5rem #000, inset 0 0 0 1px var(--brass-dark);
+}
+/* Top row: lamp, badge and Magic_Eye, all decorative (aria-hidden in the markup, nothing focusable, R3.4). */
+.cabinet-top {
+  grid-area: top; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0 .75rem; pointer-events: none;
+}
+.badge { display: block; width: 48px; height: 48px; }
+/* ON AIR lamp at rest. The lit layer waits behind the text; a phase look raises its opacity after the 350 ms hold (D4). */
+.on-air {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; padding: .2rem .8rem;
+  border: 1px solid var(--brass-dark); border-radius: 999px; background: var(--lamp-off); color: var(--lamp-ink);
+  font-size: .85rem; line-height: 1.2; font-variant: small-caps; letter-spacing: .14em;
+}
+.on-air::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: linear-gradient(180deg, var(--lamp-on-0), var(--lamp-on-1));
+  opacity: 0; transition: opacity 500ms ease 350ms;
+}
+/* Magic_Eye at rest: a dark wedge of --eye-shadow degrees at the top of an amber fan, in a dark glass ring. A phase
+   look changes only the angle, after the 350 ms hold (D4). Without @property support the angle changes as one step. */
+@property --eye-shadow { syntax: '<angle>'; inherits: false; initial-value: 64deg; }
+.magic-eye {
+  --eye-shadow: 64deg;
+  flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #140d07 0 24%, transparent 25% 78%, #0d0906 80%),
+    conic-gradient(from calc(var(--eye-shadow) * -0.5), #140d07 0 var(--eye-shadow), #d9a441 var(--eye-shadow));
+  box-shadow: 0 0 0 1px var(--brass-dark), 0 0 .5rem #d9a44140;
+  transition: --eye-shadow 600ms ease 350ms;
+}
+
+/* Dial: a fieldset of three radio inputs in frequency order (R2.1, R2.2, R4.2). The generic fieldset frame is reset;
+   min-width: 0 lets the fieldset shrink below its content width, so a phone never scrolls sideways (R15.1). */
+.dial {
+  grid-area: dial; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; min-width: 0;
+  margin: 0; padding: 0; border: 0; border-radius: 0;
+}
+.dial legend { color: var(--dim); font: 1.25rem/1.2 var(--display); padding: 0; margin-bottom: .25rem; }
+
+/* Dial_Window (R4.1): the backlit glass in front of the FM_Scale. aria-hidden in the markup, nothing focusable (R4.8).
+   The sheen fades to transparent, so the backlit centre shows through it; every colour that paints the glass is a
+   listed stop, so the contrast block bounds the numerals and the focus ring on it. */
+.dial-window {
+  position: relative; overflow: hidden; padding: .25rem 1.5rem;
+  border: 2px solid var(--brass-dark); border-radius: 1rem 1rem .6rem .6rem;
+  background:
+    linear-gradient(170deg, #5a3a1a 0 6%, transparent 30%),
+    radial-gradient(ellipse at 50% 115%, var(--glass-1), var(--glass-0) 72%);
+  box-shadow: inset 0 0 0 1px var(--brass), inset 0 0 1.25rem #000, 0 .15rem .4rem #000;
+}
+/* The scale and the Needle sit above the window's later overlays (design "State looks"). */
+.fm-track { position: relative; height: 4.25rem; z-index: 1; }
+/* FM_Scale (D1): main.ts fills the SVG once at boot, at fmPosition percentages of the track. No viewBox, so the
+   numerals and pips keep their size at every width and zoom. The 1.5rem side padding of the window leaves room for
+   the 88 and 108 numerals at 0 % and 100 %. */
+.fm-scale { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: var(--dial-ink); }
+.fm-tick { stroke: currentColor; stroke-width: 1px; }
+.fm-tick.major { stroke-width: 1.5px; }
+.fm-num { fill: currentColor; font: .8rem/1 Georgia, serif; } /* under 1.25rem, so not the Display_Font (R18.1) */
+/* Fewer numerals below 56em (owner decision at checkpoint 1): on a phone the track is about 274 px, so "88" sits under
+   the Tower Needle and "100" meets the Booth Needle. buildFmScale() draws the numerals in the order 88, 92, 96, 100,
+   108, so the 1st and the 4th <text> are hidden here; the Responsive layout block shows them again from 56em. */
+.fm-num:nth-of-type(1), .fm-num:nth-of-type(4) { display: none; }
+/* Station pips: brass, the selected Station's pip lit in amber. --brass, not --brass-dark, so the two unselected marks
+   still show on the dark edge of the glass (checkpoint 1). The fill change waits out the 350 ms hold, so a fast run
+   along the Dial changes a pip at most three times a second (D4, R2.6). */
+.fm-pip { fill: var(--brass); transition: fill 300ms ease 350ms; }
+.dial[data-station="tower"] .fm-pip[data-station="tower"] { fill: var(--amber); }
+.dial[data-station="maze"] .fm-pip[data-station="maze"] { fill: var(--amber); }
+.dial[data-station="booth"] .fm-pip[data-station="booth"] { fill: var(--amber); }
+
+/* Needle: decorative, behind the glass, at the selected Station's frequency on the FM_Scale (R4.3, R4.4). The three
+   positions are fmPosition(world.dial) x 100 to two decimals (D1). It slides in .6 s; the global Reduced_Motion block
+   makes the move one step (R4.5, R4.6). */
+.needle {
+  position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px;
+  background: linear-gradient(var(--needle), #b8461f); box-shadow: 0 0 .4rem #ff7a3d80;
+  pointer-events: none; transition: left .6s ease;
+}
+.dial[data-station="tower"] .needle { left: 2.36%; }
+.dial[data-station="maze"] .needle { left: 50.23%; }
+.dial[data-station="booth"] .needle { left: 85.67%; }
+
+/* Station tiles: one per row on a phone, so the longest label fits on one line at 390 px (R4.7, R15.4); three in a
+   row from the one breakpoint (see "Responsive layout" at the end). Each tile is a key cap on --key-1 with the
+   native radio kept visible. */
+.dial-stations { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
 .dial label {
-  display: flex; align-items: center; gap: .5rem; margin: 0; min-height: 44px; padding: .4rem .6rem;
-  background: #14100b; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+  display: flex; align-items: center; gap: .5rem; margin: 0; min-width: 0; min-height: 44px; padding: .4rem .6rem;
+  background: var(--key-1); color: var(--ink); border: 1px solid var(--brass-dark); border-radius: .6rem;
+  box-shadow: inset 0 1px 0 #3a2716, 0 .15rem 0 #0a0705; overflow-wrap: anywhere; cursor: pointer;
 }
 .dial label:has(input:checked) { border-color: var(--amber); color: var(--amber); }
 .dial input[type=radio] { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--amber); cursor: pointer; }
 .dial input[type=radio]:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 
-/* Needle: decorative, one position per selected Station, centred under its column (R2.14, R7.6). */
-.needle {
-  position: absolute; bottom: -1px; left: calc((100% - 1rem) / 6); width: 2px; height: 1.2rem; margin-left: -1px;
-  background: var(--amber); pointer-events: none; transition: left .6s ease;
-}
-.dial[data-station="tower"] .needle { left: calc((100% - 1rem) / 6); }
-.dial[data-station="maze"] .needle { left: 50%; }
-.dial[data-station="booth"] .needle { left: calc(100% - (100% - 1rem) / 6); }
-
-.knobs { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; padding-top: 1rem; }
+.knobs { grid-area: knobs; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 .knobs label { color: var(--dim); }
 input[type=range] { accent-color: var(--amber); width: 8rem; min-height: 44px; }
 
@@ -91,17 +221,31 @@ body.listening .glow { background: radial-gradient(circle at 50% 60%, rgba(232,1
 /* Visualizer canvas: decorative, ignores pointer input (R5.4, R5.5). */
 .radar { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 
-#caption { min-height: 4.5em; font-size: 1.15rem; color: var(--ink); margin: 0; }
+/* overflow-wrap: a long word (a 40-character name or city in the bulletin line) breaks instead of widening a phone
+   page (R15.1). position: relative puts the caption in the positioned paint layer after the Cabinet, so the Cabinet's
+   drop shadow, which reaches about 80 px below it, paints under the caption text and never dims it (R14.4, 4.5:1). */
+#caption { position: relative; min-height: 4.5em; font-size: 1.15rem; color: var(--ink); margin: 0; overflow-wrap: anywhere; }
 .status { color: var(--dim); font-size: .9rem; margin: 0; }
+/* One visible caption (R14, design D5): #status stays the one polite Live_Region but is hidden from sight and kept in
+   the accessibility tree, so it keeps announcing and the scene text shows only in #caption. Never display: none,
+   visibility: hidden, the hidden attribute, aria-hidden or a zero font size, which would remove it or silence it.
+   .vh reuses the same technique for text that only assistive technology needs. */
+#status, .vh {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* #sysline (aria-hidden, not live) shows sighted players the system messages that have no caption (D5). */
+.sysline { min-height: 1.5em; margin: 0; color: var(--dim); font-size: .95rem; overflow-wrap: anywhere; }
 #options { display: flex; flex-direction: column; gap: .5rem; }
 
-fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+/* min-width: 0 replaces the fieldset default (min-content), so the Notice profile never widens a narrow page (R15.1). */
+fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 12px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
 legend { color: var(--ink); padding: 0 .4rem; }
 label { display: block; margin-top: .6rem; color: var(--ink); }
 input[type=text] { font: inherit; width: 100%; background: #14100b; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; min-height: 44px; }
 #say-form { justify-content: stretch; align-items: end; }
 #say-form label { flex-basis: 100%; }
-#say-form input { flex: 1; }
+#say-form input { flex: 1; min-width: 0; } /* the field shrinks beside its button instead of overflowing (R15.1) */
 
 /* Credits_Screen: plain, dark and warm; no motion of its own (R13). */
 #credits {
@@ -119,6 +263,18 @@ input[type=text] { font: inherit; width: 100%; background: #14100b; color: var(-
 #credits ul { margin: 0; padding-left: 1.2rem; }
 #credits li { margin: .25rem 0; }
 #credits-close { margin-top: 1.25rem; }
+
+/* Responsive layout (R15; design "Responsive layout", "Layout and Tab order", D2). This is the one breakpoint, 56em
+   (896 CSS px, since media-query em is the browser's 16 px). Below it everything is one column in DOM order (Cabinet
+   top, Dial_Window, the Station tiles one per row, the knob row, which wraps, the grille, then the caption, sysline,
+   Option_List, Say_Form and Retry). 1280x900 at 100 % is wide; 390x844 and 1280x900 at 200 % (640 CSS px) are narrow.
+   Rules here change layout only, never a colour, so the contrast checks hold at every size (R15.5). No CSS order, no
+   grid placement ahead of an earlier DOM element and no positive tabindex anywhere, so the Tab order is the DOM order
+   at every width and zoom (R15.3). The Cabinet stays one column until the deck lands (task 7.2). */
+@media (min-width: 56em) {
+  .dial-stations { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fm-num:nth-of-type(1), .fm-num:nth-of-type(4) { display: revert; } /* all five FM numerals on a wide track */
+}
 
 /* One global block: no animation and no transition anywhere while Reduced_Motion is on (R7.1, R7.6). */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0s !important; } }
