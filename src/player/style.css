@@ -279,6 +279,15 @@ body.listening .glow { background: radial-gradient(circle at 50% 60%, rgba(232,1
 
 /* Visualizer canvas: decorative, ignores pointer input (R5.4, R5.5). */
 .radar { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+/* Phosphor_Screen (R9.1, R19.22): glass tint, vignette and still scanlines over the First_Person_View, inside the
+   current #surface box. Decorative and aria-hidden; nothing on it moves (no animation, no transition). */
+.phosphor {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background:
+    linear-gradient(150deg, rgba(255, 220, 160, .07), transparent 40%),
+    radial-gradient(circle, transparent 58%, rgba(0, 0, 0, .7) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px);
+}
 
 /* overflow-wrap: a long word (a 40-character name or city in the bulletin line) breaks instead of widening a phone
    page (R15.1). position: relative puts the caption in the positioned paint layer after the Cabinet, so the Cabinet's

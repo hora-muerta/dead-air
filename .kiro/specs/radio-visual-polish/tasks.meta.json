@@ -15,6 +15,30 @@
     "8.4 Write property test for the Exit_Button view model in `test/radio-visual.properties.test.ts`": {
       "status": "passed",
       "lastRunTimestamp": 1796260512507
+    },
+    "24.3 Write property test for the View_Projection in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796263403748
+    },
+    "24.4 Write property test for `blipToListenerPoint` in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796263529072
+    },
+    "24.5 Write property test for the Doorway_Frame placement in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796263867617
+    },
+    "24.6 Write property test for the motion bounds in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796264885204
+    },
+    "24.7 Write property test for the Trail fade in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796265099554
+    },
+    "24.8 Write property test for the Sound_Lights and the painter in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796265309524
     }
   },
   "executionHistory": {
@@ -313,6 +337,157 @@
         "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
         "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
         "timestamp": 1796262602061
+      }
+    ],
+    "24.1 Add the First_Person_View pure functions to `src/player/visualizer.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796262618043
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796262947139
+      }
+    ],
+    "24.2 Add the painter `paintView` to `src/player/visualizer.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796262956107
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796263329237
+      }
+    ],
+    "24.3 Write property test for the View_Projection in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796263337443
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796263450062
+      }
+    ],
+    "24.4 Write property test for `blipToListenerPoint` in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796263457886
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796263541943
+      }
+    ],
+    "24.5 Write property test for the Doorway_Frame placement in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796263550041
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796263885207
+      }
+    ],
+    "24.6 Write property test for the motion bounds in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796263893391
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796264911273
+      }
+    ],
+    "24.7 Write property test for the Trail fade in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796264920102
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796265135143
+      }
+    ],
+    "24.8 Write property test for the Sound_Lights and the painter in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796265143229
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796265329234
+      }
+    ],
+    "24.9 Write unit tests for the First_Person_View in `test/radio-visual.units.test.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796265337847
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796265520680
+      }
+    ],
+    "24.10 Wire the First_Person_View and the Reduced_Motion snapshot in `src/player/main.ts`": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796265529217
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796266091171
+      }
+    ],
+    "24.11 Add the CRT overlay in `index.html` and `src/player/style.css`, keeping the current box": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796266100284
+      },
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796266374061
+      }
+    ],
+    "24. First_Person_View (Requirement 19)": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796266374142
+      }
+    ],
+    "13. Checkpoint 3: visual review of group 3": [
+      {
+        "executionId": "fbd905cd-8c5e-4317-9e24-e7048efcf158",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796266387937
+      },
+      {
+        "executionId": "d0212bc3-979e-49c2-95ca-03132cf9c355",
+        "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
+        "timestamp": 1796268502918
       }
     ]
   }

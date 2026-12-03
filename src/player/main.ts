@@ -26,8 +26,12 @@ import { focusSurfaceAfter, joinLive, liveText, optionKeyIntent, routeEvents, sa
 import { bulletinName, parseProfile, PROFILE_KEY, profileField, serializeProfile, type Profile } from './profile.ts';
 import { CREDITS } from './credits.generated.ts';
 import { clearInert, CREDITS_BACKGROUND_IDS, setInertExcept } from './inert.ts';
-import { soundRadar } from '../engine/radar.ts';
-import { blipMarks, fadeMarks, paintRadar, type Mark } from './visualizer.ts';
+import { soundRadar, type RadarBlip } from '../engine/radar.ts';
+import {
+  blipToListenerPoint, doorways, fadeLights, FOV_DEG, idleSway, lightAlpha, movingIds, paintView, panDoorFade, panStep, shortestDelta,
+  stillTrail, STILL_TRAIL_SAMPLES, SWAY_PX, TRAIL_SPACING_MS, trailStep, walkStep, type Doorway, type Light, type Pan, type TrailPoint,
+  type ViewScene, type Walk,
+} from './visualizer.ts';
 import { initialPhase, phaseOf, phaseStep, type PhaseInput, type PhaseModel } from './phase.ts';
 import { exitButtons, knownExitsStep, noKnownExits, type KnownExits } from './exits.ts';
 
@@ -549,8 +553,10 @@ function interpret(effects: readonly UiEffect[]): { groups: Segment[][]; menuFoc
  *  show_menu effect moved focus to the Dial, so apply() leaves it there (R2.10). */
 function run(events: readonly EngineEvent[]): boolean {
   hideOptions();
+  const knownBefore = known; // the doorway set shown before a turn is drawn from it during the Pan (design D14)
   known = knownExitsStep(known, world.id, s.nodeId, events); // Engine_Events only (D6, R7.1, R7.3)
   renderExits();
+  viewStep(knownBefore); // a turn starts a Pan, a walk a Walk_Motion (19.12, 19.13)
   const effects = routeEvents(events, routeCtx());
   const { groups, menuFocused } = interpret(effects);
   const endCaption = effects.some((fx) => fx.kind === 'end') ? ui().ending : null;
@@ -586,12 +592,13 @@ function apply(intent: Intent, { byPlayer = true, moveFocus = true }: ApplyOptio
   // events are interpreted (R14.7, R14.8). setLang already did this for its own set_lang step.
   if (s.lang !== lang) { lang = s.lang; renderTexts(); }
   if (!s.ended) writeSave();
-  // Reduced_Motion on: one still Visualizer frame for the new state. Off: the frame loop reads `s` by itself (R7.2).
-  if (intent.type !== 'tick') syncRadar();
   // A tick with no Engine_Events leaves the page as it is: the Option_List stays shown for its number keys, and
   // the last sentence stays the one Retry replays. Ticks never move focus (R8.5).
   if (intent.type === 'tick' && s.events.length === 0) return;
   const menuFocused = run(s.events);
+  // Reduced_Motion on: one still First_Person_View snapshot for the new state, after run() has folded the Known_Exit
+  // set and the view state. Off: the frame loop reads `s` by itself (19.16, R7.2).
+  if (intent.type !== 'tick') syncRadar();
   if (moveFocus && !menuFocused && focusSurfaceAfter(intent.type, focusHolder(), byPlayer)) $('surface').focus({ preventScroll: true });
 }
 
@@ -637,22 +644,78 @@ function restart(): void {
   known = noKnownExits(world.id, s.nodeId); // run() below folds the first scene's events into it (R7.3)
   feedPhase({ kind: 'game_started' }); // Play again (R22.8)
   showIntensity();
-  syncRadar(); // Reduced_Motion: the still frame shows the new game's first scene
   run(s.events);
+  syncRadar(); // Reduced_Motion: the still frame shows the new game's first scene, with its Known_Exits (19.16)
   $('surface').focus();
 }
 
-// ---------- Visualizer ----------
-/** Largest frame interval given to fadeMarks. After a long gap (a background tab, a slow frame) a mark's brightness
- *  still changes by at most MAX_FRAME_MS / FADE_MS in one frame, so nothing jumps (R5.7, R7.4). */
+// ---------- Visualizer: the First_Person_View (Requirement 19, D11) ----------
+/** Largest frame interval given to fadeLights and trailStep. After a long gap (a background tab, a slow frame) a
+ *  light's brightness still changes by at most MAX_FRAME_MS / FADE_MS in one frame, so nothing jumps (R5.7, R7.4). */
 const MAX_FRAME_MS = 100;
 /** Reduced_Motion as the browser reports it. Off where matchMedia is missing (the CSS media query still applies). */
 let reducedMotion = false;
-/** The last drawn Visualizer marks, fadeMarks' `prev`. Emptied on a Station change (R5.10) and when the canvas is
- *  cleared, so marks fade in again from 0. */
-let marks: Mark[] = [];
+
+/** View state (design "Frame loop"). Times are performance.now() milliseconds, the clock of requestAnimationFrame.
+ *  A start time of -Infinity means "at rest": panStep then gives toDeg and walkStep the end state. */
+let pan: Pan & { startMs: number } = { fromDeg: 0, toDeg: 0, startMs: -Infinity };
+let walk: Walk & { startMs: number } = { startT: 0, startMs: -Infinity };
+/** The doorway set shown before the current Pan, at the true facing it was built for, and its node (design D14). The
+ *  painter draws it rotated with the view for the first half of the Pan, then cross-fades to the new set. */
+let panOld: { nodeId: string | null; facingDeg: number; doors: Doorway[] } = { nodeId: null, facingDeg: 0, doors: [] };
+/** The drawn Sound_Lights, fadeLights' `prev`, and the Trail in Listener_Space. Emptied on a walk, on a Station change
+ *  and when the canvas is cleared; the Trail also on a turn (19.11, requirements "Resolved during analysis" item 18). */
+let lights: Light[] = [];
+let trail: TrailPoint[] = [];
+/** The `nodeId` and `facingDeg` the view last took in; run() compares the new state with them. */
+let viewNodeId: string | null = null;
+let viewFacingDeg = 0;
+
+/** Puts the view at rest on the current state: no Pan, no Walk_Motion, no light and no Trail. */
+function resetView(): void {
+  lights = [];
+  trail = [];
+  viewNodeId = s ? s.nodeId : null;
+  viewFacingDeg = s ? s.facingDeg : 0;
+  pan = { fromDeg: viewFacingDeg, toDeg: viewFacingDeg, startMs: -Infinity };
+  walk = { startT: 0, startMs: -Infinity };
+  panOld = { nodeId: null, facingDeg: viewFacingDeg, doors: [] };
+}
+
+/** Called by run() after each step: a new `facingDeg` starts a Pan from the current Shown_Facing and empties the Trail
+ *  (19.12); a new `nodeId` starts a Walk_Motion, continuing from the current `t` if one is running, and empties the
+ *  Trail and the lights (19.13). Under Reduced_Motion the view goes straight to rest (19.16). Reads `s` and
+ *  `knownBefore`, the Known_Exit set before this step, which gives the old doorway set of a Pan (design D14). */
+function viewStep(knownBefore: KnownExits): void {
+  if (!s) return;
+  const now = performance.now();
+  const sameNode = s.nodeId === viewNodeId;
+  if (!sameNode) {
+    const cur = walkStep(walk, now - walk.startMs);
+    walk = reducedMotion ? { startT: 0, startMs: -Infinity } : { startT: cur.t < 1 ? cur.t : 0, startMs: now };
+    lights = [];
+    trail = [];
+    viewNodeId = s.nodeId;
+  }
+  if (s.facingDeg !== viewFacingDeg) {
+    const elapsed = now - pan.startMs;
+    const shown = panStep(pan, elapsed);
+    // The old set is the one that dominated the last frame: during the first part of a running Pan that is still the
+    // previous Pan's old set; otherwise the set at the previous true facing. A walk in the same step gives none.
+    const prev = panDoorFade(elapsed);
+    const node = world.nodes[s.nodeId];
+    if (!sameNode || !node || reducedMotion) panOld = { nodeId: null, facingDeg: s.facingDeg, doors: [] };
+    else if (!(prev.oldAlpha > prev.newAlpha && panOld.nodeId === s.nodeId)) {
+      panOld = { nodeId: s.nodeId, facingDeg: viewFacingDeg, doors: doorways(node, knownBefore, viewFacingDeg) };
+    }
+    pan = reducedMotion ? { fromDeg: s.facingDeg, toDeg: s.facingDeg, startMs: -Infinity } : { fromDeg: shown, toDeg: s.facingDeg, startMs: now };
+    trail = [];
+    viewFacingDeg = s.facingDeg;
+  }
+}
+
 /** The pending animation frame, or 0 while the loop is stopped. At most one is pending at a time, so soundRadar runs
- *  at most once per frame (R5.1). */
+ *  at most once per frame (19.17, R9.6). */
 let radarFrameId = 0;
 /** Timestamp of the previous animated frame, or null on the first frame after the loop starts. */
 let radarLastMs: number | null = null;
@@ -676,33 +739,86 @@ function radarLive(): boolean {
   return Boolean(s) && !$('radio').hidden && $('notice').hidden && !creditsOpen;
 }
 
+/** window.devicePixelRatio, or 1 when it is not a positive finite number. */
+function pixelRatio(): number {
+  const ratio = window.devicePixelRatio;
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+}
+
 /** Sets the canvas backing store to its shown size in device pixels, through the `width` and `height` properties only:
  *  no style attribute, which the CSP forbids (R12.4). Setting them clears the canvas, so only a real change sets them. */
 function sizeRadar(canvas: HTMLCanvasElement): void {
-  const ratio = window.devicePixelRatio;
-  const dpr = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  const dpr = pixelRatio();
   const w = Math.round(canvas.clientWidth * dpr);
   const h = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
 }
 
-/** One Visualizer frame: one soundRadar call with the selected Station's `world`, the latest `s` and the audio clock,
- *  one mark per Blip through fadeMarks, then the painter (R5.1 to R5.3, R5.8). Draws nothing and returns false when the
- *  radar is not live or the canvas, its 2D context or the AudioContext is missing. */
-function drawRadar(dtMs: number, still: boolean): boolean {
+/** One target Sound_Light per Blip with a finite Listener_Space point, at its lightAlpha (19.8, 19.9). */
+function blipLights(blips: readonly RadarBlip[]): Light[] {
+  const out: Light[] = [];
+  for (const b of blips) {
+    const p = blipToListenerPoint(b);
+    if (p) out.push({ id: b.id, p, distance: b.distance, alpha: lightAlpha(b.gain, b.distance), moving: b.moving });
+  }
+  return out;
+}
+
+/** One First_Person_View frame. Motion on (`still` false): one soundRadar call with the selected Station's `world`,
+ *  the latest `s` and the audio clock (19.17), then the Pan, Walk_Motion, light fade, Trail, Idle_Sway and Light_Flicker.
+ *  Reduced_Motion (`still` true): one still snapshot at the true facing with no Pan, Walk_Motion, sway or flicker, the
+ *  lights at their target alpha, and a still tail from STILL_TRAIL_SAMPLES extra soundRadar samples taken here only
+ *  (19.16, D8). Doorway_Frames come from the Known_Exits of the current node (D12). Reads only soundRadar, the node's
+ *  exits, `known`, `facingDeg` and `nodeId` (19.18). Draws nothing and returns false when the radar is not live or the
+ *  canvas, its 2D context or the AudioContext is missing. */
+function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
   const gfx = radarSurface();
   const ctx = mixer.audioContext;
   if (!gfx || !ctx || !radarLive()) return false;
   sizeRadar(gfx.canvas);
-  marks = fadeMarks(marks, blipMarks(soundRadar(world, s, ctx.currentTime)), dtMs, still);
-  paintRadar(gfx.g, gfx.canvas.width, gfx.canvas.height, marks);
+  const { width, height } = gfx.canvas;
+  const dpr = pixelRatio();
+  const tSec = ctx.currentTime;
+  const blips = soundRadar(world, s, tSec); // the one call of this frame (19.17)
+  const moving = movingIds(blips);
+  const node = world.nodes[s.nodeId];
+  const doors = node ? doorways(node, known, s.facingDeg) : [];
+  let yawOffsetDeg = 0, swayX = 0, swayY = 0, gridShiftM = 0, placeAlpha = 1, doorFade = 1;
+  let oldDoorways: ViewScene['oldDoorways'];
+  let flickerAt: number | null = null;
+  if (still) {
+    lights = blipLights(blips);
+    const samples: Light[][] = [];
+    for (let k = 1; k <= STILL_TRAIL_SAMPLES; k++) samples.push(blipLights(soundRadar(world, s, tSec - (k * TRAIL_SPACING_MS) / 1000)));
+    trail = stillTrail(samples, moving);
+  } else {
+    const panElapsed = nowMs - pan.startMs;
+    const shown = panStep(pan, panElapsed);
+    yawOffsetDeg = shortestDelta(s.facingDeg, shown);
+    // Doorway cross-fade (design D14): old set rotated with the view, then a one-way fade to the new set.
+    const fade = panDoorFade(panElapsed);
+    if (panOld.nodeId === s.nodeId && fade.oldAlpha > 0) {
+      doorFade = fade.newAlpha;
+      oldDoorways = { doorways: panOld.doors, yawOffsetDeg: shortestDelta(panOld.facingDeg, shown), fade: fade.oldAlpha };
+    }
+    ({ gridShiftM, placeAlpha } = walkStep(walk, nowMs - walk.startMs));
+    lights = fadeLights(lights, blipLights(blips), dtMs, false);
+    trail = trailStep(trail, lights, moving, dtMs);
+    ({ dx: swayX, dy: swayY } = idleSway(nowMs, SWAY_PX * dpr));
+    flickerAt = nowMs;
+  }
+  paintView(gfx.g, width, height, {
+    view: { width, height, fovDeg: FOV_DEG, yawOffsetDeg, swayX, swayY },
+    gridShiftM, placeAlpha, doorways: doors, lights, trail, flickerAt, lineScale: dpr, doorFade,
+    ...(oldDoorways ? { oldDoorways } : {}),
+  });
   return true;
 }
 
-/** Draws no marks and no ring (R5.9). */
+/** Draws nothing (R5.9) and puts the view state at rest. */
 function clearRadar(): void {
-  marks = [];
+  resetView();
   const gfx = radarSurface();
   if (gfx) gfx.g.clearRect(0, 0, gfx.canvas.width, gfx.canvas.height);
 }
@@ -713,32 +829,43 @@ function stopRadarLoop(): void {
   radarLastMs = null;
 }
 
-/** The animation-frame loop, Reduced_Motion off (R5.1, R5.2). When the radar is no longer live it clears the canvas and
- *  stops, so no soundRadar call is made while the radar is hidden (R5.9); syncRadar starts it again. */
+/** The animation-frame loop, Reduced_Motion off. It keeps running while the radar is live, also with no Sound_Light,
+ *  for the Idle_Sway and Light_Flicker (19.14); the browser runs no frame in a hidden tab. When the radar is no longer
+ *  live, or the canvas, context or AudioContext is missing, it clears the canvas and stops, so no soundRadar call is
+ *  made while the radar is hidden (R5.9); syncRadar starts it again. */
 function radarFrame(now: number): void {
   radarFrameId = 0;
-  if (reducedMotion) { radarLastMs = null; return; } // the still frame stays as painted (R7.2)
+  if (reducedMotion) { radarLastMs = null; return; } // the still snapshot stays as painted (19.16)
   const dtMs = radarLastMs === null ? 0 : Math.min(MAX_FRAME_MS, Math.max(0, now - radarLastMs));
-  if (!drawRadar(dtMs, false)) { radarLastMs = null; clearRadar(); return; }
+  if (!drawRadar(dtMs, now, false)) { radarLastMs = null; clearRadar(); return; }
   radarLastMs = now;
   radarFrameId = requestAnimationFrame(radarFrame);
 }
 
 /** Brings the Visualizer in line with the screen and the Reduced_Motion mode. Called after the first start, a Station
- *  change (`fresh`: an empty `prev`, so no mark from the previous Station is drawn after the next frame, R5.10), each
- *  non-tick step, a restart, the Credits_Screen opening or closing, and a Reduced_Motion change.
- *  Radar not live: the loop stops and the canvas is cleared (R5.9). Reduced_Motion off: the frame loop runs (R5.1).
- *  On: the loop stops and one still frame is painted (R7.2). It reads `world`, `s` and the audio clock only; it changes
- *  no game state, Station, knob, locale, Mixer setting, text or focus (R7.3). */
+ *  change (`fresh`: the view state is reset, so no light, Trail, Pan or Walk_Motion from the previous Station is drawn,
+ *  R5.10), each non-tick step, a restart, the Credits_Screen opening or closing, and a Reduced_Motion change.
+ *  Radar not live: the loop stops and the canvas is cleared (R5.9). Reduced_Motion off: the frame loop runs (19.17).
+ *  On: the loop stops and one still snapshot is painted (19.16). It reads `world`, `s`, `known` and the audio clock
+ *  only; it changes no game state, Station, knob, locale, Mixer setting, text or focus (R7.3). */
 function syncRadar(fresh = false): void {
-  if (fresh) marks = [];
+  if (fresh) resetView();
   if (!radarLive()) { stopRadarLoop(); clearRadar(); return; }
   if (reducedMotion) {
     stopRadarLoop();
-    if (!drawRadar(0, true)) clearRadar();
+    resetMotion();
+    if (!drawRadar(0, performance.now(), true)) clearRadar();
     return;
   }
   if (radarFrameId === 0) { radarLastMs = null; radarFrameId = requestAnimationFrame(radarFrame); }
+}
+
+/** Under Reduced_Motion no Pan or Walk_Motion stays pending, so turning motion back on shows no stale move. */
+function resetMotion(): void {
+  if (s) viewFacingDeg = s.facingDeg;
+  pan = { fromDeg: viewFacingDeg, toDeg: viewFacingDeg, startMs: -Infinity };
+  walk = { startT: 0, startMs: -Infinity };
+  panOld = { nodeId: null, facingDeg: viewFacingDeg, doors: [] };
 }
 
 /** Reduced_Motion from the browser and its changes during play, applied at once with no reload (R7.2, R7.3). The
@@ -983,7 +1110,7 @@ async function tune(id: string): Promise<void> {
     // Restored save: the current line again (R2.8). The Radio_UI sends this step itself, so it moves no focus and
     // a Dial selection keeps focus on the Dial (R2.3, R2.4). run() moves focus only for show_menu.
     if (plan.sendRepeat) apply({ type: 'repeat' }, { moveFocus: false });
-    else run(s.events);
+    else { run(s.events); syncRadar(); } // Reduced_Motion: the snapshot gains the first scene's Known_Exits (19.16)
   }, 700);
   // A selection made on the Dial keeps focus there, so the arrow keys keep tuning (R2.3, R2.4); any other
   // selection (the end screen button) moves focus to the Game_Surface as before.
@@ -1076,7 +1203,7 @@ async function start(mode: 'binaural' | 'stereo'): Promise<void> {
   window.setTimeout(() => {
     if (token !== gameToken) return; // a Station switch or restart came first
     if (saved) apply({ type: 'repeat' });
-    else run(s.events);
+    else { run(s.events); syncRadar(); } // Reduced_Motion: the snapshot gains the first scene's Known_Exits (19.16)
   }, 900);
   $('surface').focus();
   // One interval for the session, even when start() runs twice. Each call sends at most one tick, so seconds that

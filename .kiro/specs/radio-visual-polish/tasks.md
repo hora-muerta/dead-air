@@ -470,8 +470,8 @@ Task 24 replaces the flat radar of tasks 10 and 11 (design D11). Tasks 10 and 11
 are not needed; do not run them. Task 24 needs `exitDirection` and `KnownExits` from `src/player/exits.ts` (task 8.1)
 and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after group 2.
 
-- [ ] 24. First_Person_View (Requirement 19)
-  - [ ] 24.1 Add the First_Person_View pure functions to `src/player/visualizer.ts`
+- [x] 24. First_Person_View (Requirement 19)
+  - [x] 24.1 Add the First_Person_View pure functions to `src/player/visualizer.ts`
     - Add the constants and functions of design "Data Models" (First_Person_View block): `blipToListenerPoint`,
       `projectPoint`, `doorways`, `doorwayQuad`, `shortestDelta`, `panStep`, `walkStep`, `idleSway`, `flicker`,
       `lightAlpha`, `lightRadius`, `fadeLights`, and the Listener_Space Trail functions `trailStep`, `trailAlpha`,
@@ -489,7 +489,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     - _Design: First_Person_View (Listener_Space, View_Projection, doorways, Sound_Lights, Trail, motion functions),
       D11, D12, Data Models_
 
-  - [ ] 24.2 Add the painter `paintView` to `src/player/visualizer.ts`
+  - [x] 24.2 Add the painter `paintView` to `src/player/visualizer.ts`
     - `RadarContext` gains `moveTo`, `lineTo` and `closePath` only; a real `CanvasRenderingContext2D` still satisfies
       it, and `paintRadar` still compiles against it.
     - `paintView(g, width, height, scene)` draws in this order: `clearRect`; the Floor_Grid (alpha falls with depth);
@@ -502,7 +502,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     - _Design: First_Person_View (Floor_Grid and Horizon_Line, Doorway_Frames and the Behind_Arrow, Sound_Lights,
       Painter)_
 
-  - [ ] 24.3 Write property test for the View_Projection in `test/radio-visual.properties.test.ts`
+  - [x] 24.3 Write property test for the View_Projection in `test/radio-visual.properties.test.ts`
     - **Property 10: The View_Projection keeps left, right, ahead and depth**
     - **Validates: Requirements 19.8, 19.9, 19.10, 19.12**
     - Generators and oracle as in design "Testing Strategy", row 10: ahead on the centre line, left and right by the
@@ -510,42 +510,42 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 10: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 24.4 Write property test for `blipToListenerPoint` in `test/radio-visual.properties.test.ts`
+  - [x] 24.4 Write property test for `blipToListenerPoint` in `test/radio-visual.properties.test.ts`
     - **Property 11: A Blip's Listener_Space point round-trips to its azimuth, elevation and distance**
     - **Validates: Requirements 19.8**
     - Generators and oracle as in design "Testing Strategy", row 11.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 11: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 24.5 Write property test for the Doorway_Frame placement in `test/radio-visual.properties.test.ts`
+  - [x] 24.5 Write property test for the Doorway_Frame placement in `test/radio-visual.properties.test.ts`
     - **Property 12: Doorway_Frames follow the Known_Exits and Exit_Direction**
     - **Validates: Requirements 19.5, 19.6, 19.7, 7.2, 7.5**
     - Generators and oracle as in design "Testing Strategy", row 12, on real nodes of `story/*.json`.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 12: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 24.6 Write property test for the motion bounds in `test/radio-visual.properties.test.ts`
+  - [x] 24.6 Write property test for the motion bounds in `test/radio-visual.properties.test.ts`
     - **Property 13: Pan, Walk_Motion, Idle_Sway and Light_Flicker are bounded and slower than the Flash limit**
     - **Validates: Requirements 19.12, 19.13, 19.14, 19.15**
     - Generators and oracle as in design "Testing Strategy", row 13, including negative, `NaN` and `Infinity` inputs.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 13: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 24.7 Write property test for the Trail fade in `test/radio-visual.properties.test.ts`
+  - [x] 24.7 Write property test for the Trail fade in `test/radio-visual.properties.test.ts`
     - **Property 8: The Trail only fades and never flashes**
     - **Validates: Requirements 19.11, 19.15, 9.8**
     - Generators and oracle as in design "Testing Strategy", row 8, with Listener_Space Trail points.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 8: …`. Required by Requirement 2.10 and 9.8.
     - Journal line.
 
-  - [ ] 24.8 Write property test for the Sound_Lights and the painter in `test/radio-visual.properties.test.ts`
+  - [x] 24.8 Write property test for the Sound_Lights and the painter in `test/radio-visual.properties.test.ts`
     - **Property 14: Sound_Lights grow and brighten with nearness and gain, and the painter stays bounded**
     - **Validates: Requirements 19.9, 19.15, 9.8**
     - Generators and oracle as in design "Testing Strategy", row 14, through a recording fake `RadarContext`.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 14: …`. Required by Requirement 9.8.
     - Journal line.
 
-  - [ ] 24.9 Write unit tests for the First_Person_View in `test/radio-visual.units.test.ts`
+  - [x] 24.9 Write unit tests for the First_Person_View in `test/radio-visual.units.test.ts`
     - `doorways` at all 16 pairs of exit `headingDeg` and `facingDeg` (0, 90, 180, 270 each) on a one-exit fake node:
       ahead, right, behind or left as the relative heading says. Two exits in one direction give slots 0 and 1; an id
       that is not a Known_Exit gives no doorway; `doorwayQuad` is `null` for behind.
@@ -555,7 +555,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     - Journal line.
     - _Requirements: 2.10, 19.5, 19.6, 19.7, 19.10, 19.12, 19.13, 19.14, 19.20, 19.24_
 
-  - [ ] 24.10 Wire the First_Person_View and the Reduced_Motion snapshot in `src/player/main.ts`
+  - [x] 24.10 Wire the First_Person_View and the Reduced_Motion snapshot in `src/player/main.ts`
     - Keep the view state: `pan`, `walk`, `lights` and `trail`. In `run(events)`, a new `facingDeg` starts a Pan from
       the current Shown_Facing and empties the Trail; a new `nodeId` starts a Walk_Motion (continuing from the current
       `t` if one is running) and empties the Trail and the lights (19.12, 19.13).
@@ -575,7 +575,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     - _Requirements: 19.11, 19.12, 19.13, 19.14, 19.16, 19.17, 19.18, 19.19, 19.21, 9.6, 9.7_
     - _Design: First_Person_View (Frame loop), D8, D11, D12, Error Handling_
 
-  - [ ] 24.11 Add the CRT overlay in `index.html` and `src/player/style.css`, keeping the current box
+  - [x] 24.11 Add the CRT overlay in `index.html` and `src/player/style.css`, keeping the current box
     - This moves the Phosphor_Screen work of the old task 11.1 here, without the round scope.
     - `index.html`: add `<div class="phosphor" aria-hidden="true"></div>` inside `#surface`, after the canvas. The
       canvas keeps `aria-hidden="true"`, `tabindex="-1"` and its exact fixture text.
@@ -661,7 +661,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     - Journal line.
     - _Requirements: 11.1, 11.5, 2.3_
 
-- [ ] 13. Checkpoint 3: visual review of group 3
+- [x] 13. Checkpoint 3: visual review of group 3
   - Run `npm test` and make sure every test passes.
   - Run the existing e2e suite with `CHROME=/usr/bin/google-chrome-stable npm run e2e`. Every check that passes today
     must still pass (Requirement 2.9). The deferred e2e sub-tasks add no new checks in the first pass.

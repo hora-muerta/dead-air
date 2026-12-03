@@ -12,7 +12,49 @@ import {
   type KnownExits,
 } from '../src/player/exits.ts';
 import { parseWorld } from '../src/engine/serialize.ts';
-import type { EngineEvent, Heading, Lang, World } from '../src/engine/types.ts';
+import type { RadarBlip } from '../src/engine/radar.ts';
+import type { EngineEvent, Heading, Lang, Node, Vec3, World } from '../src/engine/types.ts';
+import {
+  DOOR_ALPHA,
+  FLICKER_DEPTH,
+  FLICKER_MIN_PERIOD_MS,
+  FOV_DEG,
+  GRID_M,
+  HIGHLIGHT_COLOUR,
+  MARK_COLOUR,
+  NEAR_M,
+  PAN_MS,
+  STILL_TRAIL_SAMPLES,
+  SWAY_PERIOD_MS,
+  SWAY_PX,
+  TRAIL_MS,
+  TRAIL_SHARE,
+  TRAIL_SPACING_MS,
+  WALK_MS,
+  blipToListenerPoint,
+  doorwayQuad,
+  doorways,
+  flicker,
+  idleSway,
+  lightAlpha,
+  lightRadius,
+  movingIds,
+  paintView,
+  panDoorFade,
+  panStep,
+  projectPoint,
+  shortestDelta,
+  stillTrail,
+  trailAlpha,
+  trailStep,
+  walkStep,
+  type Doorway,
+  type Light,
+  type TrailPoint,
+  type ViewContext,
+  type ViewParams,
+  type ViewScene,
+} from '../src/player/visualizer.ts';
 
 /** The three real worlds, parsed from story/*.json (shared by Properties 1 and 3). */
 const WORLDS: World[] = ['tower', 'maze', 'booth'].map((id) => parseWorld(readFileSync(`story/${id}.json`, 'utf8')));
@@ -221,48 +263,48 @@ describe('Property 1: The Known_Exit set never exceeds what the Engine named, an
     );
   });
 });
+// GameState.facingDeg is a Heading; off-grid angles are covered by Property 2.
+const facing = fc.constantFrom<Heading>(0, 90, 180, 270);
+/** Shared by Properties 3 and 12. A world, one of its nodes, a folded Known_Exit set (ids of this node, of other nodes
+ *  and unknown ids, no duplicate, owned by this node or by another), a facing, an unlocked list and a language. */
+const exitScenario = fc.constantFrom(...WORLDS).chain((w) => {
+  const nodes = Object.values(w.nodes);
+  const allExitIds = [...new Set(nodes.flatMap((n) => n.exits.map((e) => e.id)))];
+  const lockIds = [...new Set(nodes.flatMap((n) => n.exits.flatMap((e) => (e.requiresLock ? [e.requiresLock] : []))))];
+  return fc.constantFrom(...nodes).chain((node) => {
+    const own = node.exits.map((e) => e.id);
+    const idPool = fc.oneof(
+      { weight: 4, arbitrary: own.length > 0 ? fc.constantFrom(...own) : fc.constantFrom(...allExitIds) },
+      { weight: 2, arbitrary: fc.constantFrom(...allExitIds) }, // stale ids from other nodes
+      { weight: 1, arbitrary: fc.string({ maxLength: 6 }) }, // ids no node has
+    );
+    const others = Object.keys(w.nodes).filter((id) => id !== node.id);
+    const owner = others.length > 0
+      ? fc.oneof({ weight: 5, arbitrary: fc.constant(node.id) }, { weight: 1, arbitrary: fc.constantFrom(...others) })
+      : fc.constant(node.id);
+    const unlockedPool = fc.oneof(
+      lockIds.length > 0 ? fc.constantFrom(...lockIds) : fc.string({ maxLength: 4 }),
+      fc.string({ maxLength: 4 }),
+    );
+    return fc.record({
+      w: fc.constant(w),
+      node: fc.constant(node),
+      known: fc
+        .tuple(owner, fc.uniqueArray(idPool, { maxLength: 8 }))
+        .map(([nodeId, ids]): KnownExits => ({ worldId: w.id, nodeId, ids })),
+      facingDeg: facing,
+      unlocked: fc.uniqueArray(unlockedPool, { maxLength: 4 }),
+      lang: fc.constantFrom<Lang>('en', 'es'),
+    });
+  });
+});
 // Feature: radio-visual-polish, Property 3: Exit_Buttons show every Known_Exit of the node and nothing more
 // **Validates: Requirements 7.2, 7.4, 7.8**
 describe('Property 3: Exit_Buttons show every Known_Exit of the node and nothing more', () => {
   const DIR_RANK: Record<ExitDir, number> = { ahead: 0, left: 1, right: 2, behind: 3 };
-  // GameState.facingDeg is a Heading; off-grid angles are covered by Property 2.
-  const facing = fc.constantFrom<Heading>(0, 90, 180, 270);
-  /** A world, one of its nodes, a folded Known_Exit set (ids of this node, of other nodes and unknown ids, no
-   *  duplicate, owned by this node or by another), a facing, an unlocked list and a language. */
-  const scenario = fc.constantFrom(...WORLDS).chain((w) => {
-    const nodes = Object.values(w.nodes);
-    const allExitIds = [...new Set(nodes.flatMap((n) => n.exits.map((e) => e.id)))];
-    const lockIds = [...new Set(nodes.flatMap((n) => n.exits.flatMap((e) => (e.requiresLock ? [e.requiresLock] : []))))];
-    return fc.constantFrom(...nodes).chain((node) => {
-      const own = node.exits.map((e) => e.id);
-      const idPool = fc.oneof(
-        { weight: 4, arbitrary: own.length > 0 ? fc.constantFrom(...own) : fc.constantFrom(...allExitIds) },
-        { weight: 2, arbitrary: fc.constantFrom(...allExitIds) }, // stale ids from other nodes
-        { weight: 1, arbitrary: fc.string({ maxLength: 6 }) }, // ids no node has
-      );
-      const others = Object.keys(w.nodes).filter((id) => id !== node.id);
-      const owner = others.length > 0
-        ? fc.oneof({ weight: 5, arbitrary: fc.constant(node.id) }, { weight: 1, arbitrary: fc.constantFrom(...others) })
-        : fc.constant(node.id);
-      const unlockedPool = fc.oneof(
-        lockIds.length > 0 ? fc.constantFrom(...lockIds) : fc.string({ maxLength: 4 }),
-        fc.string({ maxLength: 4 }),
-      );
-      return fc.record({
-        w: fc.constant(w),
-        node: fc.constant(node),
-        known: fc
-          .tuple(owner, fc.uniqueArray(idPool, { maxLength: 8 }))
-          .map(([nodeId, ids]): KnownExits => ({ worldId: w.id, nodeId, ids })),
-        facingDeg: facing,
-        unlocked: fc.uniqueArray(unlockedPool, { maxLength: 4 }),
-        lang: fc.constantFrom<Lang>('en', 'es'),
-      });
-    });
-  });
   it('gives one button per Known_Exit of the node, with locked and direction by definition, sorted by direction then set order', () => {
     fc.assert(
-      fc.property(scenario, ({ node, known, facingDeg, unlocked, lang }) => {
+      fc.property(exitScenario, ({ node, known, facingDeg, unlocked, lang }) => {
         const buttons = exitButtons(node, known, { facingDeg, unlocked, lang });
         if (known.nodeId !== node.id) {
           expect(buttons).toEqual([]);
@@ -294,11 +336,965 @@ describe('Property 3: Exit_Buttons show every Known_Exit of the node and nothing
   });
   it('gives no button when the set belongs to another node of the same world', () => {
     fc.assert(
-      fc.property(scenario, ({ w, node, known, facingDeg, unlocked, lang }) => {
+      fc.property(exitScenario, ({ w, node, known, facingDeg, unlocked, lang }) => {
         const other = Object.keys(w.nodes).find((id) => id !== node.id);
         if (other === undefined) return;
         expect(exitButtons(node, { ...known, nodeId: other }, { facingDeg, unlocked, lang })).toEqual([]);
       }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 10: The View_Projection keeps left, right, ahead and depth
+// **Validates: Requirements 19.8, 19.9, 19.10, 19.12**
+describe('Property 10: The View_Projection keeps left, right, ahead and depth', () => {
+  // Axes are bounded to ±1e4 m (well past MAX_DISTANCE_M) so the pinhole sums stay finite; unbounded doubles overflow
+  // to Infinity, which projectPoint maps to null by design (covered by the unit tests, task 24.9).
+  const SPAN_M = 1e4;
+  const axis = fc.double({ min: -SPAN_M, max: SPAN_M, noNaN: true });
+  const point = fc.record({ x: axis, y: axis, z: axis });
+  // Sway stays inside the Idle_Sway amplitude, so a screen offset from x is not lost to rounding against it.
+  const sway = fc.double({ min: -3, max: 3, noNaN: true });
+  const view = fc
+    .record({ width: fc.integer({ min: 1, max: 4000 }), height: fc.integer({ min: 1, max: 4000 }), swayX: sway, swayY: sway })
+    .map((v): ViewParams => ({ ...v, fovDeg: FOV_DEG, yawOffsetDeg: 0 }));
+  // A point in front of the camera: depth −z in [NEAR_M, SPAN_M].
+  const ahead = fc.double({ min: NEAR_M, max: SPAN_M, noNaN: true }).map((depth) => -depth);
+  // |x| ≥ 1e-3 m keeps the screen offset f·x/depth ≥ 0.5 · 1e-7 px, far above one ulp of a 4000 px coordinate.
+  const side = fc.double({ min: 1e-3, max: SPAN_M, noNaN: true });
+
+  it('returns null exactly when −z < NEAR_M (yawOffsetDeg 0)', () => {
+    const z = fc.oneof(axis, fc.constantFrom(-NEAR_M, -0.0999999, -0.1000001, 0, -0));
+    fc.assert(
+      fc.property(fc.record({ x: axis, y: axis, z }), view, (p, v) => {
+        const r = projectPoint(p, v);
+        expect(r === null).toBe(-p.z < NEAR_M);
+      }),
+      RUNS,
+    );
+  });
+
+  it('puts x = 0 on the centre line, x < 0 left of it and x > 0 right of it', () => {
+    fc.assert(
+      fc.property(side, axis, ahead, view, fc.constantFrom(-1, 0, 1), (ax, y, z, v, sign) => {
+        const r = projectPoint({ x: sign * ax, y, z }, v);
+        expect(r).not.toBeNull();
+        const centre = v.width / 2 + v.swayX;
+        if (sign === 0) expect(r!.x).toBe(centre);
+        else if (sign < 0) expect(r!.x).toBeLessThan(centre);
+        else expect(r!.x).toBeGreaterThan(centre);
+      }),
+      RUNS,
+    );
+  });
+
+  it('gives a strictly smaller size to the farther of two points on the same ray', () => {
+    // Directions with depth in [NEAR_M, 100] and a factor in [1.001, 100] keep the farther point inside SPAN_M.
+    const near = fc.record({
+      x: fc.double({ min: -100, max: 100, noNaN: true }),
+      y: fc.double({ min: -100, max: 100, noNaN: true }),
+      z: fc.double({ min: NEAR_M, max: 100, noNaN: true }).map((d) => -d),
+    });
+    const factor = fc.double({ min: 1.001, max: 100, noNaN: true });
+    fc.assert(
+      fc.property(near, factor, view, (p, k, v) => {
+        const a = projectPoint(p, v);
+        const b = projectPoint({ x: p.x * k, y: p.y * k, z: p.z * k }, v);
+        expect(a).not.toBeNull();
+        expect(b).not.toBeNull();
+        expect(b!.size).toBeLessThan(a!.size);
+      }),
+      RUNS,
+    );
+  });
+
+  it('for any yawOffsetDeg, equals pre-rotating the point and projecting with offset 0 (within 1e-9)', () => {
+    const yaw = fc.double({ min: -720, max: 720, noNaN: true });
+    fc.assert(
+      fc.property(point, view, yaw, (p, v, yawOffsetDeg) => {
+        const d = (yawOffsetDeg * Math.PI) / 180;
+        const rotated: Vec3 = { x: p.x * Math.cos(d) + p.z * Math.sin(d), y: p.y, z: -p.x * Math.sin(d) + p.z * Math.cos(d) };
+        const got = projectPoint(p, { ...v, yawOffsetDeg });
+        const want = projectPoint(rotated, v);
+        expect(got === null).toBe(want === null);
+        if (got !== null && want !== null) {
+          for (const key of ['x', 'y', 'size', 'depth'] as const) {
+            expect(Math.abs(got[key] - want[key])).toBeLessThanOrEqual(1e-9);
+          }
+        }
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 11: A Blip's Listener_Space point round-trips to its azimuth, elevation and distance
+/** **Validates: Requirements 19.8** */
+describe("Property 11: A Blip's Listener_Space point round-trips to its azimuth, elevation and distance", () => {
+  const RAD = 180 / Math.PI;
+  /** Signed difference of two angles in degrees, folded into [-180, 180), so 180 and -180 compare equal. */
+  const angleDiff = (a: number, b: number): number => ((((a - b) % 360) + 540) % 360) - 180;
+  // Poles (elevation ±90) and the origin (distance 0) are excluded: azimuth is undefined there.
+  const blip = fc.record({
+    azimuthDeg: fc.double({ min: -180, max: 180, minExcluded: true, noNaN: true }),
+    elevationDeg: fc.double({ min: -89, max: 89, minExcluded: true, maxExcluded: true, noNaN: true }),
+    distance: fc.double({ min: 0.01, max: 50, minExcluded: true, noNaN: true }),
+  });
+
+  it('atan2(x, -z), atan2(y, hypot(x, z)) and hypot(x, y, z) give back the inputs within 1e-9', () => {
+    fc.assert(
+      fc.property(blip, (b) => {
+        const p = blipToListenerPoint(b);
+        expect(p).not.toBeNull();
+        if (p === null) return;
+        const az = Math.atan2(p.x, -p.z) * RAD;
+        const el = Math.atan2(p.y, Math.hypot(p.x, p.z)) * RAD;
+        const dist = Math.hypot(p.x, p.y, p.z);
+        expect(Math.abs(angleDiff(az, b.azimuthDeg))).toBeLessThanOrEqual(1e-9);
+        expect(Math.abs(el - b.elevationDeg)).toBeLessThanOrEqual(1e-9);
+        expect(Math.abs(dist - b.distance)).toBeLessThanOrEqual(1e-9);
+      }),
+      RUNS,
+    );
+  });
+});
+// Feature: radio-visual-polish, Property 12: Doorway_Frames follow the Known_Exits and Exit_Direction
+// **Validates: Requirements 19.5, 19.6, 19.7, 7.2, 7.5**
+describe('Property 12: Doorway_Frames follow the Known_Exits and Exit_Direction', () => {
+  const DIR_RANK: Record<ExitDir, number> = { ahead: 0, left: 1, right: 2, behind: 3 };
+  // Integer view sizes with offset 0 and no sway, so the centre line is exactly width / 2.
+  const view = fc
+    .record({ width: fc.integer({ min: 1, max: 4000 }), height: fc.integer({ min: 1, max: 4000 }) })
+    .map((v): ViewParams => ({ ...v, fovDeg: FOV_DEG, yawOffsetDeg: 0, swayX: 0, swayY: 0 }));
+  /** The same node with every exit's lock flipped: a locked exit loses requiresLock, an open one gains one. */
+  const flipLocks = (node: Node): Node => ({
+    ...node,
+    exits: node.exits.map((e) => {
+      if (e.requiresLock === undefined) return { ...e, requiresLock: 'made-up-lock' };
+      const open = { ...e };
+      delete open.requiresLock;
+      return open;
+    }),
+  });
+  /** Screen x of the centre of a Doorway_Frame (mean of its four corners), or null for no quad. */
+  const centreX = (d: Doorway, v: ViewParams): number | null => {
+    const q = doorwayQuad(d);
+    if (q === null) return null;
+    const c: Vec3 = {
+      x: (q[0].x + q[1].x + q[2].x + q[3].x) / 4,
+      y: (q[0].y + q[1].y + q[2].y + q[3].y) / 4,
+      z: (q[0].z + q[1].z + q[2].z + q[3].z) / 4,
+    };
+    const p = projectPoint(c, v);
+    return p === null ? null : p.x;
+  };
+  it('gives one doorway per Known_Exit of the node (none for another node), dir by Exit_Direction, slots 0..of−1', () => {
+    fc.assert(
+      fc.property(exitScenario, ({ node, known, facingDeg }) => {
+        const doors = doorways(node, known, facingDeg);
+        if (known.nodeId !== node.id) {
+          expect(doors).toEqual([]);
+          return;
+        }
+        const exitIds = new Set(node.exits.map((e) => e.id));
+        const expected = known.ids.filter((id) => exitIds.has(id));
+        const got = doors.map((d) => d.exitId);
+        expect(new Set(got).size).toBe(got.length);
+        expect([...got].sort()).toEqual([...expected].sort());
+        for (const d of doors) {
+          // No lock-dependent field: a Doorway carries exactly exitId, dir, slot and of.
+          expect(Object.keys(d).sort()).toEqual(['dir', 'exitId', 'of', 'slot']);
+          const exit = node.exits.find((e) => e.id === d.exitId);
+          expect(exit).toBeDefined();
+          if (!exit) return;
+          expect(d.dir).toBe(exitDirection(exit.headingDeg, facingDeg));
+        }
+        for (const dir of ['ahead', 'left', 'right', 'behind'] as const) {
+          const same = doors.filter((d) => d.dir === dir);
+          same.forEach((d, i) => {
+            expect(d.slot).toBe(i);
+            expect(d.of).toBe(same.length);
+          });
+        }
+        for (let i = 1; i < doors.length; i++) {
+          const a = doors[i - 1]!;
+          const z = doors[i]!;
+          expect(DIR_RANK[a.dir]).toBeLessThanOrEqual(DIR_RANK[z.dir]);
+          if (a.dir === z.dir) expect(known.ids.indexOf(a.exitId)).toBeLessThan(known.ids.indexOf(z.exitId));
+        }
+        // The behind marker comes from the doorways: it shows exactly when a Known_Exit of the node is behind.
+        const behindIds = expected.filter((id) => {
+          const e = node.exits.find((x) => x.id === id);
+          return e !== undefined && exitDirection(e.headingDeg, facingDeg) === 'behind';
+        });
+        expect(doors.some((d) => d.dir === 'behind')).toBe(behindIds.length > 0);
+      }),
+      RUNS,
+    );
+  });
+  it('gives the same doorways whether an exit is locked or not', () => {
+    fc.assert(
+      fc.property(exitScenario, ({ node, known, facingDeg }) => {
+        expect(doorways(flipLocks(node), known, facingDeg)).toEqual(doorways(node, known, facingDeg));
+      }),
+      RUNS,
+    );
+  });
+  it('gives no doorway and no behind marker when the set belongs to another node of the same world', () => {
+    fc.assert(
+      fc.property(exitScenario, ({ w, node, known, facingDeg }) => {
+        const other = Object.keys(w.nodes).find((id) => id !== node.id);
+        if (other === undefined) return;
+        expect(doorways(node, { ...known, nodeId: other }, facingDeg)).toEqual([]);
+      }),
+      RUNS,
+    );
+  });
+  it('with offset 0 puts left frames left, right frames right, one ahead on the centre line, several in slot order and symmetric', () => {
+    fc.assert(
+      fc.property(exitScenario, view, ({ node, known, facingDeg }, v) => {
+        const doors = doorways(node, known, facingDeg);
+        const mid = v.width / 2;
+        for (const d of doors) {
+          const x = centreX(d, v);
+          if (d.dir === 'behind') {
+            expect(doorwayQuad(d)).toBeNull();
+            continue;
+          }
+          expect(x).not.toBeNull();
+          if (x === null) return;
+          if (d.dir === 'left') expect(x).toBeLessThan(mid);
+          if (d.dir === 'right') expect(x).toBeGreaterThan(mid);
+          if (d.dir === 'ahead' && d.of === 1) expect(x).toBe(mid);
+        }
+        const ahead = doors.filter((d) => d.dir === 'ahead');
+        const xs = ahead.map((d) => centreX(d, v) ?? Number.NaN);
+        for (let i = 1; i < xs.length; i++) expect(xs[i - 1]!).toBeLessThan(xs[i]!);
+        for (let i = 0; i < xs.length; i++) {
+          expect(Math.abs(xs[i]! - mid + (xs[xs.length - 1 - i]! - mid))).toBeLessThanOrEqual(1e-9 * Math.max(1, v.width));
+        }
+      }),
+      RUNS,
+    );
+  });
+  // On the real Stations every node has at most one exit per direction (checked 2 Dec 2026), so the several-ahead
+  // and deeper-slot geometry is also checked on Doorway models with of in 1..6.
+  it('for any slot count, ahead frames run left to right in slot order, symmetric, and side frames keep their side', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 6 }), view, (of, v) => {
+        const mid = v.width / 2;
+        const xs = Array.from({ length: of }, (_, slot) => centreX({ exitId: 'a', dir: 'ahead', slot, of }, v));
+        for (const x of xs) expect(x).not.toBeNull();
+        for (let i = 1; i < of; i++) expect(xs[i - 1]!).toBeLessThan(xs[i]!);
+        for (let i = 0; i < of; i++) {
+          expect(Math.abs(xs[i]! - mid + (xs[of - 1 - i]! - mid))).toBeLessThanOrEqual(1e-9 * Math.max(1, v.width));
+        }
+        for (let slot = 0; slot < of; slot++) {
+          expect(centreX({ exitId: 'l', dir: 'left', slot, of }, v)!).toBeLessThan(mid);
+          expect(centreX({ exitId: 'r', dir: 'right', slot, of }, v)!).toBeGreaterThan(mid);
+          expect(doorwayQuad({ exitId: 'b', dir: 'behind', slot, of })).toBeNull();
+        }
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 13: Pan, Walk_Motion, Idle_Sway and Light_Flicker are bounded and slower than the Flash limit
+/** Signs of the non-zero steps of a sampled curve (equal neighbours are skipped, so a flat top is one extremum). */
+function stepSigns(vs: number[]): number[] {
+  const signs: number[] = [];
+  for (let i = 1; i < vs.length; i++) {
+    const d = (vs[i] as number) - (vs[i - 1] as number);
+    if (d !== 0) signs.push(Math.sign(d));
+  }
+  return signs;
+}
+/** Number of direction changes (local extrema) of a sampled curve. */
+function extrema(vs: number[]): number {
+  const s = stepSigns(vs);
+  let n = 0;
+  for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) n++;
+  return n;
+}
+/** Number of local minima (a fall followed by a rise) of a sampled curve. */
+function minima(vs: number[]): number {
+  const s = stepSigns(vs);
+  let n = 0;
+  for (let i = 1; i < s.length; i++) if ((s[i - 1] as number) < 0 && (s[i] as number) > 0) n++;
+  return n;
+}
+/** Samples every 10 ms from t0 for `spanMs` (both ends included). */
+function sampleTimes(t0: number, spanMs: number): number[] {
+  return Array.from({ length: spanMs / 10 + 1 }, (_, i) => t0 + i * 10);
+}
+
+/** **Validates: Requirements 19.12, 19.13, 19.14, 19.15** */
+describe('Property 13: Pan, Walk_Motion, Idle_Sway and Light_Flicker are bounded and slower than the Flash limit', () => {
+  const anyDouble = fc.double(); // includes negative, ±0, NaN and ±Infinity
+  const angle = fc.double({ min: -1e6, max: 1e6, noNaN: true });
+  const elapsed = fc.double({ min: -1000, max: 2000, noNaN: true });
+  const EPS = 1e-6;
+
+  it('shortestDelta is in (−180, 180] for every input, and 0 for a non-finite one', () => {
+    fc.assert(
+      fc.property(anyDouble, anyDouble, (a, b) => {
+        const d = shortestDelta(a, b);
+        expect(d).toBeGreaterThan(-180);
+        expect(d).toBeLessThanOrEqual(180);
+        if (!Number.isFinite(a) || !Number.isFinite(b)) expect(d).toBe(0);
+      }),
+      RUNS,
+    );
+  });
+
+  it('a Pan stays on the short arc, moves monotonically, has no jump, and ends in 400 ± 50 ms', () => {
+    expect(Math.abs(PAN_MS - 400)).toBeLessThanOrEqual(50);
+    fc.assert(
+      fc.property(angle, angle, elapsed, elapsed, (fromDeg, toDeg, e1, e2) => {
+        const pan = { fromDeg, toDeg };
+        const delta = shortestDelta(fromDeg, toDeg);
+        expect(Math.abs(delta)).toBeLessThanOrEqual(180);
+        const [lo, hi] = e1 <= e2 ? [e1, e2] : [e2, e1];
+        const v1 = panStep(pan, lo);
+        const v2 = panStep(pan, hi);
+        // Short arc: during the Pan the offset from fromDeg lies between 0 and delta.
+        for (const [e, v] of [[lo, v1], [hi, v2]] as const) {
+          if (e < PAN_MS) {
+            const off = (v - fromDeg) * Math.sign(delta || 1);
+            expect(off).toBeGreaterThanOrEqual(-EPS);
+            expect(off).toBeLessThanOrEqual(Math.abs(delta) + EPS);
+          } else {
+            expect(v).toBe(toDeg); // ended exactly on the target from PAN_MS on
+          }
+        }
+        // Monotone toward the target while the Pan runs.
+        if (hi < PAN_MS) expect((v2 - v1) * Math.sign(delta || 1)).toBeGreaterThanOrEqual(-EPS);
+        // Monotone toward the target across the end too, compared modulo 360.
+        const remaining = (v: number): number => Math.abs(shortestDelta(v, toDeg));
+        expect(remaining(v2)).toBeLessThanOrEqual(remaining(v1) + EPS);
+        // Ends within 400 ± 50 ms: on target at 450 ms, still moving at 350 ms when the turn is at least 1°.
+        expect(remaining(panStep(pan, PAN_MS + 50))).toBeLessThanOrEqual(EPS);
+        if (Math.abs(delta) >= 1) expect(remaining(panStep(pan, PAN_MS - 50))).toBeGreaterThan(0);
+        // No jump: 1 ms apart, anywhere (the end included), the shown angle moves at most 0.7° (max slope 0.675°/ms).
+        expect(Math.abs(shortestDelta(panStep(pan, lo), panStep(pan, lo + 1)))).toBeLessThanOrEqual(0.7);
+        expect(Math.abs(shortestDelta(panStep(pan, PAN_MS - 0.5), panStep(pan, PAN_MS)))).toBeLessThanOrEqual(0.7);
+      }),
+      RUNS,
+    );
+  });
+
+  it('panStep rests on toDeg for a non-finite elapsed or fromDeg, and starts on fromDeg for a negative elapsed', () => {
+    const bad = fc.constantFrom(Number.NaN, Infinity, -Infinity);
+    fc.assert(
+      fc.property(angle, angle, bad, fc.double({ min: -1e9, max: 0, noNaN: true }), (fromDeg, toDeg, b, neg) => {
+        expect(panStep({ fromDeg, toDeg }, b)).toBe(toDeg);
+        expect(panStep({ fromDeg: b, toDeg }, 100)).toBe(toDeg);
+        expect(panStep({ fromDeg, toDeg: b }, 100)).toBe(fromDeg);
+        expect(panStep({ fromDeg, toDeg }, neg)).toBeCloseTo(fromDeg, 9);
+      }),
+      RUNS,
+    );
+  });
+
+  it('a Walk_Motion is bounded, never fades back, continues from startT and completes in 600 ± 50 ms', () => {
+    expect(Math.abs(WALK_MS - 600)).toBeLessThanOrEqual(50);
+    fc.assert(
+      fc.property(anyDouble, anyDouble, anyDouble, (startT, a, b) => {
+        const walk = { startT };
+        for (const e of [a, b]) {
+          const w = walkStep(walk, e);
+          expect(w.gridShiftM).toBeGreaterThanOrEqual(0);
+          expect(w.gridShiftM).toBeLessThanOrEqual(GRID_M);
+          expect(w.placeAlpha).toBeGreaterThanOrEqual(0);
+          expect(w.placeAlpha).toBeLessThanOrEqual(1);
+          if (!Number.isFinite(e)) expect(w).toEqual({ t: 1, gridShiftM: GRID_M, placeAlpha: 1 });
+        }
+        const at0 = walkStep(walk, 0);
+        if (Number.isFinite(a) && Number.isFinite(b)) {
+          const [lo, hi] = a <= b ? [a, b] : [b, a];
+          const w1 = walkStep(walk, lo);
+          const w2 = walkStep(walk, hi);
+          expect(w2.placeAlpha).toBeGreaterThanOrEqual(w1.placeAlpha);
+          expect(w2.gridShiftM).toBeGreaterThanOrEqual(w1.gridShiftM);
+          expect(w1.placeAlpha).toBeGreaterThanOrEqual(at0.placeAlpha);
+          expect(w1.gridShiftM).toBeGreaterThanOrEqual(at0.gridShiftM);
+        }
+        // From any start the walk is complete by WALK_MS; from a standing start it is not complete at 550 ms.
+        expect(walkStep(walk, WALK_MS).placeAlpha).toBe(1);
+        expect(walkStep(walk, WALK_MS + 50)).toEqual({ t: 1, gridShiftM: GRID_M, placeAlpha: 1 });
+      }),
+      RUNS,
+    );
+    expect(walkStep({ startT: 0 }, WALK_MS - 50).placeAlpha).toBeLessThan(1);
+    expect(walkStep({ startT: 0 }, 0).placeAlpha).toBe(0);
+  });
+
+  it('a Walk_Motion fade sampled every 10 ms is monotone non-decreasing (one one-way fade, no Flash)', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: -500, max: 1000, noNaN: true }), (startT, t0) => {
+        const fades = sampleTimes(t0, 1000).map((e) => walkStep({ startT }, e).placeAlpha);
+        for (let i = 1; i < fades.length; i++) expect(fades[i]).toBeGreaterThanOrEqual(fades[i - 1] as number);
+      }),
+      RUNS,
+    );
+  });
+
+  it('Idle_Sway stays within the amplitude (≤ 4 px at SWAY_PX), repeats every SWAY_PERIOD_MS, and is slower than 3 s', () => {
+    expect(SWAY_PX).toBeLessThanOrEqual(4);
+    expect(SWAY_PERIOD_MS).toBeGreaterThanOrEqual(3000);
+    const amp = fc.double({ min: 0, max: 8, noNaN: true });
+    fc.assert(
+      fc.property(anyDouble, amp, fc.double({ min: -1e9, max: 1e9, noNaN: true }), (t, a, tw) => {
+        const s = idleSway(t, a);
+        expect(Number.isFinite(s.dx) && Number.isFinite(s.dy)).toBe(true);
+        expect(Math.abs(s.dx)).toBeLessThanOrEqual(a);
+        expect(Math.abs(s.dy)).toBeLessThanOrEqual(a);
+        const p = idleSway(t, SWAY_PX);
+        expect(Math.abs(p.dx)).toBeLessThanOrEqual(4);
+        expect(Math.abs(p.dy)).toBeLessThanOrEqual(4);
+        if (!Number.isFinite(t)) expect(s).toEqual({ dx: 0, dy: 0 });
+        // Periodic with SWAY_PERIOD_MS.
+        const q = idleSway(tw + SWAY_PERIOD_MS, a);
+        const r = idleSway(tw, a);
+        expect(Math.abs(q.dx - r.dx)).toBeLessThanOrEqual(1e-6);
+        expect(Math.abs(q.dy - r.dy)).toBeLessThanOrEqual(1e-6);
+        // Period at least 3 s per axis: inside any 1490 ms window each axis turns at most once (half-period ≥ 1.49 s).
+        const sw = sampleTimes(tw, 1490).map((x) => idleSway(x, SWAY_PX));
+        expect(extrema(sw.map((v) => v.dx))).toBeLessThanOrEqual(1);
+        expect(extrema(sw.map((v) => v.dy))).toBeLessThanOrEqual(1);
+      }),
+      RUNS,
+    );
+    fc.assert(
+      fc.property(anyDouble, fc.double({ max: 0, noNaN: true }), fc.constantFrom(Number.NaN, Infinity, -Infinity), (t, neg, bad) => {
+        expect(Math.abs(idleSway(t, neg).dx) + Math.abs(idleSway(t, neg).dy)).toBe(0);
+        expect(idleSway(t, bad)).toEqual({ dx: 0, dy: 0 });
+      }),
+      RUNS,
+    );
+  });
+
+  it('Light_Flicker stays in [1 − 0.15, 1] and over any 1 s window has at most one minimum and two turns', () => {
+    expect(FLICKER_DEPTH).toBeLessThanOrEqual(0.15);
+    expect(FLICKER_MIN_PERIOD_MS).toBeGreaterThanOrEqual(1500);
+    fc.assert(
+      fc.property(fc.string(), anyDouble, anyDouble, (id, t, t0) => {
+        const f = flicker(id, t);
+        expect(f).toBeGreaterThanOrEqual(1 - FLICKER_DEPTH);
+        expect(f).toBeGreaterThanOrEqual(1 - 0.15);
+        expect(f).toBeLessThanOrEqual(1);
+        if (!Number.isFinite(t)) expect(f).toBe(1);
+        const window = sampleTimes(t0, 1000).map((x) => flicker(id, x));
+        expect(minima(window)).toBeLessThanOrEqual(1);
+        expect(extrema(window)).toBeLessThanOrEqual(2); // under 3 direction changes per second
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 8: The Trail only fades and never flashes
+// **Validates: Requirements 19.11, 19.15, 9.8**
+describe('Property 8: The Trail only fades and never flashes', () => {
+  const TRAIL_IDS = ['s1', 's2', 's3', 's4'] as const;
+  const coord = fc.double({ min: -20, max: 20, noNaN: true });
+  const point: fc.Arbitrary<Vec3> = fc.record({ x: coord, y: coord, z: coord });
+  const unitAlpha = fc.double({ min: 0, max: 1, noNaN: true });
+  /** Frame intervals: mostly 1..100 ms, sometimes negative (−0 included) or non-finite. */
+  const dtMs = fc.oneof(
+    { weight: 8, arbitrary: fc.integer({ min: 1, max: 100 }) },
+    { weight: 1, arbitrary: fc.double({ max: 0, noNaN: true }) },
+    { weight: 1, arbitrary: fc.constantFrom(Number.NaN, Infinity, -Infinity) },
+  );
+  /** One frame: Blips with a moving flag; `lit` says whether the Blip also has a Sound_Light this frame, so some
+   *  moving ids have no light and some lights are not moving. */
+  const frame = fc.uniqueArray(
+    fc.record({ id: fc.constantFrom(...TRAIL_IDS), moving: fc.boolean(), lit: fc.boolean(), alpha: unitAlpha, p: point }),
+    { selector: (b) => b.id, maxLength: TRAIL_IDS.length },
+  );
+  const toBlip = (b: { id: string; moving: boolean }): RadarBlip =>
+    ({ id: b.id, soundRef: 'x', azimuthDeg: 0, elevationDeg: 0, distance: 1, gain: 1, moving: b.moving });
+  const toLight = (b: { id: string; moving: boolean; alpha: number; p: Vec3 }): Light =>
+    ({ id: b.id, p: b.p, distance: Math.hypot(b.p.x, b.p.y, b.p.z), alpha: b.alpha, moving: b.moving });
+
+  it('over any frame sequence: alpha in [0,1] and non-increasing with age, no point at TRAIL_MS, no dropped point returns, births dimmer than their moving light', () => {
+    fc.assert(
+      fc.property(fc.array(fc.record({ blips: frame, dt: dtMs }), { minLength: 1, maxLength: 40 }), (steps) => {
+        let trail: TrailPoint[] = [];
+        let keys: string[] = []; // id@birth-step, parallel to trail
+        const dropped = new Set<string>();
+        steps.forEach(({ blips, dt }, s) => {
+          const moving = movingIds(blips.map(toBlip));
+          for (const id of moving) expect(blips.some((b) => b.id === id && b.moving)).toBe(true);
+          const lights = blips.filter((b) => b.lit).map(toLight);
+          const next = trailStep(trail, lights, moving, dt);
+          const dtEff = Number.isFinite(dt) && dt > 0 ? dt : 0;
+
+          // Survivors: exactly the previous points younger than TRAIL_MS after ageing, in their order, unchanged
+          // except for the age, and never brighter than a frame before.
+          const kept = trail.map((_, i) => i).filter((i) => (trail[i] as TrailPoint).ageMs + dtEff < TRAIL_MS);
+          expect(next.length).toBeGreaterThanOrEqual(kept.length);
+          const nextKeys: string[] = [];
+          kept.forEach((i, j) => {
+            const was = trail[i] as TrailPoint;
+            const now = next[j] as TrailPoint;
+            expect(now.id).toBe(was.id);
+            expect(now.p).toEqual(was.p);
+            expect(now.alpha0).toBe(was.alpha0);
+            expect(now.ageMs).toBe(was.ageMs + dtEff);
+            expect(trailAlpha(now)).toBeLessThanOrEqual(trailAlpha(was));
+            nextKeys.push(keys[i] as string);
+          });
+          trail.forEach((_, i) => { if (!kept.includes(i)) dropped.add(keys[i] as string); });
+
+          // Births: age 0, only for a lit id in `moving` with no surviving point younger than TRAIL_SPACING_MS,
+          // at the light's point, born at TRAIL_SHARE of its alpha (so dimmer than the light whenever it is lit).
+          const youngest = new Map<string, number>();
+          for (const j of kept.keys()) {
+            const q = next[j] as TrailPoint;
+            youngest.set(q.id, Math.min(youngest.get(q.id) ?? Infinity, q.ageMs));
+          }
+          const born = next.slice(kept.length);
+          expect(new Set(born.map((q) => q.id)).size).toBe(born.length);
+          for (const q of born) {
+            expect(q.ageMs).toBe(0);
+            expect(moving.has(q.id)).toBe(true);
+            const light = lights.find((l) => l.id === q.id) as Light;
+            expect(light).toBeDefined();
+            expect(q.p).toEqual(light.p);
+            expect(q.alpha0).toBe(light.alpha * TRAIL_SHARE);
+            expect(q.alpha0).toBeLessThanOrEqual(light.alpha);
+            if (light.alpha > 0) expect(q.alpha0).toBeLessThan(light.alpha);
+            expect((youngest.get(q.id) ?? Infinity) >= TRAIL_SPACING_MS).toBe(true);
+            nextKeys.push(`${q.id}@${s}`);
+          }
+          // Every lit moving light with no young point does get one (the Trail keeps up with it).
+          for (const l of lights) {
+            if (moving.has(l.id) && (youngest.get(l.id) ?? Infinity) >= TRAIL_SPACING_MS) {
+              expect(born.some((q) => q.id === l.id)).toBe(true);
+            }
+          }
+
+          for (const q of next) {
+            expect(q.ageMs).toBeGreaterThanOrEqual(0);
+            expect(q.ageMs).toBeLessThan(TRAIL_MS);
+            const a = trailAlpha(q);
+            expect(a).toBeGreaterThanOrEqual(0);
+            expect(a).toBeLessThanOrEqual(1);
+          }
+          for (const k of nextKeys) expect(dropped.has(k)).toBe(false);
+          trail = next;
+          keys = nextKeys;
+        });
+      }),
+      RUNS,
+    );
+  });
+
+  it('trailAlpha is in [0,1], non-increasing in age, 0 from TRAIL_MS and for a non-finite age; trailStep drops a non-finite age', () => {
+    const anyNum = fc.double();
+    fc.assert(
+      fc.property(fc.string(), point, anyNum, anyNum, anyNum, dtMs, (id, p, age, age2, alpha0, dt) => {
+        const q: TrailPoint = { id, p, ageMs: age, alpha0 };
+        const a = trailAlpha(q);
+        expect(a).toBeGreaterThanOrEqual(0);
+        expect(a).toBeLessThanOrEqual(1);
+        if (!Number.isFinite(age) || age >= TRAIL_MS) expect(a).toBe(0);
+        if (Number.isFinite(age) && Number.isFinite(age2)) {
+          const [lo, hi] = age <= age2 ? [age, age2] : [age2, age];
+          expect(trailAlpha({ ...q, ageMs: hi })).toBeLessThanOrEqual(trailAlpha({ ...q, ageMs: lo }));
+        }
+        const out = trailStep([q], [], new Set(), dt);
+        const dtEff = Number.isFinite(dt) && dt > 0 ? dt : 0;
+        if (!Number.isFinite(age) || Math.max(0, age) + dtEff >= TRAIL_MS) {
+          expect(out).toEqual([]);
+        } else {
+          expect(out).toHaveLength(1);
+          expect((out[0] as TrailPoint).ageMs).toBe(Math.max(0, age) + dtEff);
+          expect(trailAlpha(out[0] as TrailPoint)).toBeLessThanOrEqual(1);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('stillTrail gives only moving ids, at sample ages below TRAIL_MS, born dimmer than their light', () => {
+    const sample = fc.uniqueArray(
+      fc.record({ id: fc.constantFrom(...TRAIL_IDS), moving: fc.boolean(), alpha: unitAlpha, p: point }),
+      { selector: (b) => b.id, maxLength: TRAIL_IDS.length },
+    );
+    fc.assert(
+      fc.property(fc.array(sample, { maxLength: STILL_TRAIL_SAMPLES + 4 }), fc.subarray([...TRAIL_IDS]), (raw, movingList) => {
+        const samples = raw.map((s) => s.map(toLight));
+        const moving = new Set<string>(movingList);
+        const out = stillTrail(samples, moving);
+        let expected = 0;
+        samples.forEach((s, k) => {
+          if ((k + 1) * TRAIL_SPACING_MS < TRAIL_MS) expected += s.filter((l) => moving.has(l.id)).length;
+        });
+        expect(out).toHaveLength(expected);
+        for (const q of out) {
+          expect(moving.has(q.id)).toBe(true);
+          expect(q.ageMs).toBeLessThan(TRAIL_MS);
+          expect(q.ageMs % TRAIL_SPACING_MS).toBe(0);
+          const k = q.ageMs / TRAIL_SPACING_MS - 1;
+          const light = (samples[k] as Light[]).find((l) => l.id === q.id) as Light;
+          expect(q.p).toEqual(light.p);
+          expect(q.alpha0).toBeLessThanOrEqual(light.alpha);
+          if (light.alpha > 0) expect(q.alpha0).toBeLessThan(light.alpha);
+          const a = trailAlpha(q);
+          expect(a).toBeGreaterThanOrEqual(0);
+          expect(a).toBeLessThanOrEqual(1);
+        }
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 14: Sound_Lights grow and brighten with nearness and gain, and the painter stays bounded
+// **Validates: Requirements 19.9, 19.15, 9.8**
+describe('Property 14: Sound_Lights grow and brighten with nearness and gain, and the painter stays bounded', () => {
+  type Call = [string, ...unknown[]];
+  /** A recording fake of every member of ViewContext: property writes and method calls go into `calls`, in order. */
+  class RecordingContext implements ViewContext {
+    readonly calls: Call[] = [];
+    #fill: ViewContext['fillStyle'] = '#000000';
+    #stroke: ViewContext['strokeStyle'] = '#000000';
+    #lineWidth = 1;
+    #alpha = 1;
+    get fillStyle(): ViewContext['fillStyle'] { return this.#fill; }
+    set fillStyle(v: ViewContext['fillStyle']) { this.calls.push(['fillStyle', v]); this.#fill = v; }
+    get strokeStyle(): ViewContext['strokeStyle'] { return this.#stroke; }
+    set strokeStyle(v: ViewContext['strokeStyle']) { this.calls.push(['strokeStyle', v]); this.#stroke = v; }
+    get lineWidth(): number { return this.#lineWidth; }
+    set lineWidth(v: number) { this.calls.push(['lineWidth', v]); this.#lineWidth = v; }
+    get globalAlpha(): number { return this.#alpha; }
+    set globalAlpha(v: number) { this.calls.push(['globalAlpha', v]); this.#alpha = v; }
+    clearRect(x: number, y: number, w: number, h: number): void { this.calls.push(['clearRect', x, y, w, h]); }
+    beginPath(): void { this.calls.push(['beginPath']); }
+    arc(x: number, y: number, r: number, a0: number, a1: number): void { this.calls.push(['arc', x, y, r, a0, a1]); }
+    fill(): void { this.calls.push(['fill']); }
+    stroke(): void { this.calls.push(['stroke']); }
+    moveTo(x: number, y: number): void { this.calls.push(['moveTo', x, y]); }
+    lineTo(x: number, y: number): void { this.calls.push(['lineTo', x, y]); }
+    closePath(): void { this.calls.push(['closePath']); }
+  }
+  const paint = (w: number, h: number, scene: ViewScene): RecordingContext => {
+    const g = new RecordingContext();
+    paintView(g, w, h, scene);
+    return g;
+  };
+
+  const anyDouble = fc.double();
+  const unit = fc.double({ min: 0, max: 1, noNaN: true });
+  const coord = fc.oneof(
+    { weight: 9, arbitrary: fc.double({ min: -20, max: 20, noNaN: true }) },
+    { weight: 1, arbitrary: anyDouble },
+  );
+  const point: fc.Arbitrary<Vec3> = fc.record({ x: coord, y: coord, z: coord });
+  const side = fc.integer({ min: 1, max: 2000 });
+  const view: fc.Arbitrary<ViewParams> = fc.record({
+    width: side,
+    height: side,
+    fovDeg: fc.oneof(fc.double({ min: 1, max: 179, noNaN: true }), anyDouble),
+    yawOffsetDeg: fc.oneof(fc.double({ min: -180, max: 180, noNaN: true }), anyDouble),
+    swayX: fc.oneof(fc.double({ min: -SWAY_PX, max: SWAY_PX, noNaN: true }), anyDouble),
+    swayY: fc.oneof(fc.double({ min: -SWAY_PX, max: SWAY_PX, noNaN: true }), anyDouble),
+  });
+  const doorway: fc.Arbitrary<Doorway> = fc.record({
+    exitId: fc.string({ maxLength: 6 }),
+    dir: fc.constantFrom<ExitDir>('ahead', 'left', 'right', 'behind'),
+    slot: fc.integer({ min: 0, max: 5 }),
+    of: fc.integer({ min: 1, max: 6 }),
+  });
+  const light: fc.Arbitrary<Light> = fc.record({
+    id: fc.string({ maxLength: 6 }),
+    p: point,
+    distance: anyDouble,
+    alpha: fc.oneof({ weight: 4, arbitrary: unit }, { weight: 1, arbitrary: anyDouble }),
+    moving: fc.boolean(),
+  });
+  const trailPoint: fc.Arbitrary<TrailPoint> = fc.record({
+    id: fc.string({ maxLength: 6 }),
+    p: point,
+    ageMs: fc.oneof({ weight: 4, arbitrary: fc.double({ min: 0, max: TRAIL_MS * 1.2, noNaN: true }) }, { weight: 1, arbitrary: anyDouble }),
+    alpha0: fc.oneof({ weight: 4, arbitrary: unit }, { weight: 1, arbitrary: anyDouble }),
+  });
+  const scene: fc.Arbitrary<ViewScene> = fc.record({
+    view,
+    gridShiftM: fc.oneof(fc.double({ min: 0, max: GRID_M, noNaN: true }), anyDouble),
+    placeAlpha: fc.oneof({ weight: 4, arbitrary: unit }, { weight: 1, arbitrary: anyDouble }),
+    doorways: fc.array(doorway, { maxLength: 6 }),
+    lights: fc.array(light, { maxLength: 8 }),
+    trail: fc.array(trailPoint, { maxLength: 8 }),
+    flickerAt: fc.option(anyDouble, { nil: null }),
+  }).chain((sc) =>
+    // The Pan cross-fade fields (design D14) are optional: sometimes absent, sometimes any value.
+    fc.record({
+      doorFade: fc.option(fc.oneof(unit, anyDouble), { nil: undefined }),
+      old: fc.option(
+        fc.record({
+          doorways: fc.array(doorway, { maxLength: 6 }),
+          yawOffsetDeg: fc.oneof(fc.double({ min: -180, max: 180, noNaN: true }), anyDouble),
+          fade: fc.oneof(unit, anyDouble),
+        }),
+        { nil: undefined },
+      ),
+    }).map(({ doorFade, old }): ViewScene => ({
+      ...sc,
+      ...(doorFade === undefined ? {} : { doorFade }),
+      ...(old === undefined ? {} : { oldDoorways: old }),
+    })),
+  );
+  /** Canvas sizes: mostly real, sometimes zero, negative or non-finite. */
+  const canvasSide = fc.oneof(
+    { weight: 6, arbitrary: side },
+    { weight: 1, arbitrary: fc.constantFrom(0, -0, -5, Number.NaN, Infinity, -Infinity) },
+  );
+  const sizeOk = (w: number, h: number): boolean => Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0;
+
+  it('along one direction, lightRadius of the projected size and lightAlpha do not grow with distance', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: -80, max: 80, noNaN: true }),
+        fc.double({ min: -60, max: 60, noNaN: true }),
+        fc.array(fc.double({ min: 0.01, max: 50, noNaN: true }), { minLength: 2, maxLength: 8 }),
+        anyDouble,
+        side,
+        side,
+        (azimuthDeg, elevationDeg, raw, gain, width, height) => {
+          const distances = [...raw].sort((a, b) => a - b);
+          const v: ViewParams = { width, height, fovDeg: FOV_DEG, yawOffsetDeg: 0, swayX: 0, swayY: 0 };
+          let prevRadius = Infinity;
+          let prevAlpha = Infinity;
+          for (const distance of distances) {
+            const a = lightAlpha(gain, distance);
+            expect(a).toBeGreaterThanOrEqual(0);
+            expect(a).toBeLessThanOrEqual(1);
+            expect(a).toBeLessThanOrEqual(prevAlpha);
+            prevAlpha = a;
+            const p = blipToListenerPoint({ azimuthDeg, elevationDeg, distance });
+            const pr = p ? projectPoint(p, v) : null;
+            if (!pr) continue; // nearer than NEAR_M in depth: not in front, nothing drawn
+            expect(pr.depth).toBeGreaterThanOrEqual(NEAR_M);
+            const r = lightRadius(pr.size, width, height);
+            expect(r).toBeGreaterThan(0);
+            expect(r).toBeLessThanOrEqual(prevRadius);
+            prevRadius = r;
+          }
+        },
+      ),
+      RUNS,
+    );
+  });
+
+  it('lightAlpha does not fall as gain grows, a NaN gain counts as 0, and every value is in [0, 1]', () => {
+    fc.assert(
+      fc.property(fc.double({ noNaN: true }), fc.double({ noNaN: true }), anyDouble, (g1, g2, distance) => {
+        const [lo, hi] = g1 <= g2 ? [g1, g2] : [g2, g1];
+        const aLo = lightAlpha(lo, distance);
+        const aHi = lightAlpha(hi, distance);
+        expect(aLo).toBeLessThanOrEqual(aHi);
+        for (const a of [aLo, aHi]) {
+          expect(a).toBeGreaterThanOrEqual(0);
+          expect(a).toBeLessThanOrEqual(1);
+        }
+        expect(lightAlpha(Number.NaN, distance)).toBe(lightAlpha(0, distance));
+      }),
+      RUNS,
+    );
+  });
+
+  it('paintView: every alpha in [0, 1], ends at 1, palette colours only, the same calls on a repeat, a bad canvas only clears', () => {
+    fc.assert(
+      fc.property(canvasSide, canvasSide, scene, (w, h, s) => {
+        const g = paint(w, h, s);
+        const again = paint(w, h, s);
+        expect(again.calls).toEqual(g.calls);
+        expect(g.calls[0]).toEqual(['clearRect', 0, 0, w, h]);
+        expect(g.globalAlpha).toBe(1);
+        const alphas = g.calls.filter((c) => c[0] === 'globalAlpha').map((c) => c[1] as number);
+        expect(alphas.at(-1)).toBe(1);
+        for (const a of alphas) {
+          expect(Number.isFinite(a)).toBe(true);
+          expect(a).toBeGreaterThanOrEqual(0);
+          expect(a).toBeLessThanOrEqual(1);
+        }
+        for (const c of g.calls) {
+          if (c[0] === 'fillStyle' || c[0] === 'strokeStyle') expect([MARK_COLOUR, HIGHLIGHT_COLOUR]).toContain(c[1]);
+          if (c[0] === 'arc') {
+            const r = c[3] as number;
+            expect(Number.isFinite(r)).toBe(true);
+            expect(r).toBeGreaterThanOrEqual(0);
+          }
+        }
+        if (!sizeOk(w, h)) expect(g.calls).toEqual([['clearRect', 0, 0, w, h], ['globalAlpha', 1]]);
+      }),
+      RUNS,
+    );
+  });
+
+  it('paintView with no lights, doorways or trail draws the grid and horizon only, without throwing', () => {
+    fc.assert(
+      fc.property(side, side, scene, (w, h, s) => {
+        const empty: ViewScene = { ...s, doorways: [], lights: [], trail: [] };
+        delete empty.oldDoorways; // no old doorway set either (design D14)
+        let g = new RecordingContext();
+        expect(() => { g = paint(w, h, empty); }).not.toThrow();
+        expect(g.calls.some((c) => c[0] === 'arc' || c[0] === 'fill' || c[0] === 'closePath')).toBe(false);
+        expect(g.calls.filter((c) => c[0] === 'stroke').length).toBeGreaterThanOrEqual(1); // the Horizon_Line
+        expect(g.globalAlpha).toBe(1);
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 15: Doorways cross-fade once during a Pan, and the Floor_Grid maps onto itself under a quarter turn
+// **Validates: Requirements 19.3, 19.5, 19.12, 19.15**
+describe('Property 15: Doorways cross-fade once during a Pan, and the Floor_Grid maps onto itself under a quarter turn', () => {
+  type Call = [string, ...unknown[]];
+  /** Records path calls with the globalAlpha in force; enough of ViewContext for paintView. */
+  class Rec implements ViewContext {
+    readonly calls: Call[] = [];
+    fillStyle: ViewContext['fillStyle'] = '#000000';
+    strokeStyle: ViewContext['strokeStyle'] = '#000000';
+    lineWidth = 1;
+    #alpha = 1;
+    get globalAlpha(): number { return this.#alpha; }
+    set globalAlpha(v: number) { this.calls.push(['globalAlpha', v]); this.#alpha = v; }
+    clearRect(): void { this.calls.push(['clearRect']); }
+    beginPath(): void { this.calls.push(['beginPath']); }
+    arc(): void { this.calls.push(['arc']); }
+    fill(): void { this.calls.push(['fill']); }
+    stroke(): void { this.calls.push(['stroke']); }
+    moveTo(x: number, y: number): void { this.calls.push(['moveTo', x, y]); }
+    lineTo(x: number, y: number): void { this.calls.push(['lineTo', x, y]); }
+    closePath(): void { this.calls.push(['closePath']); }
+  }
+  interface Path { alpha: number; ops: Call[] }
+  const paths = (g: Rec): Path[] => {
+    const out: Path[] = [];
+    let alpha = 1;
+    let ops: Call[] | null = null;
+    for (const c of g.calls) {
+      if (c[0] === 'globalAlpha') alpha = c[1] as number;
+      else if (c[0] === 'beginPath') ops = [];
+      else if ((c[0] === 'stroke' || c[0] === 'fill') && ops) { out.push({ alpha, ops }); ops = null; }
+      else if (ops) ops.push(c);
+    }
+    return out;
+  };
+  const paint = (w: number, h: number, scene: ViewScene): Rec => {
+    const g = new Rec();
+    paintView(g, w, h, scene);
+    return g;
+  };
+  const side = fc.integer({ min: 50, max: 2000 });
+  const doorway: fc.Arbitrary<Doorway> = fc.record({
+    exitId: fc.string({ maxLength: 4 }),
+    dir: fc.constantFrom<ExitDir>('ahead', 'left', 'right', 'behind'),
+    slot: fc.integer({ min: 0, max: 3 }),
+    of: fc.integer({ min: 1, max: 4 }),
+  });
+  const elapsed = fc.oneof(
+    { weight: 8, arbitrary: fc.double({ min: -100, max: PAN_MS + 100, noNaN: true }) },
+    { weight: 1, arbitrary: fc.double() },
+  );
+
+  it('for any Pan elapsed time, panDoorFade and every drawn doorway alpha are in [0, 1], and old + new = 1', () => {
+    fc.assert(
+      fc.property(
+        side, side, elapsed, fc.constantFrom(-90, 90), fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.array(doorway, { maxLength: 4 }), fc.array(doorway, { maxLength: 4 }),
+        (w, h, t, turn, place, before, after) => {
+          const f = panDoorFade(t);
+          for (const a of [f.oldAlpha, f.newAlpha]) {
+            expect(a).toBeGreaterThanOrEqual(0);
+            expect(a).toBeLessThanOrEqual(1);
+          }
+          expect(f.oldAlpha + f.newAlpha).toBeCloseTo(1, 12);
+          // Shown_Facing moves from the old facing (offset −turn for the new set) to the new one (offset 0).
+          const shownMinusOld = panStep({ fromDeg: 0, toDeg: turn }, t);
+          const scene: ViewScene = {
+            view: { width: w, height: h, fovDeg: FOV_DEG, yawOffsetDeg: shownMinusOld - turn, swayX: 0, swayY: 0 },
+            gridShiftM: 0, placeAlpha: place, doorways: after, lights: [], trail: [], flickerAt: null,
+            doorFade: f.newAlpha, oldDoorways: { doorways: before, yawOffsetDeg: shownMinusOld, fade: f.oldAlpha },
+          };
+          for (const p of paths(paint(w, h, scene))) {
+            expect(p.alpha).toBeGreaterThanOrEqual(0);
+            expect(p.alpha).toBeLessThanOrEqual(1);
+          }
+          // A doorway frame (a closed path) is never brighter than DOOR_ALPHA at full fade.
+          for (const p of paths(paint(w, h, scene)).filter((q) => q.ops.some((o) => o[0] === 'closePath'))) {
+            expect(p.alpha).toBeLessThanOrEqual(DOOR_ALPHA + 1e-12);
+          }
+        },
+      ),
+      RUNS,
+    );
+  });
+
+  it('the old and new doorway alphas each change direction at most once over a Pan (no Flash)', () => {
+    fc.assert(
+      fc.property(fc.array(elapsed, { minLength: 2, maxLength: 40 }), (raw) => {
+        const ts = [...raw].sort((a, b) => a - b);
+        for (const pick of [(t: number) => panDoorFade(t).oldAlpha, (t: number) => panDoorFade(t).newAlpha]) {
+          let turns = 0;
+          let dir = 0;
+          let prev = pick(ts[0] as number);
+          for (const t of ts.slice(1)) {
+            const a = pick(t);
+            const d = Math.sign(a - prev);
+            if (d !== 0 && dir !== 0 && d !== dir) turns++;
+            if (d !== 0) dir = d;
+            prev = a;
+          }
+          expect(turns).toBeLessThanOrEqual(1);
+        }
+        // Within [0, ∞) the old alpha never rises and the new alpha never falls.
+        const fin = ts.filter((t) => Number.isFinite(t));
+        for (let i = 1; i < fin.length; i++) {
+          expect(panDoorFade(fin[i] as number).oldAlpha).toBeLessThanOrEqual(panDoorFade(fin[i - 1] as number).oldAlpha);
+          expect(panDoorFade(fin[i] as number).newAlpha).toBeGreaterThanOrEqual(panDoorFade(fin[i - 1] as number).newAlpha);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('the Floor_Grid drawn at yaw d and at d ± 90 is the same set of segments with the same alphas', () => {
+    type Seg = { ax: number; ay: number; bx: number; by: number; alpha: number };
+    const gridOf = (w: number, h: number, yaw: number, sx: number, sy: number): Seg[] =>
+      paths(paint(w, h, {
+        view: { width: w, height: h, fovDeg: FOV_DEG, yawOffsetDeg: yaw, swayX: sx, swayY: sy },
+        gridShiftM: 0, placeAlpha: 1, doorways: [], lights: [], trail: [], flickerAt: null,
+      }))
+        .filter((p) => p.ops.length === 2 && p.ops[0]?.[0] === 'moveTo' && p.ops[1]?.[0] === 'lineTo' && p.alpha > 1e-9)
+        .map((p) => ({ ax: p.ops[0]?.[1] as number, ay: p.ops[0]?.[2] as number, bx: p.ops[1]?.[1] as number, by: p.ops[1]?.[2] as number, alpha: p.alpha }));
+    const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+    const same = (u: Seg, v: Seg): boolean =>
+      Math.abs(u.alpha - v.alpha) <= 1e-9 &&
+      ((near(u.ax, v.ax) && near(u.ay, v.ay) && near(u.bx, v.bx) && near(u.by, v.by)) ||
+        (near(u.ax, v.bx) && near(u.ay, v.by) && near(u.bx, v.ax) && near(u.by, v.ay)));
+    /** Every segment of `a` has a match in `b`, ignoring the faintest segments (alpha < 1e-6), whose presence can
+     *  flip on rounding at the far edge of the grid. */
+    const covered = (a: Seg[], b: Seg[]): boolean => a.every((u) => u.alpha < 1e-6 || b.some((v) => same(u, v)));
+    fc.assert(
+      fc.property(
+        side, side, fc.double({ min: -180, max: 180, noNaN: true }), fc.constantFrom(-90, 90),
+        fc.double({ min: -SWAY_PX, max: SWAY_PX, noNaN: true }), fc.double({ min: -SWAY_PX, max: SWAY_PX, noNaN: true }),
+        (w, h, d, q, sx, sy) => {
+          const a = gridOf(w, h, d, sx, sy);
+          const b = gridOf(w, h, d + q, sx, sy);
+          expect(a.length).toBeGreaterThan(0);
+          expect(covered(a, b)).toBe(true);
+          expect(covered(b, a)).toBe(true);
+        },
+      ),
       RUNS,
     );
   });

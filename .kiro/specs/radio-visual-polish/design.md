@@ -31,12 +31,22 @@ baseline item it closes and which requirements it serves.
 | D8 | Radar Trail under Reduced_Motion | **Adapted by D11:** the same rule now applies to the First_Person_View, with Trail points in Listener_Space. With motion, the Trail comes from a short history of drawn positions (one `soundRadar` call per frame). With Reduced_Motion, each still snapshot draws a still tail from a few extra `soundRadar` samples taken at that snapshot only, never per frame. The snapshot is redrawn after every non-tick step; a tick changes neither `nodeId` nor `facingDeg`, so its redraw would only move orbiting sources, which is the motion Reduced_Motion removes. | 9.3, 9.6, 9.7 |
 | D9 | Display_Font | Gated. A `--display` token holds the current serif stack and is used only by selectors at 1.25 rem or larger. No font file, no `@font-face` and no `THIRD_PARTY.md` row until the engine owner approves Limelight. | 18 |
 | D10 | Reading of 3.4 | The Cabinet's own drawn parts (grille, glow, magic eye, lamp, badge, trim, scale) add no focusable element. The controls the Cabinet holds (3.1) keep their own Tab stops. | 3.1, 3.4 |
-| D11 | First_Person_View instead of the flat radar | The Game_Surface draws the current node from the player's eyes on the same `canvas.radar`, with Canvas 2D only: a Floor_Grid in perspective, a Horizon_Line, Doorway_Frames, a Behind_Arrow and Sound_Lights, all in amber phosphor lines. A pinhole View_Projection with a 90 degree horizontal field of view maps Listener_Space points to the screen. A turn Pans in 400 ms, a walk runs a 600 ms Walk_Motion, and a slow Idle_Sway and Light_Flicker keep it alive, all bounded below 1 Hz. The old `paintRadar`, `blipMarks` and `PAD` stay in the module unchanged and are no longer called by `main.ts`, so their tests stay green. `#surface` keeps its current box; the round scope of the old Phosphor_Screen section is not adopted. | 19.1 to 19.24, 9.1, 9.6 to 9.9 |
+| D11 | First_Person_View instead of the flat radar | The Game_Surface draws the current node from the player's eyes on the same `canvas.radar`, with Canvas 2D only: a Floor_Grid in perspective, a Horizon_Line, Doorway_Frames, a Behind_Arrow and Sound_Lights, all in amber phosphor lines. A pinhole View_Projection with a 110 degree horizontal field of view (D13) maps Listener_Space points to the screen. A turn Pans in 400 ms, a walk runs a 600 ms Walk_Motion, and a slow Idle_Sway and Light_Flicker keep it alive, all bounded below 1 Hz. The old `paintRadar`, `blipMarks` and `PAD` stay in the module unchanged and are no longer called by `main.ts`, so their tests stay green. `#surface` keeps its current box; the round scope of the old Phosphor_Screen section is not adopted. | 19.1 to 19.24, 9.1, 9.6 to 9.9 |
 | D12 | Which exits get a Doorway_Frame | Only Known_Exits of the current node, the same set as the Exit_Buttons (`known` in `main.ts`, task 8.6). Doorway directions come from `exitDirection` in `src/player/exits.ts` (task 8.1), not from a second formula. Drawing every exit would show directions the audio has not given (requirements "Resolved during analysis" item 12). Owner review point. | 19.5 to 19.7, 7.2, 7.4 |
+| D13 | View tuning (requirements Open Question 8) | **Decided by the owner at checkpoint 3.** `FOV_DEG` 90 → **110**, `HORIZON` 0.45 → **0.52**, `EYE_HEIGHT_M` stays **1.6**, `GRID_ALPHA` 0.45 → **0.75**, `HORIZON_ALPHA` 0.3 → **0.6**, Floor_Grid line width 1 → **1.25** CSS px (times `lineScale`). The doorway distances and light sizes keep their first values. `requirements.md` Open Question 8 is not edited by this design; this row records its answer. | 19.2 to 19.4, 19.12 |
+| D14 | No jump at the start of a Pan (19.12) | **Decided by the owner at checkpoint 3.** (a) The Floor_Grid is the same in every direction: lines at x = −12 … 12 m and z = −12 … 12 m in 1 m cells, so a 90 degree rotation maps it onto itself. (b) During a Pan the OLD doorway set (built for the true facing before the turn) is drawn rotated with the view for the first half of the Pan, then the old set fades out and the NEW set fades in over the second half (`panDoorFade`), one monotone fade each, so no frame or segment vanishes at the first frame. Under Reduced_Motion nothing changes: the view snaps to the new set. Doorways stay Known_Exits only (D12) and a locked exit keeps the open look. | 19.3, 19.5, 19.12, 19.15, 19.16 |
 
 Open Questions 3 (credits shortcut) and 4 (Spanish credit line) of `requirements.md` stay untouched: this design adds no
 key and keeps the Credit_Line in English. Open Question 5 (blip elevation) is resolved by D11: the View_Projection
-places each Sound_Light at its `elevationDeg`.
+places each Sound_Light at its `elevationDeg`. Open Question 8 (view tuning) is answered by D13 at checkpoint 3.
+
+### Open questions of this design
+
+1. **Bells text and orbit direction (engine and story owner to decide).** The carousel transcript in
+   `story/maze.json:778` says the bells pass the left ear first, then behind, then the right. The orbit in
+   `src/engine/radar.ts:9` goes to the right first. The First_Person_View and the spatial audio both follow the orbit,
+   so the screen and the sound agree with each other but not with the words. This spec changes neither `story/` nor
+   `src/engine/`; the engine and story owner decides whether the text or the orbit changes. Raised at checkpoint 3.
 
 ## Architecture
 
@@ -879,9 +889,9 @@ x' = x cos d + z sin d
 z' = −x sin d + z cos d
 depth = −z'                         // metres in front of the camera
 if depth < NEAR_M (0.1) or any value is not finite → null
-f  = (width / 2) / tan(FOV_DEG / 2) // FOV_DEG = 90, so f = width / 2
+f  = (width / 2) / tan(FOV_DEG / 2) // FOV_DEG = 110 (D13), so f ≈ 0.35 × width
 sx = width / 2 + f × x' / depth + view.swayX
-sy = height × HORIZON (0.45) − f × y / depth + view.swayY
+sy = height × HORIZON (0.52, D13) − f × y / depth + view.swayY
 size = f / depth                    // pixels per metre at that depth
 ```
 
@@ -890,12 +900,14 @@ right lands right of it, and `size` falls as `depth` grows. A point behind the p
 `null` and is not drawn (19.10). A Blip above the player has a positive `y` and lands above the Horizon_Line level of
 its direction, which resolves Open Question 5 (19.8).
 
-**Floor_Grid and Horizon_Line (19.3, 19.4).** Lines on the floor plane every `GRID_M` (1 m): cross lines at
-`z = −(k × GRID_M) + gridShiftM` for k = 1 to 12, and long lines at `x = −6 … 6` m from z = −0.5 to −12 m, cut into 1 m
-segments. Each line or segment is projected at its ends and stroked in `MARK_COLOUR` with
-`alpha = GRID_ALPHA (0.45) × (1 − depth / GRID_FAR_M)`, where `GRID_FAR_M = MAX_DISTANCE_M` (12 m). The alpha never
-rises with depth, so the grid fades into the dark. The Horizon_Line runs across the full width at
-`height × HORIZON + swayY`, in `MARK_COLOUR` at alpha 0.3.
+**Floor_Grid and Horizon_Line (19.3, 19.4; D13, D14).** Lines on the floor plane every `GRID_M` (1 m), the same in
+every direction (D14): cross lines at `z = k × GRID_M + gridShiftM` for k = −12 to 12, and long lines at
+`x = −12 … 12` m from z = −12 to 12 m (`GRID_HALF_M = 12`), all cut into 1 m segments. A 90 degree rotation maps this
+grid onto itself, so the first frame of a Pan shows the same grid as the frame before it. Each segment is projected at
+its ends; a segment with an end behind the player or closer than `NEAR_M` is skipped. It is stroked in `MARK_COLOUR`,
+1.25 CSS px wide times `lineScale` (D13), with `alpha = GRID_ALPHA (0.75) × (1 − depth / GRID_FAR_M)` at the mean depth
+of its ends, where `GRID_FAR_M = MAX_DISTANCE_M` (12 m). The alpha never rises with depth, so the grid fades into the
+dark. The Horizon_Line runs across the full width at `height × HORIZON + swayY`, in `MARK_COLOUR` at alpha 0.6 (D13).
 
 **Doorway_Frames and the Behind_Arrow (19.5 to 19.7, D12).** `doorways(node, known, facingDeg)` returns one model per
 Known_Exit id that is an exit of `node`, only while `known.nodeId === node.id`, with
@@ -916,6 +928,28 @@ frame is skipped for that frame. When at least one model has `dir` behind, the p
 at the bottom centre, `0.04 × min(w, h)` tall, at alpha 0.35 × `placeAlpha` (19.6). The doorway look does not show a
 lock (requirements "Resolved during analysis" item 17). Doorways are fixed to the room, so a Pan moves them across the
 view.
+
+**Doorways during a Pan (19.12, 19.15; D14).** The doorway models of the new facing use other planes than those of the
+old facing (a right-wall frame becomes an ahead frame), so swapping the set at the first frame would make frames vanish
+or jump. `paintView` therefore takes, besides `doorways` (the new set, drawn at `doorFade`), an optional `oldDoorways`:
+the set built for the true facing before the turn, drawn with its own yaw offset (Shown_Facing minus that old facing)
+at `fade`. `panDoorFade(elapsedMs)` gives both shares:
+
+```
+half     = PAN_MS / 2                                 // 200 ms
+newAlpha = ease(clamp01((elapsedMs − half) / half))   // 0 for the first half, then up to 1 at PAN_MS
+oldAlpha = 1 − newAlpha
+```
+
+Both are in [0, 1], sum to 1, and are monotone in elapsed time: each set makes one one-way fade per Pan, with no
+repeat. A negative elapsed gives (1, 0) and a non-finite one the rest state (0, 1). The frame alpha of each set is
+`DOOR_ALPHA × placeAlpha × share`. The Behind_Arrow takes `ARROW_ALPHA × placeAlpha × min(1, s)`, where `s` sums the
+shares of the sets that have a behind exit, so it stays steady when both sets have one. `main.ts` keeps the old set in
+`panOld` (node id, true facing, doorway models from the Known_Exit set before the step). On a turn that starts during a
+Pan, the old set stays the previous old set while that one still dominates (`oldAlpha > newAlpha`), and otherwise
+becomes the set at the previous true facing. A walk in the same step, or a node change, drops the old set; the
+Walk_Motion fade then brings in the new set. Under Reduced_Motion there is no Pan, so `oldDoorways` is never passed and
+the snapshot shows the new set at once (19.16).
 
 **Sound_Lights (19.8, 19.9).** For each Blip, `blipToListenerPoint` then `projectPoint`. A light is drawn as a glow
 (radius `3 × r`, alpha `a × GLOW_SHARE`) and a core (radius `r`, alpha `a`), the same tube look as the old marks, with:
@@ -952,11 +986,12 @@ fade does not restart (19.13). A turn during a Pan starts a new Pan from the cur
 
 **Why this has no Flash (19.15).** Flicker and sway are smooth sines with periods of 1.5 s or more and 3 s or more. The
 Pan and the Walk_Motion are one-way moves per player step that never restart from zero, and the Walk_Motion fade can
-start at most once per 600 ms. Light fades are capped at `dtMs / 400 ms` per frame and Trail points only darken. So no
+start at most once per 600 ms. The doorway cross-fade of a Pan is one monotone fade out of the old set and one into the
+new set per turn (D14). Light fades are capped at `dtMs / 400 ms` per frame and Trail points only darken. So no
 element's luminance repeats a change more than once per second, below the limit of three.
 
 **Painter.** `paintView(g, width, height, scene)` draws, in this order: `clearRect`; the Floor_Grid; the Horizon_Line;
-the Doorway_Frames and the Behind_Arrow; the Trail dots; the Sound_Lights; then resets `globalAlpha` to 1. Every alpha
+the Doorway_Frames (the new set at `doorFade`, then any `oldDoorways` set) and the Behind_Arrow; the Trail dots; the Sound_Lights; then resets `globalAlpha` to 1. Every alpha
 is a fixed constant times values from the scene, clamped to [0, 1], and the same scene always issues the same calls.
 A zero-size canvas, or a scene with no lights and no doorways, draws what is left with no error (19.20). `RadarContext`
 gains only `moveTo`, `lineTo` and `closePath`, which a real `CanvasRenderingContext2D` has.
@@ -970,10 +1005,13 @@ lights. Each frame with motion on:
 const t = ctx.currentTime;
 const blips = soundRadar(world, s, t); // the one call of this frame (19.17)
 const shown = panStep(pan, nowMs - pan.startMs);
+const fade = panDoorFade(nowMs - pan.startMs); // D14: old set rotated with the view, then a one-way cross-fade
 const w = walkStep(walk, nowMs - walk.startMs);
 lights = fadeLights(lights, targetLights(blips), dtMs, false);
 trail = trailStep(trail, lights, movingIds(blips), dtMs);
-paintView(gfx.g, cw, ch, buildScene({ shown, w, sway: idleSway(nowMs, amp), flickerAt: nowMs, lights, trail, doors: doorways(node, known, s.facingDeg) }));
+paintView(gfx.g, cw, ch, buildScene({ shown, w, sway: idleSway(nowMs, amp), flickerAt: nowMs, lights, trail,
+  doors: doorways(node, known, s.facingDeg), doorFade: fade.newAlpha,
+  oldDoorways: { doorways: panOld.doors, yawOffsetDeg: shortestDelta(panOld.facingDeg, shown), fade: fade.oldAlpha } }));
 ```
 
 With Reduced_Motion on, the loop stays stopped. `syncRadar()` paints one still snapshot after each non-tick step, after
@@ -992,8 +1030,9 @@ border-radius: inherit; pointer-events: none` with the glass tint, vignette and 
 
 **Requirements.** 19.1 to 19.24; 9.1, 9.6 to 9.9; 2.3, 2.5 to 2.7, 2.10.
 
-**Tests.** Properties 8 and 10 to 14 (Correctness Properties). Unit: `doorways` for all 16 heading and facing pairs,
-projection examples, motion examples and `paintView` on a recording fake context (Testing Strategy).
+**Tests.** Properties 8 and 10 to 15 (Correctness Properties). Unit: `doorways` for all 16 heading and facing pairs,
+projection examples, motion examples, `panDoorFade` examples, the first frame of a 90 degree turn, and `paintView` on a
+recording fake context (Testing Strategy).
 
 **Ships in** group 3. Needs `exitDirection` (task 8.1) and the `known` set in `main.ts` (task 8.6).
 
@@ -1388,8 +1427,10 @@ export function projectMap(world: World, visited: readonly string[], nodeId: str
 import type { Vec3, Node } from '../engine/types.ts';
 import { exitDirection, type ExitDir, type KnownExits } from './exits.ts'; // task 8.1, no second formula (D12)
 
-export const FOV_DEG = 90, NEAR_M = 0.1, HORIZON = 0.45, EYE_HEIGHT_M = 1.6, GRID_M = 1;
+export const FOV_DEG = 110, NEAR_M = 0.1, HORIZON = 0.52, EYE_HEIGHT_M = 1.6, GRID_M = 1; // D13
 export const GRID_FAR_M = MAX_DISTANCE_M; // 12 m
+export const GRID_HALF_M = 12;            // D14: grid lines at x and z = −12 … 12 m
+export const GRID_ALPHA = 0.75, HORIZON_ALPHA = 0.6; // D13; grid line width 1.25 CSS px (module constant)
 export const DOOR_AHEAD_M = 5, WALL_M = 1.8;
 export const PAN_MS = 400, WALK_MS = 600, SWAY_PERIOD_MS = 6000, SWAY_PX = 3;
 export const FLICKER_DEPTH = 0.12, FLICKER_MIN_PERIOD_MS = 1500;
@@ -1414,6 +1455,8 @@ export function doorwayQuad(d: Doorway): [Vec3, Vec3, Vec3, Vec3] | null;
 export function shortestDelta(fromDeg: number, toDeg: number): number;        // (−180, 180]
 export interface Pan { fromDeg: number; toDeg: number }
 export function panStep(pan: Pan, elapsedMs: number): number;                    // the Shown_Facing (19.12)
+/** Doorway cross-fade during a Pan (D14): (1, 0) for the first half, then a monotone fade to (0, 1) at PAN_MS. */
+export function panDoorFade(elapsedMs: number): { oldAlpha: number; newAlpha: number };
 export interface Walk { startT: number }
 export function walkStep(walk: Walk, elapsedMs: number): { t: number; gridShiftM: number; placeAlpha: number }; // 19.13
 export function idleSway(tMs: number, amplitudePx: number): { dx: number; dy: number };                       // 19.14
@@ -1435,6 +1478,9 @@ export interface ViewScene {
   view: ViewParams; gridShiftM: number; placeAlpha: number;
   doorways: readonly Doorway[]; lights: readonly Light[]; trail: readonly TrailPoint[];
   flickerAt: number | null; // null under Reduced_Motion: flicker = 1
+  lineScale?: number;        // stroke width factor (devicePixelRatio); default 1
+  doorFade?: number;         // D14: share of `doorways` during a Pan; default 1
+  oldDoorways?: { doorways: readonly Doorway[]; yawOffsetDeg: number; fade: number }; // D14: the set before the turn
 }
 /** RadarContext gains moveTo, lineTo and closePath only (Canvas 2D methods). */
 export interface RadarContext { /* …existing… */ moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; closePath(): void }
@@ -1498,13 +1544,13 @@ and machine-verifiable correctness guarantees.*
 
 These properties cover the input-varying logic this spec adds. Properties 7 and 9 belonged to the flat radar and are
 superseded by D11; their numbers are kept so references stay readable. Property 8 is adapted to the
-First_Person_View. Properties 10 to 14 are new for Requirement 19. The rest of the spec is CSS, markup and
+First_Person_View. Properties 10 to 14 are new for Requirement 19, and Property 15 was added at checkpoint 3 (D14). The rest of the spec is CSS, markup and
 accessibility, which the Testing Strategy covers with hygiene example tests, contrast checks and e2e; those are not
 property-based (a stylesheet is not a function over inputs). Requirement 2.10 asks for property tests over Exit_Direction
 (Property 2), the Known_Exit set with the Maze case (Properties 1 and 3, and the Maze example) and the Map_Projection
 with Tower floors stacked and unvisited never drawn (Properties 5 and 6), the View_Projection (Properties 10 and 11),
-the Doorway_Frame placement (Property 12, plus the 16-pair unit table), the motion bounds (Property 13) and the Trail
-fade (Property 8); all are present.
+the Doorway_Frame placement (Property 12, plus the 16-pair unit table), the motion bounds (Property 13, and Property 15
+for the doorway cross-fade) and the Trail fade (Property 8); all are present.
 
 ### Property 1: The Known_Exit set never exceeds what the Engine named, and resets on a node change
 
@@ -1634,6 +1680,17 @@ same calls.
 
 **Validates: Requirements 19.9, 19.15, 9.8**
 
+### Property 15: Doorways cross-fade once during a Pan, and the Floor_Grid maps onto itself under a quarter turn
+
+*For all* Pan elapsed times (including negative and non-finite ones), `panDoorFade` gives `oldAlpha` and `newAlpha` in
+[0, 1] with a sum of 1; over any increasing sequence of elapsed times each of them changes direction at most once (in
+fact `oldAlpha` never rises and `newAlpha` never falls), so no doorway Flashes; and every alpha `paintView` sets while
+drawing an old and a new doorway set for that elapsed time is in [0, 1], with frames at most `DOOR_ALPHA`. *For all*
+view sizes, sways and yaw offsets `d`, the Floor_Grid segments drawn at `d` and at `d ± 90` with `gridShiftM = 0` are the
+same set of screen segments with the same alphas (within rounding), so the grid does not jump when a Pan starts.
+
+**Validates: Requirements 19.3, 19.5, 19.12, 19.15**
+
 ## Error Handling
 
 The engine, routing and phase code already handle game errors (missing clips, failed `localStorage`, a failed Station
@@ -1649,7 +1706,7 @@ play, which stays possible with no screen.
 | A zero-size or not-yet-laid-out canvas | `paintView` clears and draws nothing when width or height is not a positive finite number; the game is unaffected | 19.20 |
 | The radar canvas, its 2D context or the `AudioContext` is missing | the draw returns false and the loop stops, as today; the Trail, lights, Pan and Walk_Motion reset cleanly | 9.6, 9.9, 19.17 |
 | A Blip with a non-finite `azimuthDeg`, `elevationDeg` or `distance`, or a point behind or too close to the player | `blipToListenerPoint` or `projectPoint` returns `null`, and that Sound_Light or Trail point is skipped for the frame | 19.10 |
-| A Doorway_Frame corner does not project (only possible during a Pan) | that frame is skipped for that frame; the next frames draw it once it is in front again | 19.5 |
+| A Doorway_Frame corner does not project (only possible during a Pan) | that frame is skipped for that frame; the next frames draw it once it is in front again. The old doorway set of D14 keeps the frames that were on screen before the turn, so the first frame of a Pan loses none | 19.5, 19.12 |
 | The current node is missing from the world, or has no Known_Exit (an ending node included) | `doorways` returns an empty list; the view draws the Floor_Grid, the Horizon_Line and any Sound_Lights | 19.20 |
 | A non-finite time, angle or elapsed time reaches a motion function | `panStep` returns `toDeg`, `walkStep` returns the end state, `idleSway` returns 0 offset, `flicker` returns 1 | 19.12 to 19.14 |
 | Several turns or walks arrive within one Pan or Walk_Motion | a new Pan starts from the current Shown_Facing; a new Walk_Motion continues from the current `t`; nothing jumps or restarts | 19.12, 19.13, 19.15 |
@@ -1693,7 +1750,8 @@ each tagged with a comment:
 | 11 | `azimuthDeg` in (−180, 180], `elevationDeg` in (−89, 89), `distance` in (0.01, 50] | `atan2`, `hypot` give back the inputs within 1e-9 |
 | 12 | a real node from `story/*.json`, a random subset of its exit ids (plus foreign ids) folded as a Known_Exit set, `facingDeg` from `fc.constantFrom(0, 90, 180, 270)`, sometimes a `known.nodeId` of another node | ids = known ∩ node exits (empty for another node); `dir` = `exitDirection`; slots 0..of−1; projected quad centres on the right side, ahead ones in slot order and symmetric |
 | 13 | angles, ids (`fc.string`), times and elapsed times from `fc.double` including negative, `NaN` and `Infinity`, amplitudes in [0, 8] | the bounds and monotonicity of Property 13; flicker sampled every 10 ms over a random 1 s window has at most one local minimum |
-| 14 | Blips along one random direction with increasing distance, random gains; random `ViewScene`s through a recording fake `RadarContext` | radius and `lightAlpha` non-increasing in distance, `lightAlpha` non-decreasing in gain; every alpha in [0,1]; same calls on a repeat |
+| 14 | Blips along one random direction with increasing distance, random gains; random `ViewScene`s (sometimes with `doorFade` and `oldDoorways`, D14) through a recording fake `RadarContext` | radius and `lightAlpha` non-increasing in distance, `lightAlpha` non-decreasing in gain; every alpha in [0,1]; same calls on a repeat |
+| 15 | Pan elapsed times from `fc.double` in [−100, PAN_MS + 100] plus any double, turns of ±90, random old and new doorway lists, `placeAlpha` in [0, 1]; view sizes in [50, 2000], yaw offsets in [−180, 180], sways within `SWAY_PX` | `panDoorFade` in [0,1] with sum 1; at most one change of direction per share over sorted times; drawn alphas in [0,1], frames ≤ `DOOR_ALPHA`; grid segments at `d` and `d ± 90` match within 1e-6 (relative) with equal alphas |
 
 ### Unit tests (`test/radio-visual.units.test.ts`, new, and additions to `test/player-units.test.ts`)
 
@@ -1720,6 +1778,10 @@ each tagged with a comment:
   half its period.
 - `paintView` on the recording fake context: an empty scene draws grid lines and one Horizon_Line; a scene with a
   behind doorway draws one Behind_Arrow; a scene with lights draws a glow and a core per light; `globalAlpha` ends at 1.
+  The first frame of a 90 degree turn (new set at offset −90 and share 0, old set at offset 0 and share 1) still draws
+  the old doorway frames and as many grid segments as at rest (D14).
+- `panDoorFade` at 0, `PAN_MS / 2`, `0.75 × PAN_MS`, `PAN_MS`, a negative and a non-finite elapsed; sampled every 10 ms
+  it is monotone, in [0, 1] and sums to 1 (D14).
 - `trailStep` adds, ages and drops points; `stillTrail` ages points by sample index; `movingIds` picks the `moving`
   Blips; `fadeLights` keeps the last point of a vanished light while it fades.
 - The Control_Pad mapping, read from `index.html` as text: six `#pad button[data-key]`, and `keyToAction` of each key
