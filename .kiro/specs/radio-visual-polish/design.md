@@ -36,6 +36,11 @@ baseline item it closes and which requirements it serves.
 | D13 | View tuning (requirements Open Question 8) | **Decided by the owner at checkpoint 3.** `FOV_DEG` 90 → **110**, `HORIZON` 0.45 → **0.52**, `EYE_HEIGHT_M` stays **1.6**, `GRID_ALPHA` 0.45 → **0.75**, `HORIZON_ALPHA` 0.3 → **0.6**, Floor_Grid line width 1 → **1.25** CSS px (times `lineScale`). The doorway distances and light sizes keep their first values. `requirements.md` Open Question 8 is not edited by this design; this row records its answer. | 19.2 to 19.4, 19.12 |
 | D14 | No jump at the start of a Pan (19.12) | **Decided by the owner at checkpoint 3.** (a) The Floor_Grid is the same in every direction: lines at x = −12 … 12 m and z = −12 … 12 m in 1 m cells, so a 90 degree rotation maps it onto itself. (b) During a Pan the OLD doorway set (built for the true facing before the turn) is drawn rotated with the view for the first half of the Pan, then the old set fades out and the NEW set fades in over the second half (`panDoorFade`), one monotone fade each, so no frame or segment vanishes at the first frame. Under Reduced_Motion nothing changes: the view snaps to the new set. Doorways stay Known_Exits only (D12) and a locked exit keeps the open look. | 19.3, 19.5, 19.12, 19.15, 19.16 |
 
+| D15 | Room_Shell and Depth_Fog (Requirement 20.1, 20.2) | The First_Person_View draws a synthetic room: a floor (the Floor_Grid of 19.3), two side walls at `WALL_M` (1.8 m), a ceiling at `CEIL_M` (2.4 m above the floor plane), and a back wall at `BACK_WALL_M` (`DOOR_AHEAD_M` = 5 m). The Doorway_Frames of 19.5 are drawn as Doorway_Openings: the wall segments behind a frame are cut, so the opening is a hole in the wall rather than a free-standing outline. Depth_Fog multiplies every element's alpha by `fog(depth, level) = (1 − depth / GRID_FAR_M) ^ fogPow(level)`, clamped to [0, 1], so brightness never rises with depth. | 20.1, 20.2 |
+| D16 | Prop_Table in a new `src/player/props.ts` (Requirement 20.3, 20.4) | A pure player-side module maps a `soundRef` to a Prop_Kind. It covers every `soundRef` in the three story files (re-grepped, see the Prop_Table); an unknown `soundRef` gives the Fallback_Prop (the 19.8 Sound_Light). `amb/*` sources map to an environment effect; `amb/stairwell_breath` maps to the stairs kind (requirements "Resolved during analysis" item 24). `src/player/props.ts` is a new player logic module, engine-owner work; the team-boundaries grant of Requirement 1 already lets this spec edit `visualizer.ts`, `main.ts` and `public/*.svg`, and a new `src/player/*.ts` module is engine-owner work that needs no new permission. | 20.3, 20.4, 20.5 |
+| D17 | Fear_Params as a pure function of the Fear_Level (Requirement 20.8 to 20.10) | `fearParams(level)` in `visualizer.ts` clamps the level with `clampLevel` (1..3) and returns a frozen record: `fogPow`, `flickerDepth`, `flickerHz`, `grainStrength`, `staticStrength`, `swayPeriodMs` and `shadowChance`. Every field is bounded and monotone in the level (the fear table). `flickerHz` is 0, 1 and 2 at levels 1, 2 and 3, a margin below the 3-per-second Flash limit; `swayPeriodMs` rises (6000, 7000, 8000 ms) so the breathing slows; `shadowChance` is 0, 0 and a small value. Kept in `visualizer.ts` rather than a new module, to hold the new-file count at one (`props.ts`). | 20.8, 20.9, 20.10 |
+| D18 | Flash, Static_Burst, Camera_Shake and the Shadow_Figure (Requirement 20.11 to 20.17) | Pure, clock-as-argument helpers in `visualizer.ts`: `filmGrain`/`radioStatic` re-roll their frame at most every `GRAIN_FRAME_MS` (400 ms, ≤ 2.5/s); `staticBurst(elapsedMs)` is one rise-and-fall over `BURST_MS` (300 ms), gated in `main.ts` by a cooldown of `BURST_COOLDOWN_MS` (1000 ms); `cameraShake(elapsedMs, amp)` is a bounded one-shot that decays to 0 by `SHAKE_MS` (300 ms), amplitude ≤ `SHAKE_PX` (6 CSS px); `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returns a silhouette placement or null, decided by an FNV-1a hash of the state (no `Math.random`), only at level 3 with motion on, never over a Doorway_Opening, gone on the next `facingDeg` or `nodeId` change. A unit-test helper `shadowStates(world)` lists the states that show it, so checkpoint 26 is reproducible. Under Reduced_Motion `main.ts` passes no burst, no shake, no grain animation and no figure (20.17). | 20.11 to 20.17 |
+
 Open Questions 3 (credits shortcut) and 4 (Spanish credit line) of `requirements.md` stay untouched: this design adds no
 key and keeps the Credit_Line in English. Open Question 5 (blip elevation) is resolved by D11: the View_Projection
 places each Sound_Light at its `elevationDeg`. Open Question 8 (view tuning) is answered by D13 at checkpoint 3.
@@ -287,8 +292,9 @@ touches a file it grants (1.4, 1.5). The `.gitignore` line is the owner's choice
 | `.gitignore` | edited, in the group 0 commit | One line, `.playwright-mcp/`, so Playwright MCP captures can never be committed. `/.kiro` is never added. | none (owner's choice for baseline B14, requirements "Resolved during analysis" item 11) |
 | `index.html` | edited | `data-phase="notice"` on `body`; Cabinet structure; `#surface` inside the grille; Dial_Window; knob body; Control_Pad; compass; Visited_Map SVG; Phosphor_Screen; silhouettes; logo images; caption and sysline order. | 3, 4, 5, 6, 7, 8, 9.1, 11, 12, 14, 16, 17 |
 | `src/player/style.css` | edited | Palette tokens; Cabinet, grille, glow, magic eye, lamp; Dial_Window and Needle; knob; keys, pad, compass; Phosphor_Screen; silhouettes; phase looks with the hold; Notice card and warm-up; Credits overlay; `#status` hidden; sysline; responsive rules; `--display` token. | 2.3, 2.5, 2.6, 3 to 5, 6.1, 6.8, 7.11, 8.7, 9.1, 10 to 15, 18 |
-| `src/player/main.ts` | edited | Builds the FM_Scale once; wires the Control_Pad through `keyToAction`; keeps the Known_Exit set and renders Exit_Buttons; renders the Visited_Map; drives the First_Person_View (Pan, Walk_Motion, Idle_Sway, Light_Flicker, Trail and the Reduced_Motion snapshot) and calls `paintView` instead of `paintRadar`; writes `#sysline`; writes the new UI strings. No new writer of `data-phase`, `data-station` or `data-intensity`. | 4.1, 5.4, 6, 7, 8, 9.6, 9.7, 10.1, 14, 19 |
-| `src/player/visualizer.ts` | edited | First_Person_View (D11): `blipToListenerPoint`, `projectPoint`, `doorways`, `doorwayQuad`, `shortestDelta`, `panStep`, `walkStep`, `idleSway`, `flicker`, `lightAlpha`, `lightRadius`, `fadeLights`, the Listener_Space Trail functions and `paintView`; `RadarContext` gains `moveTo`, `lineTo`, `closePath`. `blipMarks`, `fadeMarks`, `paintRadar` and `PAD` stay unchanged. | 19, 9.6 to 9.9 |
+| `src/player/main.ts` | edited | Builds the FM_Scale once; wires the Control_Pad through `keyToAction`; keeps the Known_Exit set and renders Exit_Buttons; renders the Visited_Map; drives the First_Person_View (Pan, Walk_Motion, Idle_Sway, Light_Flicker, Trail and the Reduced_Motion snapshot) and calls `paintView` instead of `paintRadar`; for Requirement 20 reads the Fear_Level from `s.intensity`, detects a Scare or Lock_Fail from `s.events`, drives the Static_Burst, Camera_Shake, Film_Grain and Shadow_Figure, and builds the Prop map from the Blips; writes `#sysline`; writes the new UI strings. No new writer of `data-phase`, `data-station` or `data-intensity`. | 4.1, 5.4, 6, 7, 8, 9.6, 9.7, 10.1, 14, 19, 20 |
+| `src/player/visualizer.ts` | edited | First_Person_View (D11): `blipToListenerPoint`, `projectPoint`, `doorways`, `doorwayQuad`, `shortestDelta`, `panStep`, `walkStep`, `idleSway`, `flicker`, `lightAlpha`, `lightRadius`, `fadeLights`, the Listener_Space Trail functions and `paintView`; `RadarContext` gains `moveTo`, `lineTo`, `closePath`. Haunted_Scenery (D15 to D18): the Room_Shell and Doorway_Opening drawing, `fog`, `coneFactor`, `fearParams`, `grainFrame`, `staticBurst`, `cameraShake`, `shadowFigure`, `shadowStates`, the `DANGER_ACCENT` and the new constants, and the extended `paintView`. `blipMarks`, `fadeMarks`, `paintRadar` and `PAD` stay unchanged. | 19, 20, 9.6 to 9.9 |
+| `src/player/props.ts` | new | The Prop_Table: `propFor`, `knownSoundRefs`, `PropKind`, `PropSpec` (pure). Engine-owner work (D16). | 20.3, 20.4, 20.5 |
 | `src/player/dial.ts` | edited | `fmPosition`, `fmTicks` (pure). | 4.1, 4.3 |
 | `src/player/exits.ts` | new | `exitDirection`, `noKnownExits`, `knownExitsStep`, `exitButtons` (pure). | 7.1 to 7.8 |
 | `src/player/map.ts` | new | `mapMode`, `projectMap` (pure). | 8.1 to 8.5, 8.8 |
@@ -297,8 +303,8 @@ touches a file it grants (1.4, 1.5). The `.gitignore` line is the owner's choice
 | `public/favicon.svg` | edited | Same mark, simplified. | 16.2, 16.4 |
 | `public/silhouette-tower.svg`, `public/silhouette-maze.svg`, `public/silhouette-booth.svg` | new | The three backdrops. | 11.1 to 11.4 |
 | `public/static-grain.svg` | new | A still noise tile for the loading look. | 10.4 |
-| `test/radio-visual.units.test.ts` | new | Examples for the new pure functions, the pad mapping, the Doorway_Frame placement at all 16 heading and facing pairs, and `paintView`. | 2.10, 4.3, 6.2 to 6.4, 7, 8, 19 |
-| `test/radio-visual.properties.test.ts` | new | fast-check properties of this design (Properties 1 to 6, 8 and 10 to 14). | 2.10, 4.3, 7, 8, 9.8, 19 |
+| `test/radio-visual.units.test.ts` | new, then extended | Examples for the new pure functions, the pad mapping, the Doorway_Frame placement at all 16 heading and facing pairs, `paintView`, and (Requirement 20) the Prop_Table coverage, `fearParams`, `staticBurst`, `cameraShake`, `shadowFigure`/`shadowStates` and the Room_Shell and Prop drawing. | 2.10, 4.3, 6.2 to 6.4, 7, 8, 19, 20 |
+| `test/radio-visual.properties.test.ts` | new, then extended | fast-check properties of this design (Properties 1 to 6, 8, 10 to 15, and 16 to 20 for Requirement 20). | 2.10, 4.3, 7, 8, 9.8, 19, 20 |
 | `test/player-units.test.ts` | edited | The contrast block (granted by 1.2) gains the new surfaces and text colours. The `paintRadar` examples of `haunted-radio-ui` task 7.2 do not change, because `paintRadar` stays as it is (D11). | 2.8 |
 | `test/radio-ui.hygiene.test.ts` | edited | New markup and CSS checks; fixture anchors that this design moves (`<body>`, the two Needle rules). | 2.3, 2.5, 2.7, 4, 10, 12.4, 13, 14, 17 |
 | `docs/front-contract.md` | edited | Section 8: `index.html` now carries `data-phase="notice"`; a line that `#status` is visually hidden and `#sysline` mirrors system messages. | 14, 17 |
@@ -322,6 +328,7 @@ group can ship, be tested and be reviewed on its own, on top of the groups befor
 | 2 | Control_Pad, Exit_Buttons (with `exits.ts` and the strings) | checkpoint 2 |
 | 3 | First_Person_View (D11, D12) with the Phosphor_Screen overlay in the current `#surface` box; Station_Silhouettes. The flat radar painter work (old `PAD`, rings, ticks, head, round scope) is not needed. | checkpoint 3 |
 | 4 | State looks; Intensity_Knob; Visited_Map; Notice card and warm-up; Credits overlay; first-paint phase; the 200 % zoom pass; the Display_Font gate | checkpoint 4 (full capture list) |
+| 5 | Haunted_Scenery (Requirement 20): the Prop_Table in `props.ts`, the Room_Shell and Depth_Fog, the Flashlight_Cone, the Props, the Fear_Params, the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure, wired into `main.ts` | checkpoint 26 |
 
 ## Components and Interfaces
 
@@ -1036,6 +1043,166 @@ recording fake context (Testing Strategy).
 
 **Ships in** group 3. Needs `exitDirection` (task 8.1) and the `known` set in `main.ts` (task 8.6).
 
+### Haunted_Scenery (Requirement 20; D15 to D18)
+
+**Parts.** Requirement 20 turns the empty room of the First_Person_View into a haunted, living one, on the same
+`canvas.radar`, with Canvas 2D paths only. It adds the pure module `src/player/props.ts` (the Prop_Table), new pure
+functions and constants in `src/player/visualizer.ts` (the Room_Shell, Depth_Fog, the Flashlight_Cone, `fearParams`,
+the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure helpers, and an extended `paintView`), and
+frame-loop changes in `src/player/main.ts` (the Fear_Level, the Scare and Lock_Fail detection, and the Reduced_Motion
+gating). It changes no file in `src/engine/` or `story/` (20.20). The view reads the same `soundRadar` Blips it already
+reads, plus `body[data-intensity]`'s source, the game state `intensity` (the Fear_Level).
+
+**Room_Shell geometry (20.1; D15).** New constants in `visualizer.ts`:
+
+```
+CEIL_M = 2.4        // ceiling height above the floor plane (y = −EYE_HEIGHT_M + CEIL_M = 0.8 m above the ear)
+BACK_WALL_M = 5     // = DOOR_AHEAD_M; the back wall sits at z = −BACK_WALL_M
+WALL_M = 1.8        // existing; the two side walls at x = ±WALL_M
+```
+
+The floor is the Floor_Grid of 19.3 (unchanged geometry). The two side walls are the quads from the floor edge
+`y = −EYE_HEIGHT_M` up to the ceiling `y = −EYE_HEIGHT_M + CEIL_M` at `x = ±WALL_M`, from `z = 0` to `z = −BACK_WALL_M`,
+drawn as vertical and horizontal lines cut into 1 m cells like the floor. The ceiling is the mirror of the floor grid
+at the ceiling height, drawn fainter. The back wall is the quad at `z = −BACK_WALL_M` between the two side walls and
+the floor and ceiling. A Doorway_Opening is drawn by skipping the wall lines that fall inside a Doorway_Frame's screen
+rectangle and stroking the frame edges of 19.5, so the opening reads as a hole; an ahead opening cuts the back wall, a
+left or right opening cuts the matching side wall. Every wall and ceiling segment is projected end to end with
+`projectPoint`; a segment with an end behind the player or closer than `NEAR_M` is skipped.
+
+**Depth_Fog (20.2; D15).** `fog(depth, level)` returns `clamp01((1 − depth / GRID_FAR_M) ** fogPow(level))`, where
+`fogPow(level)` comes from `fearParams` (1.4, 1.8, 2.4 at levels 1, 2, 3): a higher power darkens the far room faster,
+so a higher Fear_Level means more fog. Every drawn alpha (Room_Shell lines, Props, Doorway_Openings, Sound_Lights) is
+multiplied by `fog(meanDepth, level)`. Because `fog` never rises with depth, nothing far is brighter than something
+near (20.2, 19.9).
+
+**Flashlight_Cone (20.7).** The cone is centred on the view centre (`width / 2 + swayX`, `height × HORIZON + swayY`),
+so it sways with the Idle_Sway and pans with the Pan (the centre moves with `swayX`/`swayY`, and the whole room is drawn
+at the Shown_Facing, so a Pan sweeps the lit part across the room). `coneFactor(sx, sy, view)` returns a multiplier in
+`[CONE_AMBIENT, 1]` that falls with the screen angle from the cone axis: inside the half-angle `CONE_DEG / 2`
+(`CONE_DEG = 70`) it is near 1, outside it falls to the floor `CONE_AMBIENT` (0.08), so the edges stay readable (20.7).
+Each element's alpha is multiplied by `coneFactor` of its screen position. The cone is a brightness mask only; it draws
+no hard circle.
+
+**Prop_Table (20.3, 20.4; D16).** `src/player/props.ts` maps a `soundRef` to a Prop_Kind. The full table, re-grepped
+from `story/*.json`:
+
+| `soundRef` | Prop_Kind | What is drawn | Animation (motion on) | Reduced_Motion form | Story |
+|---|---|---|---|---|---|
+| `sfx/drip` | `drip` | a thin vertical line with a drop that falls and an expanding ripple ring on the floor | the drop falls and the ripple grows on a loop ≥ 1 s | one still drop and ring | tower |
+| `sfx/tv_murmur` | `tv` | a closed door rectangle with a cold glow spilling from its base | the glow brightness breathes slowly (one cycle ≥ 1.5 s) | a still glow | tower |
+| `sfx/elevator_hum` | `elevator` | two half-open sliding doors with a thin bright gap between them | the gap light breathes slowly | a still gap | tower |
+| `sfx/chime`, `sfx/chime_loop` | `chime` | a small round call-button / indicator light | a slow pulse (≥ 1.5 s) | a still dot | tower |
+| `sfx/speaker_voice` | `speaker` | a small speaker grille of short horizontal lines, lit | a slow brightness breathe | still lines | tower |
+| `sfx/voice_calling` | `voice` | a soft vertical mouth-shaped glow at a door gap | a slow breathe | a still glow | tower |
+| `sfx/knock_inside`, `sfx/door_slam_far`, `sfx/door_rattle`, `sfx/door_creak`, `sfx/door_ajar_draft` | `door` | a closed door panel (the ajar one drawn slightly open with a draft line) | a faint shiver on the panel edge (bounded, ≥ 1 s) | a still panel | tower |
+| `sfx/light_buzz` | `lampBuzz` | a small ceiling lamp shape | the fear flicker only, capped below the Flash limit | a still lamp | tower |
+| `sfx/slow_breath`, `sfx/heavy_breath` | `breath` | a low, wide dim haze (no solid object) | the haze swells and shrinks slowly (≥ 1.5 s) | a still haze | tower |
+| `amb/stairwell_breath` | `stairs` (structural) | a descending stairwell: receding step lines going down into black, with a faint breath haze | the haze breathes slowly | still steps and haze | tower |
+| `sfx/footsteps_stop`, `sfx/footsteps_walk`, `sfx/shuffle_behind` | `footsteps` | a short line of faint footfall marks on the floor | the marks fade in and out in sequence (≥ 1 s) | still marks | tower |
+| `amb/rain_street` | `rain` (environment) | thin diagonal rain streaks over the far part of the view | the streaks drift slowly (frame change ≥ 400 ms) | a still streak texture | tower |
+| `sfx/music_box`, `sfx/carousel_bells` | `carousel` | a carousel: a ring with a few horse silhouettes under a striped canopy | the horses turn slowly around the ring (orbit ≥ 8 s) | a still carousel | maze |
+| `sfx/mirror_whisper` | `mirror` | tall mirror panels with a faint second light inside them | the second light drifts slowly | a still second light | maze |
+| `sfx/gate_chain` | `gate` | a gate of vertical bars with a hanging chain loop | the chain sways slightly (≥ 1.5 s) | a still gate | maze |
+| `amb/fair_wind` | `wind` (environment) | a slow drifting dark haze across the view | a slow horizontal drift (frame change ≥ 400 ms) | a still haze | maze |
+| `sfx/phone_ring`, `sfx/phone_line` | `phone` | a desk phone shape (the ringing one shakes) | the ringing phone shakes in a bounded, decaying wobble; the line one is still | a still phone | booth |
+| `sfx/on_air_hum` | `onAir` (Danger_Accent) | the red ON AIR lamp, a boxed bar in the Danger_Accent | a slow brightness breathe, no flash | a still red lamp | booth |
+| `sfx/tape_reels` | `tape` | two turning tape reels | the reels turn slowly (≥ 1.5 s per revolution look) | still reels | booth |
+| `sfx/heartbeat` | `heartbeat` | a soft round pulsing light | a slow double-pulse (one cycle ≥ 1 s) | a still light | booth |
+| `amb/dawn_birds` | `dawn` (environment) | a pale horizontal dawn band low on the back wall | a very slow brighten (one-way, ≥ 2 s) | a still band | booth |
+| (any other) | `fallback` | the soft amber Sound_Light of 19.8 | the 19.14 Light_Flicker only | the still Sound_Light | — |
+
+Every Prop is drawn at its source's Listener_Space point (from `blipToListenerPoint` then `projectPoint`), behind the
+player is not drawn (20.5), and its alpha passes through Depth_Fog and the Flashlight_Cone. Props that look like exits
+(`stairs`, `elevator`, `door`) get no Exit_Button and are not Doorway_Openings, because they come from sound sources,
+not exits (requirements "Resolved during analysis" item 23; Open Question 11). Every Prop animation is a smooth cycle
+of 1 s or more, or a frame swap no faster than every 400 ms, so no Prop flashes (20.16). Only `onAir` uses the
+Danger_Accent (20.6).
+
+**Fear_Params table (20.8, 20.9; D17).** `fearParams(level)` after `clampLevel`:
+
+| Field | Level 1 | Level 2 | Level 3 | Bound / meaning |
+|---|---|---|---|---|
+| `fogPow` | 1.4 | 1.8 | 2.4 | fog power; higher = more fog |
+| `flickerDepth` | 0.0 | 0.08 | 0.16 | fraction a lit element dims at the flicker trough |
+| `flickerHz` | 0 | 1 | 2 | flicker cycles per second; ≤ 2 < 3 (Flash margin) |
+| `grainStrength` | 0.04 | 0.09 | 0.16 | Film_Grain alpha, in [0, 0.2] |
+| `staticStrength` | 0.03 | 0.07 | 0.12 | Radio_Static alpha, in [0, 0.2] |
+| `swayPeriodMs` | 6000 | 7000 | 8000 | Idle_Sway period; non-decreasing (slower breathing) |
+| `shadowChance` | 0 | 0 | 0.14 | share of eligible states that show the Shadow_Figure |
+
+Every field is bounded and monotone in the level (no field falls as the level rises, and `swayPeriodMs` does not fall,
+a slower breathing). A non-integer, out-of-range or non-finite level is clamped to 1..3 by `clampLevel` (20.10). The
+record is frozen.
+
+**Film_Grain and Radio_Static (20.16; D18).** `filmGrain(frameIndex, strength)` and `radioStatic(strength)` draw a
+speckle wash and a flat noise tint at the given alpha. The grain frame index advances at most once per
+`GRAIN_FRAME_MS` (400 ms), so the grain changes no more than 2.5 times a second, below the 3-per-second Flash limit
+(20.16). Radio_Static is a steady tint whose strength changes only with the Fear_Level and the Static_Burst, never
+per frame. Both are drawn over the whole view, through the Flashlight_Cone so the lit centre stays legible.
+
+**Static_Burst and Camera_Shake (20.13 to 20.15; D18).** `staticBurst(elapsedMs)` returns an extra static strength in
+[0, 1] that rises to a peak at `BURST_MS / 2` and falls back to 0 at `BURST_MS` (300 ms), one rise-and-fall, 0 before 0
+and after `BURST_MS` and for a non-finite input. `main.ts` starts a burst only when the last burst was at least
+`BURST_COOLDOWN_MS` (1000 ms) ago, so repeated Lock_Fails cannot flash (20.14): at most one rise-and-fall per second is
+two luminance direction changes per second, below the limit. `cameraShake(elapsedMs, amp)` returns `{ dx, dy }` with
+`|dx|, |dy| ≤ amp` (amp ≤ `SHAKE_PX` = 6 CSS px) that decays to 0 by `SHAKE_MS` (300 ms); it is a bounded one-shot
+added to the view sway. The burst tint uses the Danger_Accent (20.6).
+
+**Shadow_Figure (20.11, 20.12; D18).** `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returns a
+placement `{ side: 'left' | 'right'; xFrac: number }` or `null`. It is `null` unless `level === 3` and `motionOn`.
+Otherwise it hashes the three state values with FNV-1a and shows the figure when `hash mod 7 === 0` (about 14 %,
+`shadowChance`), on the side the hash picks, at the edge of the Flashlight_Cone, never over a Doorway_Opening (if the
+chosen edge holds an opening, the figure is suppressed for that state). Because it depends only on `nodeId`,
+`visitedCount` and `facingDeg`, it stays put within a node and facing and disappears the moment either changes (20.11).
+The painter draws a plain dark silhouette (head and shoulders), with a thin Danger_Accent rim, no gore and no real
+person (20.12). A unit-test helper `shadowStates(world)` enumerates the `(nodeId, facingDeg)` pairs that show the
+figure, so checkpoint 26 can set the knob to 3 and reach one reproducibly.
+
+**Painter draw order (`paintView`).** `paintView` is extended to take the Fear_Params and the extra scene fields and
+draws, in this order: `clearRect`; the Room_Shell back wall, side walls, ceiling and floor (with the Doorway_Openings
+cut); the Doorway_Opening frames and the Behind_Arrow; the Props (far to near); the Trail dots; the Sound_Lights;
+then, over the whole view, the Radio_Static (steady plus any Static_Burst), the Film_Grain, and the Shadow_Figure at
+the cone edge; then resets `globalAlpha` to 1. Every alpha is a fixed constant times scene values times Depth_Fog
+times the Flashlight_Cone factor, clamped to [0, 1]; the same scene and Fear_Params always issue the same calls. The
+Flashlight_Cone is applied as a per-element alpha factor, not a separate layer.
+
+**Frame loop changes (`main.ts`).** The view state gains `burstStartMs`, `burstLastMs`, `shakeStartMs` and the current
+`level` (read from `s.intensity`). `run(events)` computes, from `s.events` only: `isLockFail` (an event is `play_cue`
+with `cue` `locked` or `gesture_fail`) and `isScare` (a `bulletin` event, or a `set_scene` to a node of `intensity` 3,
+or to a node of higher `intensity` than the node before the step, compared with the `viewNodeId` the view held). When
+either is true and Reduced_Motion is off and `now − burstLastMs ≥ BURST_COOLDOWN_MS`, it sets `burstStartMs = now`,
+`burstLastMs = now` and `shakeStartMs = now`. Each frame with motion on reads `fp = fearParams(s.intensity)`, uses
+`fp.swayPeriodMs` for the Idle_Sway, `fp.flickerDepth`/`fp.flickerHz` for the fear flicker, `fp.fogPow` for the fog,
+`fp.grainStrength`/`fp.staticStrength` for the grain and static (plus `staticBurst(now − burstStartMs)`),
+`cameraShake(now − shakeStartMs, SHAKE_PX × dpr)` added to the sway, and `shadowFigure(s.nodeId, s.visited.length,
+s.facingDeg, s.intensity, true)`. It still makes one `soundRadar` call per frame and reuses its Blips for the Props and
+the Sound_Lights (20.20, 19.17). Under Reduced_Motion, `syncRadar` paints the still snapshot with a still fog and a
+still grain frame, no sway, no flicker, no burst, no shake and no figure (20.17).
+
+**Error Handling (added rows).**
+
+| Situation | Handling | Requirement |
+|---|---|---|
+| A `soundRef` not in the Prop_Table | `propFor` returns the `fallback` kind, so the source draws the 19.8 Sound_Light; never throws | 20.4 |
+| A non-finite or out-of-range Fear_Level | `fearParams` clamps it with `clampLevel` (NaN → 1) before reading the table | 20.10 |
+| A non-finite elapsed time to `staticBurst`, `cameraShake` or a Prop animation | the function returns its rest value (0 burst, 0 shake, the still Prop); never throws | 20.13 to 20.16 |
+| A Prop or Room_Shell corner that does not project (behind or too close) | that segment or Prop is skipped for the frame, as the Floor_Grid and Doorway_Frames already are | 20.1, 20.5 |
+| A chosen Shadow_Figure edge that holds a Doorway_Opening | the figure is suppressed for that state, so it never stands in a doorway | 20.11 |
+
+**Box and overlay.** Unchanged from the First_Person_View: `#surface` keeps its current box, and the `.phosphor`
+overlay of task 24.11 still lays the glass look over the view (20.19, 19.21, 19.22).
+
+**Requirements.** 20.1 to 20.21; 19.1 to 19.3, 19.5, 19.8 to 19.10, 19.14, 19.16 to 19.19, 19.21; 9.6; 2.3, 2.5 to
+2.7, 2.10.
+
+**Tests.** Properties 16 to 20 (Correctness Properties). Unit: the Prop_Table coverage over every `soundRef` in
+`story/*.json`, `propFor` examples, `fearParams` examples, `staticBurst`, `cameraShake`, `shadowFigure` and
+`shadowStates` examples, and `paintView` with the Room_Shell and the fear fields on the recording fake context
+(Testing Strategy).
+
+**Ships in** group 5 (Requirement 20), with checkpoint 26. Needs the First_Person_View of task 24.
+
 ### Station_Silhouettes (Requirement 11)
 
 **Parts.** `<div class="silhouette" aria-hidden="true">` is the first child of `#radio`, with three empty spans
@@ -1492,6 +1659,93 @@ export function paintView(g: RadarContext, width: number, height: number, scene:
 stay as they are. `main.ts` no longer calls `blipMarks` or `paintRadar`. Their tests (haunted-radio-ui Properties 14 and
 15 and the task 7.2 examples) stay green with no edit; `fadeMarks` keeps real use through `fadeLights`.
 
+### `src/player/props.ts` (new, Requirement 20, D16)
+
+Pure, browser-safe: no DOM, no clock, no randomness, no I/O. It holds the Prop_Table only; the painter in
+`visualizer.ts` reads a Prop_Kind and draws the shape.
+
+```ts
+export type PropKind =
+  | 'drip' | 'tv' | 'elevator' | 'chime' | 'speaker' | 'voice' | 'door' | 'lampBuzz' | 'breath' | 'stairs'
+  | 'footsteps' | 'rain' | 'carousel' | 'mirror' | 'gate' | 'wind' | 'phone' | 'onAir' | 'tape' | 'heartbeat'
+  | 'dawn' | 'fallback';
+
+export interface PropSpec {
+  kind: PropKind;
+  /** true for a solid structural Prop (door, stairs, carousel…); false for an environment effect (rain, wind, dawn). */
+  structural: boolean;
+  /** true only for the ON AIR lamp, the one Prop that uses the Danger_Accent (20.6). */
+  danger: boolean;
+}
+
+/** The Prop for a soundRef (20.3, 20.4): a table lookup; an unknown soundRef gives { kind: 'fallback', … }. Pure. */
+export function propFor(soundRef: string): PropSpec;
+
+/** Every soundRef the Prop_Table names (not 'fallback'), for the coverage unit test over story/*.json. */
+export function knownSoundRefs(): readonly string[];
+```
+
+The coverage unit test asserts that for every `soundRef` in `story/tower.json`, `story/maze.json` and
+`story/booth.json`, `propFor(soundRef).kind !== 'fallback'`, so every story sound has an intentional Prop (20.4).
+
+### `src/player/visualizer.ts` additions for the Haunted_Scenery (Requirement 20, D15 to D18)
+
+```ts
+import { propFor, type PropKind } from './props.ts';
+
+export const CEIL_M = 2.4, BACK_WALL_M = 5;      // D15; WALL_M, DOOR_AHEAD_M, GRID_HALF_M already exported
+export const CONE_DEG = 70, CONE_AMBIENT = 0.08; // D17: Flashlight_Cone half-angle and ambient floor
+export const GRAIN_FRAME_MS = 400, BURST_MS = 300, BURST_COOLDOWN_MS = 1000, SHAKE_MS = 300, SHAKE_PX = 6;
+export const DANGER_ACCENT = '#7a1f14';          // the one dark red, danger only (20.6)
+
+export interface FearParams {
+  fogPow: number; flickerDepth: number; flickerHz: number; grainStrength: number;
+  staticStrength: number; swayPeriodMs: number; shadowChance: number;
+}
+/** Pure function of the Fear_Level (20.8 to 20.10): clampLevel(level), then the frozen fear table. Bounded and
+ *  monotone in the level; swayPeriodMs non-decreasing (slower breathing). A non-finite or out-of-range level clamps. */
+export function fearParams(level: number): Readonly<FearParams>;
+
+/** Depth_Fog multiplier in [0, 1], never rising with depth (20.2). */
+export function fog(depthM: number, fogPow: number): number;
+/** Flashlight_Cone multiplier in [CONE_AMBIENT, 1] for a screen point, falling with its angle from the cone axis (20.7). */
+export function coneFactor(sx: number, sy: number, view: ViewParams): number;
+
+/** Film_Grain frame index for a time, advancing at most once per GRAIN_FRAME_MS, so the grain changes ≤ 2.5/s (20.16). */
+export function grainFrame(tMs: number): number;
+/** One rise-and-fall extra static strength in [0, 1] over BURST_MS; 0 outside [0, BURST_MS] and for a non-finite input (20.13). */
+export function staticBurst(elapsedMs: number): number;
+/** A bounded one-shot offset that decays to 0 by SHAKE_MS; |dx|,|dy| ≤ amp; 0 at rest and for a non-finite input (20.15). */
+export function cameraShake(elapsedMs: number, amplitudePx: number): { dx: number; dy: number };
+
+export interface ShadowPlacement { side: 'left' | 'right'; xFrac: number }
+/** The Shadow_Figure placement or null (20.11): null unless level is 3 and motionOn; else an FNV-1a hash of
+ *  (nodeId, visitedCount, facingDeg) shows it for a share ≈ shadowChance, never over a Doorway_Opening (the painter
+ *  suppresses that case). Deterministic: no Math.random. */
+export function shadowFigure(nodeId: string, visitedCount: number, facingDeg: number, level: number, motionOn: boolean): ShadowPlacement | null;
+/** Test helper: the (nodeId, facingDeg) states of a world that show the Shadow_Figure at level 3, so checkpoint 26 is
+ *  reproducible. Pure, no drawing. */
+export function shadowStates(world: World): { nodeId: string; facingDeg: number }[];
+
+/** paintView's scene gains the Haunted_Scenery fields (all optional, so the First_Person_View calls still type-check). */
+export interface ViewScene {
+  /* …existing fields… */
+  fear?: Readonly<FearParams>;                 // omitted → the empty room of Requirement 19 (no fog power change, no grain/static)
+  props?: ReadonlyMap<string, PropKind>;       // Blip id → Prop_Kind, from propFor(blip.soundRef); omitted → Fallback_Prop for every light
+  grainFrameIndex?: number;                    // from grainFrame(now); omitted or under Reduced_Motion → a still frame
+  staticBurstStrength?: number;                // from staticBurst(now − burstStartMs); default 0
+  shadow?: ShadowPlacement | null;             // from shadowFigure(...); default null
+}
+/** paintView now draws the Room_Shell with Doorway_Openings, the Props, the Depth_Fog and Flashlight_Cone on every
+ *  alpha, then the Radio_Static, Film_Grain and Shadow_Figure; resets globalAlpha to 1. Same scene → same calls. */
+export function paintView(g: ViewContext, width: number, height: number, scene: ViewScene): void;
+```
+
+`fog`, `coneFactor`, `grainFrame`, `staticBurst`, `cameraShake`, `shadowFigure` and `fearParams` take no clock and no
+DOM; time is an argument and a non-finite input returns the rest value. The existing First_Person_View functions and
+the flat-radar functions are unchanged. `main.ts` builds the `props` map once per frame from the same Blips it already
+reads (`propFor(blip.soundRef).kind`), so `soundRadar` is still called once per frame (20.20).
+
 ### `src/player/visualizer.ts` additions for the flat radar (Requirement 9), superseded by D11
 
 Kept for the record only; not built.
@@ -1544,7 +1798,8 @@ and machine-verifiable correctness guarantees.*
 
 These properties cover the input-varying logic this spec adds. Properties 7 and 9 belonged to the flat radar and are
 superseded by D11; their numbers are kept so references stay readable. Property 8 is adapted to the
-First_Person_View. Properties 10 to 14 are new for Requirement 19, and Property 15 was added at checkpoint 3 (D14). The rest of the spec is CSS, markup and
+First_Person_View. Properties 10 to 14 are new for Requirement 19, Property 15 was added at checkpoint 3 (D14), and
+Properties 16 to 20 are new for Requirement 20 (Haunted_Scenery). The rest of the spec is CSS, markup and
 accessibility, which the Testing Strategy covers with hygiene example tests, contrast checks and e2e; those are not
 property-based (a stylesheet is not a function over inputs). Requirement 2.10 asks for property tests over Exit_Direction
 (Property 2), the Known_Exit set with the Maze case (Properties 1 and 3, and the Maze example) and the Map_Projection
@@ -1691,6 +1946,52 @@ same set of screen segments with the same alphas (within rounding), so the grid 
 
 **Validates: Requirements 19.3, 19.5, 19.12, 19.15**
 
+### Property 16: Fear_Params are bounded and monotone in the Fear_Level
+
+*For all* numbers given as the level (including fractions, out-of-range and non-finite values), `fearParams(level)`
+first clamps the level to 1, 2 or 3 as `clampLevel` does, and returns fields all within their fixed bounds; and *for
+all* levels `a < b` in {1, 2, 3}, no field falls from `a` to `b` except that `swayPeriodMs` does not fall either (it is
+non-decreasing, a slower breathing), and `flickerHz` is at most 2, below the Flash limit.
+
+**Validates: Requirements 20.8, 20.9, 20.10**
+
+### Property 17: The fear flicker and the Film_Grain never flash
+
+*For all* Fear_Levels and times, the fear flicker brightness, sampled every 10 ms over any 1 second window, changes
+direction at most as many times as `2 × flickerHz` (at most 4 at level 3, so at most two full cycles), and
+`grainFrame`, sampled over any 1 second window, takes at most three distinct values, so neither the flicker nor the
+Film_Grain changes luminance more than three times in any 1 second window.
+
+**Validates: Requirements 20.16**
+
+### Property 18: The Static_Burst rises and falls once and respects the cooldown
+
+*For all* elapsed times (including negative and non-finite ones), `staticBurst` returns a value in [0, 1] that is 0
+outside [0, `BURST_MS`] and rises to a single peak then falls back to 0 inside it (one rise-and-fall, two direction
+changes); and for any sequence of burst start times at least `BURST_COOLDOWN_MS` apart, the summed burst strength over
+any 1 second window changes direction at most twice, below the three-per-second Flash limit.
+
+**Validates: Requirements 20.13, 20.14, 20.16**
+
+### Property 19: The Shadow_Figure appears only at level 3, is deterministic, and clears on a turn or step
+
+*For all* states `(nodeId, visitedCount, facingDeg)`, levels and motion flags, `shadowFigure` returns `null` whenever
+the level is not 3 or motion is off; the same arguments always return the same result (no `Math.random`); and whenever
+it returns a placement, changing `facingDeg` or `nodeId` to any other value that the hash does not also select returns
+`null`, so the figure does not survive a turn or a step. The share of eligible states that show it is at most
+`shadowChance`.
+
+**Validates: Requirements 20.11, 20.12**
+
+### Property 20: The Camera_Shake is bounded and settles
+
+*For all* elapsed times (including negative and non-finite ones) and amplitudes, `cameraShake` returns `dx` and `dy`
+with `|dx|` and `|dy|` at most the amplitude, returns a zero offset for an elapsed time at or past `SHAKE_MS` and for a
+non-finite input, and its magnitude does not grow with elapsed time past the first frames, so the shake is a bounded
+one-shot that settles within 300 ms.
+
+**Validates: Requirements 20.15**
+
 ## Error Handling
 
 The engine, routing and phase code already handle game errors (missing clips, failed `localStorage`, a failed Station
@@ -1752,6 +2053,11 @@ each tagged with a comment:
 | 13 | angles, ids (`fc.string`), times and elapsed times from `fc.double` including negative, `NaN` and `Infinity`, amplitudes in [0, 8] | the bounds and monotonicity of Property 13; flicker sampled every 10 ms over a random 1 s window has at most one local minimum |
 | 14 | Blips along one random direction with increasing distance, random gains; random `ViewScene`s (sometimes with `doorFade` and `oldDoorways`, D14) through a recording fake `RadarContext` | radius and `lightAlpha` non-increasing in distance, `lightAlpha` non-decreasing in gain; every alpha in [0,1]; same calls on a repeat |
 | 15 | Pan elapsed times from `fc.double` in [−100, PAN_MS + 100] plus any double, turns of ±90, random old and new doorway lists, `placeAlpha` in [0, 1]; view sizes in [50, 2000], yaw offsets in [−180, 180], sways within `SWAY_PX` | `panDoorFade` in [0,1] with sum 1; at most one change of direction per share over sorted times; drawn alphas in [0,1], frames ≤ `DOOR_ALPHA`; grid segments at `d` and `d ± 90` match within 1e-6 (relative) with equal alphas |
+| 16 | any `fc.double` as the level (fractions, out of range, `NaN`, `±Infinity`), and the pairs (1,2), (1,3), (2,3) | `fearParams` clamps the level; every field within its bound; no field falls as the level rises; `swayPeriodMs` non-decreasing; `flickerHz` ≤ 2 |
+| 17 | Fear_Levels from `fc.constantFrom(1, 2, 3)`, a random 1 s window start from `fc.double`, the fear flicker sampled every 10 ms; `grainFrame` over the window | flicker direction changes ≤ `2 × flickerHz`; `grainFrame` takes ≤ 3 distinct values in the window |
+| 18 | elapsed times from `fc.double` including negative, `NaN`, `Infinity`; sequences of start times ≥ `BURST_COOLDOWN_MS` apart | `staticBurst` in [0, 1], 0 outside [0, `BURST_MS`], one peak inside; summed bursts change direction ≤ 2 per 1 s window |
+| 19 | `nodeId` (`fc.string`), `visitedCount` (`fc.nat`), `facingDeg` from `fc.constantFrom(0, 90, 180, 270)` plus any double, levels, motion flags | `null` unless level 3 and motion on; same args → same result; a different `facingDeg`/`nodeId` not also selected → `null`; selected share ≤ `shadowChance` + tolerance |
+| 20 | elapsed times from `fc.double` including negative, `NaN`, `Infinity`; amplitudes in [0, 12] | `|dx|, |dy| ≤ amp`; 0 at or past `SHAKE_MS` and for non-finite; magnitude does not grow after the first frames |
 
 ### Unit tests (`test/radio-visual.units.test.ts`, new, and additions to `test/player-units.test.ts`)
 
@@ -1786,6 +2092,21 @@ each tagged with a comment:
   Blips; `fadeLights` keeps the last point of a vanished light while it fades.
 - The Control_Pad mapping, read from `index.html` as text: six `#pad button[data-key]`, and `keyToAction` of each key
   gives `forward`, `turn_left`, `act`, `turn_right`, `back`, `listen` in DOM order; none maps to `talk_start`.
+- Prop_Table coverage: for every `soundRef` in `story/tower.json`, `story/maze.json` and `story/booth.json` (read from
+  the files), `propFor(soundRef).kind !== 'fallback'`; an invented `soundRef` gives `fallback`; `knownSoundRefs` holds
+  no duplicate; only `onAir` has `danger` true; the `amb/*` refs are not `structural` except `amb/stairwell_breath`,
+  which maps to `stairs`.
+- `fearParams` examples: the three levels give the fear table; a fraction, an out-of-range value and `NaN` clamp to
+  1..3; the record is frozen.
+- `staticBurst` at 0, `BURST_MS / 2`, `BURST_MS`, a negative and a non-finite elapsed; `cameraShake` at 0, `SHAKE_MS`,
+  past `SHAKE_MS` and non-finite, with an amplitude; `grainFrame` advances at most once per `GRAIN_FRAME_MS`.
+- `shadowFigure`: `null` at levels 1 and 2 and with motion off; a known level-3 state returns a placement and the same
+  one on a repeat; a state the hash does not pick returns `null`; a placement never sits over a Doorway_Opening.
+  `shadowStates` lists at least one `(nodeId, facingDeg)` for the Tower at level 3 (used by checkpoint 26).
+- `paintView` with the Room_Shell and fear fields on the recording fake context: walls, ceiling and back wall stroke;
+  a Doorway_Opening cuts the wall lines (fewer wall segments than a closed wall); a Prop map draws its Prop shape; the
+  ON AIR Prop and the Static_Burst and Shadow_Figure edge use `DANGER_ACCENT`, and no other call uses a non-palette
+  colour; `globalAlpha` ends at 1; a zero-size canvas only clears.
 
 ### Contrast checks (contrast block of `test/player-units.test.ts`, granted by Requirement 1.2)
 
@@ -1860,5 +2181,12 @@ The `visual-review` skill runs at the end of each delivery group (`npm run dev`,
 - Checkpoint 4 (group 4): the speaking, listening, loading and ending looks; the Intensity_Knob at each level; the
   Visited_Map; the Credits overlay; an ending screen; the First_Person_View at 390×844; the full capture list for the
   demo video.
+- Checkpoint 26 (group 5, Haunted_Scenery): the Tower 6th floor (`f6_landing`, the stairwell breath Prop and the
+  stairs-down Doorway_Opening), the Tower stairs (`f3_landing`, the stairs-down Doorway_Opening descending into the
+  dark), the Maze carousel (`m_carousel`, the turning carousel Prop), the Booth front desk (`b_lobby`, the ringing
+  phone and the ON AIR lamp in the Danger_Accent); one at Intensity 3 with the Shadow_Figure (knob at 3, at a
+  `(nodeId, facingDeg)` from `shadowStates`); and one with `prefers-reduced-motion` on. All at 1280×900, with the
+  caption above the fold checked on each Station's first scene. The owner confirms the Scare definition (Open
+  Question 10) and the Props-that-look-like-exits reading (Open Question 11).
 
 Captures stay out of the repository (they are scratch output).

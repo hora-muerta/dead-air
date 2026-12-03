@@ -12,6 +12,7 @@ the order of impact for the demo video:
 | 2 | 7 to 9 | The Control_Pad and the Exit_Buttons. | Checkpoint 2 (task 9) |
 | 3 | 24, 12, 13 (10 and 11 not needed) | The First_Person_View with the CRT overlay in the current `#surface` box, the Station_Silhouettes. | Checkpoint 3 (task 13) |
 | 4 | 14 to 23 | State looks, Intensity_Knob, Visited_Map, Notice card, Credits overlay, favicon, first-paint phase, 200 % zoom, front contract, the gated Display_Font. | Checkpoint 4 (task 22) and the full-suite checkpoint (task 23) |
+| 5 | 25, 26 | Haunted_Scenery: the Prop_Table, the Room_Shell and Depth_Fog, the Flashlight_Cone, the Props, the Fear_Params, the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure (Requirement 20). Scheduled right after group 3 (graph waves 19 to 28), before group 4, so the scenery is ready for the demo video. | Checkpoint 26 |
 
 Each group builds on the groups before it and can ship and be reviewed on its own. The code is TypeScript (strict),
 tested with Vitest and fast-check, as in `design.md`.
@@ -1010,6 +1011,205 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
   - Ensure all tests pass, ask the user if questions arise.
   - Journal line.
 
+### Group 5: Haunted_Scenery (Requirement 20)
+
+This group makes the First_Person_View scary and alive (design "Haunted_Scenery (Requirement 20)", D15 to D18). In the
+Task Dependency Graph it is scheduled right after group 3 (waves 19 to 28), so the scenery is ready before the demo
+video is recorded; group 4 and the final checkpoint (task 23) then run after it and cover it. Task 25 needs the
+First_Person_View of task 24 (done). Every sub-task is required (no `*`): Requirement 20.21 and 2.10 ask for the
+Prop_Table coverage test, the Fear_Params and Flash property tests and the Shadow_Figure test. The "Rules for every
+task" above apply. Task 25 edits `src/player/props.ts` (new), `src/player/visualizer.ts`, `src/player/main.ts`,
+`test/radio-visual.units.test.ts` and `test/radio-visual.properties.test.ts` only; it edits no file in `src/engine/`
+or `story/`. No new SVG file is added (design "Resolved during analysis" item 25).
+
+- [ ] 25. Haunted_Scenery (Requirement 20)
+  - [ ] 25.1 Add the Prop_Table module `src/player/props.ts`
+    - Add `propFor(soundRef)`, `knownSoundRefs()`, and the `PropKind` and `PropSpec` types of design "Data Models"
+      (`src/player/props.ts` block). Pure: no DOM, no clock, no randomness; never throws.
+    - Cover every `soundRef` of the three story files, one Prop_Kind each (several refs may share a kind), as the
+      design Prop_Table lists. An unknown `soundRef` returns `{ kind: 'fallback', structural: false, danger: false }`.
+      Only `onAir` has `danger` true; the `amb/*` refs are environment effects, except `amb/stairwell_breath`, which
+      maps to `stairs`.
+    - Journal line.
+    - _Requirements: 20.3, 20.4, 20.5_
+    - _Design: Haunted_Scenery (Prop_Table), `src/player/props.ts`, D16_
+
+  - [ ] 25.2 Write the Prop_Table coverage unit test in `test/radio-visual.units.test.ts`
+    - For every `soundRef` read from `story/tower.json`, `story/maze.json` and `story/booth.json`, assert
+      `propFor(soundRef).kind !== 'fallback'`; an invented `soundRef` gives `fallback`; `knownSoundRefs()` holds no
+      duplicate; only `onAir` has `danger` true; `amb/stairwell_breath` maps to `stairs`.
+    - Required by Requirement 2.10 and 20.4.
+    - Journal line.
+    - _Requirements: 2.10, 20.4_
+    - _Design: Testing Strategy (Unit tests, Prop_Table coverage)_
+
+  - [ ] 25.3 Add `fearParams`, `fog` and the Haunted_Scenery constants to `src/player/visualizer.ts`
+    - Add `CEIL_M`, `BACK_WALL_M`, `CONE_DEG`, `CONE_AMBIENT`, `GRAIN_FRAME_MS`, `BURST_MS`, `BURST_COOLDOWN_MS`,
+      `SHAKE_MS`, `SHAKE_PX`, `DANGER_ACCENT`, the `FearParams` type, `fearParams(level)` and `fog(depthM, fogPow)`
+      from design "Data Models" (Haunted_Scenery block) and the fear table of D17.
+    - `fearParams` clamps the level with `clampLevel` (1..3), returns a frozen record whose fields are bounded and
+      monotone in the level, with `flickerHz` ≤ 2 and `swayPeriodMs` non-decreasing. `fog` never rises with depth.
+    - Pure: time and depth are arguments; a non-finite input returns the rest value; never throws.
+    - Journal line.
+    - _Requirements: 20.2, 20.8, 20.9, 20.10_
+    - _Design: Haunted_Scenery (Depth_Fog, Fear_Params table), D15, D17_
+
+  - [ ] 25.4 Write property test for the Fear_Params in `test/radio-visual.properties.test.ts`
+    - **Property 16: Fear_Params are bounded and monotone in the Fear_Level**
+    - **Validates: Requirements 20.8, 20.9, 20.10**
+    - Generators and oracle as in design "Testing Strategy", row 16: any double as the level clamps; every field in
+      bound; no field falls as the level rises; `swayPeriodMs` non-decreasing; `flickerHz` ≤ 2.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 16: …`. Required by Requirement 2.10.
+    - Journal line.
+
+  - [ ] 25.5 Add the Room_Shell, Doorway_Openings and Depth_Fog to `paintView` in `src/player/visualizer.ts`
+    - Draw the Room_Shell: the floor (the existing Floor_Grid), two side walls at `WALL_M`, a ceiling at `CEIL_M` and
+      a back wall at `BACK_WALL_M`, all in cut cells. Draw each Doorway_Frame of 19.5 as a Doorway_Opening: skip the
+      wall lines inside the frame rectangle and stroke the frame edges (an ahead opening cuts the back wall, a left or
+      right opening the side wall).
+    - Multiply every drawn alpha by `fog(meanDepth, fear.fogPow)`, so nothing far is brighter than something near.
+      `paintView` takes the optional `fear` scene field; when it is omitted the painter draws the empty Requirement 19
+      room (no fog power change, no grain or static), so the existing task 24 tests stay green.
+    - Canvas 2D paths only, amber palette (Doorway_Openings and walls are not Danger_Accent). A zero-size canvas or a
+      corner that does not project is skipped with no error.
+    - Keep the caption above the fold at 1280×900 (Notes, "Caption above the fold"); `#surface` keeps its box (19.21).
+    - Journal line.
+    - _Requirements: 20.1, 20.2, 20.19_
+    - _Design: Haunted_Scenery (Room_Shell geometry, Depth_Fog, Painter draw order), D15_
+
+  - [ ] 25.6 Add the Flashlight_Cone to `src/player/visualizer.ts` and apply it in `paintView`
+    - Add `coneFactor(sx, sy, view)` returning a multiplier in `[CONE_AMBIENT, 1]` that falls with the screen angle
+      from the cone axis (the view centre, which carries `swayX`/`swayY`, so the cone sways and pans). Multiply every
+      element's alpha by `coneFactor` of its screen position, so outside the cone the room stays at the ambient floor
+      and its edges stay readable.
+    - Pure; a non-finite input returns the ambient floor. No hard circle is drawn.
+    - Journal line.
+    - _Requirements: 20.7_
+    - _Design: Haunted_Scenery (Flashlight_Cone), D17_
+
+  - [ ] 25.7 Paint the Props from the Prop_Table in `paintView` (`src/player/visualizer.ts`)
+    - For each Sound_Light, look up its Prop_Kind through the scene `props` map (built in `main.ts` from
+      `propFor(blip.soundRef).kind`) and draw the Prop shape of the design Prop_Table at the light's position; an id
+      with no entry, or a `fallback` kind, draws the 19.8 Sound_Light. A source behind the player or closer than
+      `NEAR_M` draws nothing (it has no projected point).
+    - Each Prop's alpha passes through Depth_Fog and the Flashlight_Cone. Only the `onAir` Prop uses `DANGER_ACCENT`;
+      every other Prop stays amber. Each Prop animation is a smooth cycle of 1 s or more, or a frame swap no faster
+      than every `GRAIN_FRAME_MS`, so no Prop flashes.
+    - Props that look like exits (`stairs`, `elevator`, `door`) get no button and are not Doorway_Openings.
+    - Journal line.
+    - _Requirements: 20.3, 20.4, 20.5, 20.6, 20.16_
+    - _Design: Haunted_Scenery (Prop_Table, Painter draw order), D16_
+
+  - [ ] 25.8 Add the Film_Grain, Radio_Static, Static_Burst and Camera_Shake to `src/player/visualizer.ts`
+    - Add `grainFrame(tMs)` (advances at most once per `GRAIN_FRAME_MS`), `staticBurst(elapsedMs)` (one rise-and-fall
+      over `BURST_MS`, 0 outside it and for a non-finite input), `cameraShake(elapsedMs, amplitudePx)` (a bounded
+      one-shot decaying to 0 by `SHAKE_MS`, `|dx|, |dy| ≤ amp`), and the Film_Grain and Radio_Static drawing in
+      `paintView` over the whole view, through the Flashlight_Cone. The Static_Burst adds to the static strength and
+      tints with `DANGER_ACCENT`.
+    - Pure helpers: time is an argument; a non-finite input returns the rest value. The grain and static change their
+      drawn frame no more than three times in any 1 second window (20.16).
+    - Journal line.
+    - _Requirements: 20.13, 20.14, 20.15, 20.16_
+    - _Design: Haunted_Scenery (Film_Grain and Radio_Static, Static_Burst and Camera_Shake), D18_
+
+  - [ ] 25.9 Write property test for the fear flicker and Film_Grain Flash limit in `test/radio-visual.properties.test.ts`
+    - **Property 17: The fear flicker and the Film_Grain never flash**
+    - **Validates: Requirements 20.16**
+    - Generators and oracle as in design "Testing Strategy", row 17: the flicker sampled every 10 ms over any 1 s
+      window changes direction at most `2 × flickerHz` times; `grainFrame` takes at most three distinct values in any
+      1 s window.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 17: …`. Required by Requirement 2.10.
+    - Journal line.
+
+  - [ ] 25.10 Write property test for the Static_Burst in `test/radio-visual.properties.test.ts`
+    - **Property 18: The Static_Burst rises and falls once and respects the cooldown**
+    - **Validates: Requirements 20.13, 20.14, 20.16**
+    - Generators and oracle as in design "Testing Strategy", row 18: `staticBurst` in [0, 1], 0 outside
+      [0, `BURST_MS`], one peak inside; for start times at least `BURST_COOLDOWN_MS` apart the summed strength changes
+      direction at most twice per 1 s window.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 18: …`. Required by Requirement 2.10.
+    - Journal line.
+
+  - [ ] 25.11 Write property test for the Camera_Shake in `test/radio-visual.properties.test.ts`
+    - **Property 20: The Camera_Shake is bounded and settles**
+    - **Validates: Requirements 20.15**
+    - Generators and oracle as in design "Testing Strategy", row 20: `|dx|, |dy| ≤ amp`; 0 at or past `SHAKE_MS` and
+      for a non-finite input; the magnitude does not grow with elapsed time past the first frames.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 20: …`. Required by Requirement 2.10.
+    - Journal line.
+
+  - [ ] 25.12 Add the Shadow_Figure to `src/player/visualizer.ts` and draw it in `paintView`
+    - Add `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returning a placement or `null`, and the
+      test helper `shadowStates(world)`. Decide with an FNV-1a hash of the state, no `Math.random`; `null` unless the
+      level is 3 and motion is on; never over a Doorway_Opening (suppress that state). Draw a plain dark silhouette
+      (head and shoulders) with a thin `DANGER_ACCENT` rim, no gore, no real person; purely decorative.
+    - Pure; the same arguments always give the same result.
+    - Journal line.
+    - _Requirements: 20.11, 20.12, 20.6_
+    - _Design: Haunted_Scenery (Shadow_Figure, Painter draw order), D18_
+
+  - [ ] 25.13 Write property test for the Shadow_Figure in `test/radio-visual.properties.test.ts`
+    - **Property 19: The Shadow_Figure appears only at level 3, is deterministic, and clears on a turn or step**
+    - **Validates: Requirements 20.11, 20.12**
+    - Generators and oracle as in design "Testing Strategy", row 19: `null` unless level 3 and motion on; same
+      arguments give the same result; a non-selected `facingDeg`/`nodeId` gives `null`; the selected share is at most
+      `shadowChance` within tolerance.
+    - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 19: …`. Required by Requirement 2.10.
+    - Journal line.
+
+  - [ ] 25.14 Write unit tests for the Haunted_Scenery drawing and helpers in `test/radio-visual.units.test.ts`
+    - `fearParams` at the three levels and for a fraction, an out-of-range and a `NaN` level (clamped, frozen);
+      `staticBurst`, `cameraShake` and `grainFrame` examples; `shadowFigure` null at levels 1 and 2 and with motion
+      off, a known level-3 state returning a placement, and `shadowStates` listing at least one Tower state.
+    - `paintView` with the Room_Shell and fear fields on the recording fake context: walls, ceiling and back wall
+      stroke; a Doorway_Opening cuts the wall lines; a Prop map draws its Prop shape; the ON AIR Prop, the
+      Static_Burst and the Shadow_Figure edge use `DANGER_ACCENT` and no other call uses a non-palette colour;
+      `globalAlpha` ends at 1; a zero-size canvas only clears.
+    - Required by Requirement 2.10 and 20.21.
+    - Journal line.
+    - _Requirements: 2.10, 20.1, 20.4, 20.11, 20.13, 20.15, 20.21_
+    - _Design: Testing Strategy (Unit tests)_
+
+  - [ ] 25.15 Wire the Haunted_Scenery into `src/player/main.ts`
+    - Read the Fear_Level from `s.intensity` each frame and pass `fearParams(s.intensity)` to `paintView`; build the
+      scene `props` map from the frame's Blips (`propFor(blip.soundRef).kind`), reusing the single `soundRadar` call
+      (20.20).
+    - Detect a Scare and a Lock_Fail from `s.events` only: a Lock_Fail is a `play_cue` event with `cue` `locked` or
+      `gesture_fail`; a Scare is a `bulletin` event, or a `set_scene` to a node of `intensity` 3, or to a node of
+      higher `intensity` than the node held before the step. On either, with motion on and the burst cooldown elapsed
+      (`BURST_COOLDOWN_MS`), start a Static_Burst and a Camera_Shake (20.13, 20.14).
+    - Each motion frame uses `fp.swayPeriodMs` for the Idle_Sway, `fp.flickerDepth`/`fp.flickerHz` for the fear
+      flicker, `fp.fogPow`, `fp.grainStrength`/`fp.staticStrength` (plus `staticBurst`), `cameraShake(…)` added to the
+      sway, `grainFrame(now)` and `shadowFigure(s.nodeId, s.visited.length, s.facingDeg, s.intensity, true)`.
+    - Under Reduced_Motion the still snapshot keeps the still fog and a still grain frame, with no sway, flicker,
+      burst, shake or Shadow_Figure (20.17), keeping the Requirement 19.16 behaviour.
+    - Read only `soundRadar`, the node's exits, `known`, `facingDeg`, `nodeId` and `s.intensity`. Do not edit
+      `src/engine/` or `story/` (20.20). Keep the caption above the fold at 1280×900.
+    - Journal line.
+    - _Requirements: 20.3, 20.6, 20.7, 20.11, 20.13, 20.14, 20.15, 20.16, 20.17, 20.18, 20.19, 20.20_
+    - _Design: Haunted_Scenery (Frame loop changes, Painter draw order), D15 to D18, Error Handling_
+
+- [ ] 26. Checkpoint: visual review of Haunted_Scenery
+  - Run `npm test` and make sure every test passes.
+  - Run the existing e2e suite with `CHROME=/usr/bin/google-chrome-stable npm run e2e`. Every check that passes today
+    must still pass (Requirement 2.9).
+  - Run the `visual-review` skill (it starts and stops `npm run dev` and deletes `.playwright-mcp/`). Captures at
+    1280×900 only for this checkpoint's list.
+  - Captures (all at 1280×900): the Tower 6th floor (`f6_landing`, which shows the stairwell breath Prop and the
+    stairs-down Doorway_Opening), the Tower stairs (`f3_landing`, the stairs-down Doorway_Opening descending into the
+    dark), the Maze carousel (`m_carousel`, the turning carousel Prop), the Booth front desk (`b_lobby`, the ringing
+    phone Prop and the ON AIR lamp in the Danger_Accent); one at Intensity 3 with the Shadow_Figure (set the knob to 3 and
+    go to a `(nodeId, facingDeg)` from `shadowStates(world)`, which is reproducible because `shadowFigure` is
+    deterministic); and one with `prefers-reduced-motion` on (emulated), which shows the still fog and grain and no
+    Shadow_Figure.
+  - Check "Caption above the fold" (Notes) at 1280×900 on the first scene of each Station.
+  - Never commit captures. Check with `git status --short` that nothing from `.playwright-mcp/` and no image is left.
+  - Ask the owner to confirm the review points: the Scare definition (requirements Open Question 10), the Props that
+    look like exits (Open Question 11), and the Room_Shell and fear tuning values (Open Question 12).
+  - Fix every item of the returned list, then run `npm test` again.
+  - Ensure all tests pass, ask the user if questions arise.
+  - Journal line.
+
 ## Notes
 
 - **Optional tasks.** Sub-tasks marked `*` are optional and can be skipped for a faster demo build: the new hygiene
@@ -1021,9 +1221,10 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
   sub-tasks carry the `*` marker so they are not queued, and their text says "Not needed". Do not run them. They are not
   in the Task Dependency Graph.
 - **Tests that are not optional.** Requirement 2.10 requires unit tests for every new pure function and fast-check
-  properties for the ones whose behavior varies with input, Requirement 9.8 requires the Trail property, and
-  Requirement 19.24 requires the First_Person_View tests. So 3.2, 3.3, 8.2 to 8.5, 24.3 to 24.9, 24.13 and 16.2 to 16.4 have
-  no `*`. The contrast rows (Requirement 2.8) and the hygiene fixture-anchor moves (3.4, 19.2) sit inside
+  properties for the ones whose behavior varies with input, Requirement 9.8 requires the Trail property, Requirement
+  19.24 requires the First_Person_View tests, and Requirement 20.21 requires the Prop_Table coverage, Fear_Params,
+  Flash and Shadow_Figure tests. So 3.2, 3.3, 8.2 to 8.5, 24.3 to 24.9, 24.13, 16.2 to 16.4 and all of 25.1 to 25.15
+  have no `*`. The contrast rows (Requirement 2.8) and the hygiene fixture-anchor moves (3.4, 19.2) sit inside
   implementation tasks, because without them the existing suite fails. `paintRadar` stays unchanged (design D11), so
   its examples in `test/player-units.test.ts` need no update.
 - **The e2e script.** The engine owner approved editing `tools/e2e/play-all.mjs` for the e2e sub-tasks (3.6, 4.3,
@@ -1038,9 +1239,10 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
   `#exits` and the spans `renderExits()` puts inside them, the same pattern as the `#options` buttons. It changes
   nothing else in the file.
 - **Property tests.** fast-check, at least 100 runs each, one test per property, each tagged
-  `// Feature: radio-visual-polish, Property N: <title>`. Properties 1 to 6, 8 and 10 to 14 are in `design.md`
-  "Correctness Properties"; Properties 7 and 9 are superseded and not tested. `blipMarks` stays covered by
-  haunted-radio-ui Property 14 and `fadeMarks` by its Property 15; `fadeLights` reuses `fadeMarks`.
+  `// Feature: radio-visual-polish, Property N: <title>`. Properties 1 to 6, 8, 10 to 15 and 16 to 20 are in
+  `design.md` "Correctness Properties"; Properties 7 and 9 are superseded and not tested. Properties 16 to 20 are the
+  Haunted_Scenery properties (tasks 25.4, 25.9, 25.10, 25.11, 25.13). `blipMarks` stays covered by haunted-radio-ui
+  Property 14 and `fadeMarks` by its Property 15; `fadeLights` reuses `fadeMarks`.
 - **Journal line.** One new line directly under the two header lines of `docs/kiro-journal.md`, newest first, in the
   form `- <D Mon YYYY>. Mode: Spec task execution (radio-visual-polish <task>). Model: <model>. <What changed, test
   counts>. No audio changed; nothing to listen to.` This spec changes no audio.
@@ -1051,15 +1253,18 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
   baseline B14 (requirements "Resolved during analysis", item 11). `/.kiro` is never added to `.gitignore`. The
   visual-review skill still deletes that folder after each run.
 - **Checkpoints and the graph.** Checkpoints are not in the graph. Checkpoint 1 (task 6) runs after wave 6,
-  checkpoint 2 (task 9) after wave 11, checkpoint 3 (task 13) after wave 18, and tasks 22 and 23 after wave 28.
-  Task 24 starts in wave 12, after task 8.1 (`exitDirection`, wave 7) and task 8.6 (`known` in `main.ts`, wave 10).
+  checkpoint 2 (task 9) after wave 11, checkpoint 3 (task 13) after wave 18, checkpoint 26 after wave 28, and tasks 22
+  and 23 after wave 38. Task 24 starts in wave 12, after task 8.1 (`exitDirection`, wave 7) and task 8.6 (`known` in
+  `main.ts`, wave 10). Task 25 (Haunted_Scenery) runs in waves 19 to 28, after task 24 (done by wave 18), so the
+  scenery lands before group 4 and the demo video; the former waves 19 to 28 (group 4 and the tails of task 12 and
+  16 to 21) moved to waves 29 to 38.
 - **Shared journal file.** Every task adds a journal line, so the graph does not count `docs/kiro-journal.md` as a
   shared-file conflict. When two parallel tasks both add a line, keep both, newest first (team-boundaries).
 - **Caption above the fold (owner decision, checkpoint 1).** At 1280×900, with the page scrolled to the top, the whole
   `#caption` box is inside the viewport on the first scene of each Station (Tower, Maze, Booth). Checkpoint 1 (task 6)
   met the rule by tightening the Cabinet and Dial spacing in `src/player/style.css`. Every task that adds or sizes
-  anything in the Cabinet keeps the rule: at least 7.2, 8.6, 24.10, 24.11, 15.1, 16.5 and 20.1. The rule wins over a
-  size in `design.md`. `#surface` keeps its current box (Requirement 19.21); the round `min(100%, 28rem, 70vh)` scope of
+  anything in the Cabinet keeps the rule: at least 7.2, 8.6, 24.10, 24.11, 15.1, 16.5, 20.1, 25.5 and 25.15. The rule
+  wins over a size in `design.md`. `#surface` keeps its current box (Requirement 19.21); the round `min(100%, 28rem, 70vh)` scope of
   the old task 11.1 is not built. Never shrink text below its current size, or a control below 44 × 44 px, to
   meet the rule. The checkpoint tasks 9, 13 and 22 check it, and task 23 too if it runs the visual-review skill.
 
@@ -1087,16 +1292,26 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
     { "id": 16, "tasks": ["24.6", "12.3"] },
     { "id": 17, "tasks": ["24.7"] },
     { "id": 18, "tasks": ["24.8"] },
-    { "id": 19, "tasks": ["14.1", "16.1", "19.1"] },
-    { "id": 20, "tasks": ["14.2", "16.2", "16.4"] },
-    { "id": 21, "tasks": ["15.1", "16.3", "14.3"] },
-    { "id": 22, "tasks": ["16.5", "15.2", "15.3"] },
-    { "id": 23, "tasks": ["17.1", "16.6"] },
-    { "id": 24, "tasks": ["18.1", "17.2", "17.3"] },
-    { "id": 25, "tasks": ["19.2", "18.3"] },
-    { "id": 26, "tasks": ["18.2", "20.1", "20.3"] },
-    { "id": 27, "tasks": ["19.3", "20.2", "21.2"] },
-    { "id": 28, "tasks": ["21.1", "14.4"] }
+    { "id": 19, "tasks": ["25.1"] },
+    { "id": 20, "tasks": ["25.3", "25.2"] },
+    { "id": 21, "tasks": ["25.5", "25.4"] },
+    { "id": 22, "tasks": ["25.6"] },
+    { "id": 23, "tasks": ["25.7"] },
+    { "id": 24, "tasks": ["25.8"] },
+    { "id": 25, "tasks": ["25.12", "25.9"] },
+    { "id": 26, "tasks": ["25.10", "25.14"] },
+    { "id": 27, "tasks": ["25.11"] },
+    { "id": 28, "tasks": ["25.13", "25.15"] },
+    { "id": 29, "tasks": ["14.1", "16.1", "19.1"] },
+    { "id": 30, "tasks": ["14.2", "16.2", "16.4"] },
+    { "id": 31, "tasks": ["15.1", "16.3", "14.3"] },
+    { "id": 32, "tasks": ["16.5", "15.2", "15.3"] },
+    { "id": 33, "tasks": ["17.1", "16.6"] },
+    { "id": 34, "tasks": ["18.1", "17.2", "17.3"] },
+    { "id": 35, "tasks": ["19.2", "18.3"] },
+    { "id": 36, "tasks": ["18.2", "20.1", "20.3"] },
+    { "id": 37, "tasks": ["19.3", "20.2", "21.2"] },
+    { "id": 38, "tasks": ["21.1", "14.4"] }
   ]
 }
 ```

@@ -55,6 +55,20 @@ own eyes, in amber phosphor lines, and the view moves when the player turns or w
 radar-only criteria of Requirement 9 (see the note under Requirement 9). The Phosphor_Screen of Requirement 9.1 stays
 and is laid over the new view. Baseline B7 (the clipped rim glow) no longer applies, because the view has no rim.
 
+### Change: Haunted_Scenery
+
+The First_Person_View of Requirement 19 draws an empty black room: a floor grid, a horizon and doorway outlines, with
+soft lights where sounds are. Requirement 20 makes that room scary and alive. It builds on Requirement 19 and keeps
+every rule Requirement 19 keeps: the same single `canvas.radar`, Canvas 2D only, no WebGL, no new runtime dependency,
+and no image file other than same-origin SVGs under `public/`. Requirement 20 adds a Room_Shell (walls and a ceiling,
+not only a floor, with the Doorway_Frames of 19.5 drawn as real openings), Depth_Fog, a Prop for every sound source of
+the current node (drawn from a player-side Prop_Table in a new `src/player/props.ts`), a Flashlight_Cone, a set of
+Fear_Params that grow with the Intensity level (more fog, flicker, Film_Grain, Radio_Static and a slower breathing
+sway, and at level 3 a rare Shadow_Figure), a Static_Burst and a Camera_Shake when the Engine plays a Scare or a lock
+fails, and one dark red Danger_Accent for danger only. Requirement 20 changes no file in `src/engine/` or `story/`;
+`src/player/props.ts` is a new player logic module. Requirement 20 amends Requirements 19.1 and 19.2 and draws the
+19.5 Doorway_Frames as openings (see the note under Requirement 19).
+
 ### Open Questions resolved
 
 This spec resolves three `haunted-radio-ui` Open Questions and leaves the rest untouched:
@@ -138,6 +152,46 @@ New terms for this spec:
   `src/player/phase.ts`, with the seven values `notice`, `loading`, `speaking`, `waiting`, `listening`, `ending`,
   `credits` (front contract section 8, `dead-air-story-engine` Requirement 22).
 
+New terms for Requirement 20 (Haunted_Scenery):
+
+- **Room_Shell**: the drawn box of the current place in the First_Person_View: a floor, two side walls at the existing
+  `WALL_M`, a ceiling at a fixed height, and a back wall at `DOOR_AHEAD_M` or beyond. It replaces the bare floor grid
+  of Requirement 19.3.
+- **Doorway_Opening**: a Doorway_Frame of Requirement 19.5 drawn as a hole cut in a Room_Shell wall (or the back wall
+  for an ahead exit), rather than a free-standing outline.
+- **Depth_Fog**: the fade of every drawn element (the Room_Shell, the Props, the Doorway_Openings and the
+  Sound_Lights) into black as its distance from the player grows.
+- **Prop**: a shape the First_Person_View draws at the Listener_Space position of one sound source of the current
+  node, chosen by that source's `soundRef`.
+- **Prop_Kind**: one visual family a Prop belongs to (for example dripping water, a flickering television glow, a
+  descending stairwell, half-open elevator doors, a ringing phone, a turning carousel, mirror panels, the ON AIR
+  lamp).
+- **Prop_Table**: the player-side table in `src/player/props.ts` that maps a `soundRef` to a Prop_Kind. An unknown
+  `soundRef` maps to the Fallback_Prop.
+- **Fallback_Prop**: the soft amber Sound_Light of Requirement 19.8, drawn for a source whose `soundRef` is not in the
+  Prop_Table.
+- **Flashlight_Cone**: the cone of brighter light the First_Person_View draws around the view centre. It sways with
+  Idle_Sway and pans with the Pan. Outside it the Room_Shell is almost black but stays readable at the edges down to a
+  minimum ambient level.
+- **Fear_Level**: the First_Person_View's current effective Intensity, the value of `body[data-intensity]`, which is
+  the game state's `intensity` (the knob level capped by the Intensity_Ceiling), an integer from 1 to 3.
+- **Fear_Params**: the bounded set of scenery parameters computed as a pure function of the Fear_Level: fog density,
+  flicker depth and rate, Film_Grain strength, Radio_Static strength, Idle_Sway period and Shadow_Figure chance.
+- **Film_Grain**: the moving speckle texture drawn over the whole view, stronger at a higher Fear_Level.
+- **Radio_Static**: the steady faint noise wash drawn over the whole view, stronger at a higher Fear_Level.
+- **Static_Burst**: one short rise-and-fall of Radio_Static the First_Person_View plays in reaction to a Scare or a
+  Lock_Fail.
+- **Camera_Shake**: the small, bounded, one-shot offset of the whole view the First_Person_View plays in reaction to a
+  Scare or a Lock_Fail.
+- **Shadow_Figure**: a silhouette the First_Person_View draws at the edge of the Flashlight_Cone, only at Fear_Level 3,
+  rarely, and only while motion is on. It is decorative and carries no game meaning.
+- **Scare**: a step whose Engine_Events, read on the player side only, mark a rise in dread: a `bulletin` event, or a
+  `set_scene` to a node whose `intensity` is 3, or a `set_scene` to a node whose `intensity` is higher than the node
+  the player was in before the step.
+- **Lock_Fail**: a step whose Engine_Events hold a `play_cue` event whose `cue` is `locked` or `gesture_fail`.
+- **Danger_Accent**: the one dark red colour the First_Person_View may use, for danger only (the ON AIR lamp Prop, the
+  Static_Burst tint and the Shadow_Figure edge). Every other drawn element stays in the amber phosphor palette.
+
 ## Requirements
 
 ### Requirement 1: Ownership boundary update
@@ -167,7 +221,7 @@ New terms for this spec:
 7. THE Visualizer, the Visited_Map and the Station_Silhouette SHALL each carry `aria-hidden="true"`, SHALL contain no focusable element, and SHALL never be the only way to learn a piece of game information (`haunted-radio-ui` Requirement 4.4, 5.4, 5.6).
 8. THE test suite in `test/player-units.test.ts` SHALL check that every text color this spec adds has a contrast ratio of at least 4.5:1 against the background it sits on (`haunted-radio-ui` Requirement 6.4, 8.9).
 9. WHEN the project test suites run with `npm test` and with `CHROME=/usr/bin/google-chrome-stable npm run e2e`, THE suites SHALL pass with every change of this spec applied.
-10. WHERE this spec adds a pure function, THE spec SHALL add Vitest unit tests and, for a function whose behavior varies with its input, fast-check property tests, covering at least the Exit_Direction of an exit relative to `facingDeg`, the Known_Exit set (never more than the Engine announced, and the Maze case), the Map_Projection of visited nodes (Tower floors stacked, unvisited never drawn), the View_Projection (ahead in the centre, left and right on their sides, farther smaller, behind not projected), the Doorway_Frame placement for all 16 pairs of exit `headingDeg` and `facingDeg`, the bounds of the Pan, Walk_Motion, Idle_Sway and Light_Flicker functions, and the Trail fade (Requirement 19).
+10. WHERE this spec adds a pure function, THE spec SHALL add Vitest unit tests and, for a function whose behavior varies with its input, fast-check property tests, covering at least the Exit_Direction of an exit relative to `facingDeg`, the Known_Exit set (never more than the Engine announced, and the Maze case), the Map_Projection of visited nodes (Tower floors stacked, unvisited never drawn), the View_Projection (ahead in the centre, left and right on their sides, farther smaller, behind not projected), the Doorway_Frame placement for all 16 pairs of exit `headingDeg` and `facingDeg`, the bounds of the Pan, Walk_Motion, Idle_Sway and Light_Flicker functions, the Trail fade (Requirement 19), the Prop_Table coverage over every `soundRef` in `story/*.json` (a unit test), and the Fear_Params (bounded per level, monotone in level), the Flash limit of the fear flicker, the Film_Grain and the Static_Burst, and the Shadow_Figure rule (Requirement 20).
 
 ### Requirement 3: Radio cabinet
 
@@ -407,8 +461,8 @@ This requirement replaces the radar presentation of Requirement 9 (see the note 
 
 #### Acceptance Criteria
 
-1. THE Visualizer SHALL draw the First_Person_View on the existing single `canvas.radar` inside the Game_Surface, with the Canvas 2D context in `src/player/visualizer.ts` and `src/player/main.ts` only, using no WebGL, no new runtime dependency and no image file other than the existing same-origin SVG files (Requirement 2.1, 2.3).
-2. THE First_Person_View SHALL draw only amber phosphor vector lines and glows in the Cabinet palette (`--amber` `#e8a33d`, `--line` `#3a2f22` and the highlight `#ffb347`) on the black Game_Surface background (visual-design steering).
+1. THE Visualizer SHALL draw the First_Person_View on the existing single `canvas.radar` inside the Game_Surface, with the Canvas 2D context in `src/player/visualizer.ts`, `src/player/main.ts` and the new pure module `src/player/props.ts` only, using no WebGL, no new runtime dependency and no image file other than same-origin SVG files under `public/` (the existing files, and any new hand-written same-origin SVG this spec adds, each with presentation attributes only, no `<style>` element and no external reference) (Requirement 2.1, 2.3; amended by Requirement 20).
+2. THE First_Person_View SHALL draw only amber phosphor vector lines and glows in the Cabinet palette (`--amber` `#e8a33d`, `--line` `#3a2f22` and the highlight `#ffb347`) on the black Game_Surface background, and MAY use the single Danger_Accent dark red colour for danger only, as Requirement 20.6 allows (visual-design steering; amended by Requirement 20).
 3. THE First_Person_View SHALL draw a Floor_Grid in perspective on the floor plane, with a line brightness that does not increase with distance from the player, so that the grid fades into the dark.
 4. THE First_Person_View SHALL draw one Horizon_Line across the full width of the view.
 5. THE First_Person_View SHALL draw one Doorway_Frame for each Known_Exit of the current node (Requirement 7.1) whose Exit_Direction (Requirement 7.5, computed by the same function) is ahead, left or right, placing an ahead Doorway_Frame in the centre of the view, a left Doorway_Frame on the left wall and a right Doorway_Frame on the right wall.
@@ -431,6 +485,43 @@ This requirement replaces the radar presentation of Requirement 9 (see the note 
 22. THE Visualizer SHALL lay the Phosphor_Screen of Requirement 9.1 (scanlines, vignette and glass tint) over the First_Person_View, inside the Game_Surface's current box.
 23. THE Station_Silhouettes of Requirement 11 SHALL stay unchanged as a faint backdrop behind the Cabinet, and THE First_Person_View SHALL draw no Station_Silhouette of its own.
 24. THE spec SHALL add fast-check property tests in `test/radio-visual.properties.test.ts` for the View_Projection, for the Doorway_Frame placement, for the bounds and rates of the Pan, Walk_Motion, Idle_Sway and Light_Flicker functions, and for the Trail fade, and Vitest unit tests in `test/radio-visual.units.test.ts` for the Doorway_Frame placement at all 16 pairs of exit `headingDeg` and `facingDeg` (Requirement 2.10).
+
+**Note: Requirement 20 (Haunted_Scenery) builds on this requirement.** The Floor_Grid of 19.3 becomes the floor of the
+Room_Shell, and the Doorway_Frames of 19.5 are drawn as Doorway_Openings cut in the Room_Shell walls (Requirement
+20.1). Requirements 19.1 and 19.2 are amended above. Every other criterion of Requirement 19 still holds.
+
+### Requirement 20: Haunted_Scenery
+
+**User Story:** As a sighted player, I want the place I am in to feel like a real, haunted room that reacts to the
+story and grows more frightening as the intensity rises, so that the screen is alive and scary, while blind players
+lose nothing and no rule of the First_Person_View is broken.
+
+This requirement builds on Requirement 19 and keeps every rule Requirement 19 keeps. It changes no file in
+`src/engine/` or `story/`.
+
+#### Acceptance Criteria
+
+1. THE First_Person_View SHALL draw a Room_Shell of a floor, two side walls at `WALL_M`, a ceiling at a fixed height and a back wall at `DOOR_AHEAD_M` or beyond, and SHALL draw each Doorway_Frame of Requirement 19.5 as a Doorway_Opening cut in the matching wall, keeping the Floor_Grid of Requirement 19.3 as the floor of the Room_Shell (Requirement 19.3, 19.5).
+2. THE First_Person_View SHALL apply Depth_Fog so that the drawn brightness of the Room_Shell, every Prop, every Doorway_Opening and every Sound_Light does not increase as its distance from the player grows, fading into black with distance (Requirement 19.3, 19.9).
+3. THE First_Person_View SHALL draw one Prop for each sound source of the current node whose Listener_Space point is in front of the player, at that source's Listener_Space position from `blipToListenerPoint` and the View_Projection, choosing the Prop_Kind from the source's `soundRef` through the Prop_Table in `src/player/props.ts` (Requirement 19.8, 19.18).
+4. THE Prop_Table SHALL hold an entry for every `soundRef` used in `story/tower.json`, `story/maze.json` and `story/booth.json`, and IF a source's `soundRef` is not in the Prop_Table, THEN THE First_Person_View SHALL draw the Fallback_Prop, the soft amber Sound_Light of Requirement 19.8 (Requirement 19.8).
+5. THE First_Person_View SHALL draw no Prop for a source whose Listener_Space point is behind the player or closer than `NEAR_M`, so the view reveals no source the spatial audio has not placed (Requirement 19.10, 19.19).
+6. THE First_Person_View SHALL keep the amber phosphor palette of Requirement 19.2 for every drawn element and SHALL use the single Danger_Accent dark red colour only for the ON AIR lamp Prop, the Static_Burst tint and the Shadow_Figure edge (Requirement 19.2).
+7. THE First_Person_View SHALL draw a Flashlight_Cone around the view centre that sways with the Idle_Sway and pans with the Pan, and outside the cone SHALL keep the Room_Shell at or above a fixed minimum ambient level so its edges stay readable (Requirement 19.12, 19.14).
+8. THE First_Person_View SHALL compute its scenery from the Fear_Params, a pure function of the Fear_Level (the value of `body[data-intensity]`, the game state `intensity`), giving fog density, flicker depth and rate, Film_Grain strength, Radio_Static strength, Idle_Sway period and Shadow_Figure chance (Requirement 2.6).
+9. THE Fear_Params SHALL be bounded at every level and monotone in the Fear_Level: a higher level SHALL give no less fog, flicker, Film_Grain, Radio_Static or Shadow_Figure chance and no shorter Idle_Sway period (a slower breathing sway) (Requirement 2.6).
+10. IF the Fear_Level given to the Fear_Params is not an integer from 1 to 3 (a fraction, out of range, or not finite), THEN THE Fear_Params SHALL clamp it to the range 1 to 3 as `clampLevel` does (Requirement 2.6).
+11. WHILE Reduced_Motion is off AND the Fear_Level is 3, THE First_Person_View SHALL rarely draw one Shadow_Figure at the edge of the Flashlight_Cone, decided by a hash of the state (the `nodeId`, the visited-node count and `facingDeg`) with no use of `Math.random`, never over a Doorway_Opening, and SHALL remove the Shadow_Figure on the next change of `facingDeg` or `nodeId` (Requirement 2.7, 19.19).
+12. THE Shadow_Figure SHALL be a silhouette only, with no graphic gore and no recognisable real person, and SHALL carry no game information, so it is decorative and `aria-hidden` like the rest of the view (Requirement 2.7, 19.19; product content limits).
+13. WHEN a step is a Scare or a Lock_Fail, THE First_Person_View SHALL play one Static_Burst (one rise-and-fall) and one Camera_Shake (Requirement 2.6).
+14. THE Static_Burst SHALL play at most once per qualifying step and SHALL keep a cooldown of at least 1 second between bursts, so repeated Lock_Fails cannot flash (Requirement 2.6).
+15. THE Camera_Shake SHALL be a one-shot offset bounded to a fixed number of CSS pixels and SHALL settle within 300 milliseconds (Requirement 2.5, 2.6).
+16. THE First_Person_View SHALL produce no Flash in any part added by this requirement: the fear flicker SHALL complete at most three luminance cycles in any 1 second window (the design keeps a margin at Fear_Level 3), the Film_Grain and Radio_Static SHALL change their drawn frames no more than three times in any 1 second window, and the Static_Burst cooldown of criterion 14 SHALL keep bursts below the same limit (Requirement 2.6; visual-design steering).
+17. WHILE Reduced_Motion is on, THE First_Person_View SHALL draw no Idle_Sway, no fear flicker, no Camera_Shake, no animated Film_Grain and no Shadow_Figure, SHALL play no Static_Burst, and SHALL keep the still-snapshot behaviour of Requirement 19.16, and a still (non-animated) fog and grain texture is allowed (Requirement 2.5, 19.16).
+18. THE First_Person_View SHALL keep every decorative rule of Requirement 19.19: it stays inside the `aria-hidden` canvas, holds no focusable element, ignores pointer and keyboard input, and is never the only way to learn an exit or the place of a sound, which the Mixer's spatial audio and the Engine's `announce`, `offer_options` and `listen` text already give (Requirement 2.7, 19.19).
+19. THE First_Person_View SHALL keep the caption above the fold at 1280×900 on the first scene of each Station and SHALL keep the `#surface` box at 390×844 unchanged, as Requirement 19.21 requires (Requirement 19.21).
+20. THE First_Person_View SHALL call `soundRadar` at most once per animation frame, reusing its Blips for both the Sound_Lights and the Props, and SHALL read only `soundRadar`, the exits of the current node, the Known_Exit set, `facingDeg`, `nodeId` and the Fear_Level, with no change to any file in `src/engine/` or `story/` (Requirement 9.6, 19.17, 19.18).
+21. THE spec SHALL add fast-check property tests in `test/radio-visual.properties.test.ts` for the Fear_Params (bounded and monotone in level, clamp of a bad level), for the Flash limit of the fear flicker, the Film_Grain and the Static_Burst, and for the Shadow_Figure rule (only at level 3, deterministic in the state, gone after a turn or step), and Vitest unit tests in `test/radio-visual.units.test.ts` for the Prop_Table coverage over every `soundRef` in `story/*.json` and for the Prop and scenery drawing (Requirement 2.10).
 
 ## Resolved during analysis
 
@@ -494,6 +585,42 @@ without re-opening them:
 20. **Turn of exactly 180 degrees.** The shortest angle of ±180 degrees is taken as +180 (to the right). A single turn
     is ±90 degrees, so this case appears only when two turns land inside one Pan.
 
+These items were resolved while writing Requirement 20 (Haunted_Scenery):
+
+21. **Fear_Level is the game state intensity.** `main.ts` writes `body[data-intensity]` from `s.intensity`, the knob
+    level capped by the Intensity_Ceiling and lowered by a `set_intensity` step. The Fear_Params read that value
+    (Requirement 20.8), so the scenery follows the same level the rest of the UI shows. A value that is not an
+    integer 1 to 3 is clamped by `clampLevel` (Requirement 20.10).
+22. **Scare has no engine event.** `EngineEvent` has no `scare` kind. Scare is defined on the player side from the
+    step's events: a `bulletin` event, a `set_scene` to a node of `intensity` 3, or a `set_scene` to a node of higher
+    `intensity` than the node the player was in before the step (Requirement 20, Glossary). Lock_Fail is a step whose
+    events hold `play_cue` `locked` or `gesture_fail`, which `src/engine/step.ts` emits for a locked exit and a wrong
+    lock answer. No `src/engine/` or `story/` change. Owner review point (Open Question 10).
+23. **Props disclose nothing new.** A Prop is drawn only where a sound source already plays, at that source's
+    Listener_Space position, and only in front of the player (Requirement 20.3, 20.5). So the Props reveal nothing the
+    spatial audio does not. Some Prop_Kinds (stairs, elevator doors, a door) look like exits; they get no Exit_Button
+    and are not Doorway_Openings, because they are drawn from sound sources, not from exits. Owner review point (Open
+    Question 11).
+24. **Ambient sources map to an environment effect.** The `amb/*` sources (`amb/rain_street`, `amb/fair_wind`,
+    `amb/dawn_birds`) map to an environment Prop_Kind (a drifting texture over the view) rather than a solid object;
+    `amb/stairwell_breath` maps to the stairs Prop_Kind, a descending stairwell with a faint breath haze, because the
+    Tower needs a visible stairwell and no other `soundRef` gives one. The design Prop_Table marks each entry as a
+    solid Prop or an environment effect.
+25. **No new SVG file.** Requirement 20 draws the Room_Shell, the Props and the fear effects with pure Canvas 2D
+    paths. It adds no SVG file, so the amendment to Requirement 19.1 that permits new same-origin SVGs is kept open
+    but unused. Pure Canvas keeps the view free of any new same-origin asset to review.
+26. **Danger_Accent stays minimal.** The one dark red colour is used only on the ON AIR lamp Prop, the Static_Burst
+    tint and the Shadow_Figure edge (Requirement 20.6). Everything else stays amber. The accent is drawn inside the
+    `aria-hidden` canvas, so it carries no text and needs no contrast row.
+27. **Shadow_Figure is deterministic.** The figure is decided by a hash of the state, not `Math.random`, so the view
+    logic stays pure and testable, and checkpoint 26 can reach a state that shows it by trying knob level 3 and the
+    states a unit-test helper lists. It appears only at Fear_Level 3, only with motion on, at most once in a small
+    number of steps, never over a Doorway_Opening, and is gone on the next `facingDeg` or `nodeId` change
+    (Requirement 20.11).
+28. **Reduced_Motion static burst.** Under Reduced_Motion the Static_Burst and the Camera_Shake do not play at all
+    (Requirement 20.17), the safest reading, since both are time-driven motion. A still fog and grain texture is
+    still allowed in the snapshot.
+
 ## Open Questions
 
 These items could not be fully resolved while writing and are recorded for the design phase:
@@ -519,3 +646,16 @@ These items could not be fully resolved while writing and are recorded for the d
    are first guesses. The owner may tune them at checkpoint 3 within the bounds of Requirement 19.
 9. **Doorway disclosure.** Item 12 of "Resolved during analysis" draws Known_Exits only, not every exit as the change
    request said. The owner should confirm this at checkpoint 3.
+10. **Scare definition.** "Resolved during analysis" item 22 defines a Scare on the player side as a `bulletin` event
+    or a `set_scene` into a node of intensity 3 or of a higher intensity than the previous node. There is no `scare`
+    engine event, so this is a best reading from existing data. The owner should confirm it at checkpoint 26, in
+    particular whether the Static_Burst and Camera_Shake should also fire on other events (for example a
+    `play_cue` `echo_wall` in the Maze).
+11. **Props that look like exits.** "Resolved during analysis" item 23 draws Props such as stairs, elevator doors and
+    doors wherever a sound source plays, even when they are not Known_Exits. They get no button and are not
+    Doorway_Openings, but a sighted player may read a drawn stairwell as a way to go. The owner should confirm at
+    checkpoint 26 that this is acceptable and does not over-disclose.
+12. **Room_Shell and fear tuning values.** The ceiling height, the back-wall distance, the fog curve, the
+    Flashlight_Cone angle and ambient floor, the Fear_Params numbers per level, the Shadow_Figure rate and the
+    Camera_Shake amplitude in the design are first guesses, bounded by Requirement 20. The owner may tune them at
+    checkpoint 26, as with Open Question 8 for Requirement 19.
