@@ -4,7 +4,8 @@
 import type { Vec3 } from '../engine/types.ts';
 import {
   BACK_WALL_M, CEIL_M, coneFactor, DANGER_ACCENT, doorwayQuad, EYE_HEIGHT_M, fog, HIGHLIGHT_COLOUR, HORIZON, MARK_COLOUR,
-  projectPoint, RING_COLOUR, WALL_M, type Doorway, type ViewParams,
+  projectPoint, RING_COLOUR, CONE_DEG, CONE_SOFT_DEG, SHADOW_MAX_SCALE, SHADOW_NECK_Y, SHADOW_WALL_INSET_M, shadowBlocked, WALL_M,
+  type Doorway, type ShadowPlacement, type ViewParams,
 } from './visualizer.ts';
 
 /** Scenery accents (Requirement 21.7): drawn detail only, never a surface or a light. */
@@ -29,6 +30,8 @@ export interface SceneryInput {
   floor?: number | null;
   /** True when a carousel Prop is placed: the Maze mirror panels then show a dim reflection of its bulbs. */
   carousel?: boolean;
+  /** The Shadow_Figure placement paintView shows (intensity 3, motion on); its lower body is drawn here. */
+  shadow?: ShadowPlacement | null;
 }
 
 const FLOOR_Y = -EYE_HEIGHT_M;
@@ -209,6 +212,7 @@ export function paintScenery(g: CanvasRenderingContext2D, width: number, height:
   surface(c, (z, y) => ({ x: -WALL_M, y, z }), { x: 1, y: 0, z: 0 }, -BACK_WALL_M, -NEAR_WALL_M, FLOOR_Y, CEIL_Y, holes.left, 0.9, 4, true);
   surface(c, (z, y) => ({ x: WALL_M, y, z }), { x: -1, y: 0, z: 0 }, -BACK_WALL_M, -NEAR_WALL_M, FLOOR_Y, CEIL_Y, holes.right, 0.9, 5, true);
   dressing(c, input, holes);
+  shadowBody(c, input);
   // Doorway_Openings: pure black (21.5).
   g.fillStyle = '#000000';
   for (const d of Array.isArray(input.doorways) ? input.doorways : []) {
@@ -417,6 +421,30 @@ function dressing(c: Ctx, input: SceneryInput, holes: { back: Hole[]; left: Hole
       quad3(c, [{ x: -0.3, y: FLOOR_Y + 0.003, z: -NEAR_WALL_M }, { x: 0.3, y: FLOOR_Y + 0.003, z: -NEAR_WALL_M }, { x: dxm + 0.3, y: FLOOR_Y + 0.003, z: -BACK_WALL_M }, { x: dxm - 0.3, y: FLOOR_Y + 0.003, z: -BACK_WALL_M }], rgba(C_DANGER, 1), 0.4);
     }
   }
+}
+
+/** The Shadow_Figure's lower body (21.23): solid black from the chest line of the bust paintView draws down to the floor,
+ *  at the same place and with the same fade, and only when paintView shows the figure. */
+function shadowBody(c: Ctx, input: SceneryInput): void {
+  const p = input.shadow;
+  if (typeof p !== 'object' || p === null || (p.side !== 'left' && p.side !== 'right') || !Number.isFinite(p.xFrac)) return;
+  if (shadowBlocked(p, input.doorways)) return;
+  const angle = ((CONE_DEG / 2 + clamp01(p.xFrac) * (CONE_SOFT_DEG / 2)) * Math.PI) / 180;
+  const xw = WALL_M - SHADOW_WALL_INSET_M;
+  const sign = p.side === 'left' ? -1 : 1;
+  const z = -xw / Math.tan(angle);
+  const pr = projectPoint({ x: sign * xw, y: SHADOW_NECK_Y, z }, c.view);
+  const fl = projectPoint({ x: sign * xw, y: FLOOR_Y, z }, c.view);
+  if (!pr || !fl) return;
+  const a = clamp01(fog(pr.depth, c.fogPow) * coneFactor(pr.x, pr.y, c.view));
+  const k = Math.min(SHADOW_MAX_SCALE * Math.min(c.view.width, c.view.height), pr.size);
+  if (!(a > 0) || !(k > 0)) return;
+  const top = pr.y + 0.62 * k;
+  if (!(fl.y > top)) return;
+  const g = c.g;
+  g.globalAlpha = a;
+  poly(g, [[pr.x - 0.26 * k, top], [pr.x + 0.26 * k, top], [pr.x + 0.2 * k, fl.y], [pr.x - 0.2 * k, fl.y]], BLACK);
+  g.globalAlpha = 1;
 }
 
 /** Side Doorway_Openings get a door leaf swung into the room; the Booth ahead door gets its light line. */
