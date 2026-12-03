@@ -1303,7 +1303,8 @@ above 60 %; and both terms fall with depth (`size = f / depth`), so a Prop never
 Checkpoint 26c measured the ON AIR outline at about 6 % and its bar at about 3 % of the view height inside a 10 % box.
 `drawProp` case `onAir` therefore draws an outline of `0.84k × 0.4k` and an inner bar of about `0.6k × 0.2k`
 (`k = px / hM`), and `propBox('onAir')` is changed to match that outline, so the visible outline is at least
-`0.09 × height` at 12 m. The `tv` shape is a squat screen, so `propBox('tv')` has `hw > up + down`; it no longer
+`0.10 × height` at 12 m. `ONAIR_MIN_FRAC` is raised from 0.10 to 0.12 (task 25.34), so the lamp box is at least
+`0.12 × height` at every depth. The `tv` shape is a squat screen, so `propBox('tv')` has `hw > up + down`; it no longer
 uses the door-height values above (the `tv` first values 0.59/1/1.08 are replaced by the measured squat shape). This replaces
 the task 25.7 cap of `PROP_MAX_SCALE × min(width, height)` per metre when `placement` is present (requirements
 "Resolved during analysis" item 38). `PROP_MAX_SCALE` stays exported.
