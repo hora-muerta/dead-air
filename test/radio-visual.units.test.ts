@@ -4,13 +4,31 @@ import { describe, expect, it } from 'vitest';
 import { fmPosition, fmTicks } from '../src/player/dial.ts';
 import { exitButtons, exitDirection, knownExitsStep, noKnownExits } from '../src/player/exits.ts';
 import type { ExitDir, KnownExits } from '../src/player/exits.ts';
-import { knownSoundRefs, propFor } from '../src/player/props.ts';
+import { kindSpec, knownSoundRefs, propFor } from '../src/player/props.ts';
+import type { PropKind } from '../src/player/props.ts';
 import { parseWorld } from '../src/engine/serialize.ts';
 import { initialState, step } from '../src/engine/step.ts';
 import type { EngineEvent, GameState, Heading, Intent, Node, Vec3, World } from '../src/engine/types.ts';
+import { soundRadar } from '../src/engine/radar.ts';
 import type { RadarBlip } from '../src/engine/radar.ts';
 import {
   ARROW_ALPHA,
+  CAROUSEL_AHEAD_M,
+  EDGE_BASE,
+  EDGE_FRAC,
+  EDGE_INSET_FRAC,
+  EDGE_STEP_FRAC,
+  FOV_DEG,
+  PROP_ALPHA_FLOOR,
+  PROP_FOG_MAX_M,
+  PROP_MAX_SCALE,
+  PROP_MIN_FRAC,
+  PROP_MIN_SCALE_PX,
+  SELF_AHEAD_M,
+  blipToListenerPoint,
+  lightAlpha,
+  propAnchors,
+  propPlacements,
   BURST_MS,
   CEIL_ALPHA,
   CEIL_M,
@@ -68,6 +86,8 @@ import type {
   Doorway,
   FearParams,
   Light,
+  PropAnchor,
+  PropPlacement,
   ShadowPlacement,
   TrailPoint,
   ViewContext,
@@ -742,6 +762,231 @@ describe('paintView on a recording fake context (R19.2 to R19.6, R19.9, R19.20)'
         expect(g.globalAlpha).toBe(1);
       }
     });
+    describe('with placement (R20.6, R20.22, R20.23, R20.33, R20.35; design D19 Step 3)', () => {
+      const AT0 = { facingDeg: 0, arrivalFacingDeg: 0 };
+      type Drawn = Exclude<PropKind, 'fallback'>;
+      /** Every drawn Prop_Kind (ALL_KINDS is read at test time, after the module has run). */
+      const drawnKinds = (): Drawn[] => ALL_KINDS.filter((k): k is Drawn => k !== 'fallback');
+      interface Extent { x0: number; x1: number; y0: number; y1: number }
+      /** The bounding box of every point the paths touch; an arc counts as its full circle. */
+      const extentOf = (ps: readonly Path[]): Extent => {
+        const e: Extent = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+        for (const p of ps) {
+          for (const o of p.ops) {
+            if (o[0] !== 'moveTo' && o[0] !== 'lineTo' && o[0] !== 'arc') continue;
+            const x = o[1] as number;
+            const y = o[2] as number;
+            const r = o[0] === 'arc' ? (o[3] as number) : 0;
+            e.x0 = Math.min(e.x0, x - r);
+            e.x1 = Math.max(e.x1, x + r);
+            e.y0 = Math.min(e.y0, y - r);
+            e.y1 = Math.max(e.y1, y + r);
+          }
+        }
+        return e;
+      };
+      /** Closed four-corner strokes: the door panels. */
+      const panelsOf = (ps: readonly Path[]): Path[] =>
+        ps.filter((p) => p.end === 'stroke' && p.ops.length === 5 && p.ops[4]?.[0] === 'closePath');
+      /** Every drawn kind on screen, at the edge, below the floor, at the player and 12 m away, with some alphas out of
+       *  range or not finite, a turned facing, a Pan offset, sway, a Walk_Motion fade and Fear_Level 3. */
+      const busy = (flickerAt: number | null): ViewScene => {
+        const spots: Vec3[] = [
+          { x: 0.5, y: 0, z: -4 },
+          { x: -3, y: 0.5, z: 0 },
+          { x: 1, y: -3, z: -4 },
+          { x: 0.2, y: 1, z: 0.1 },
+          { x: 0, y: 2.2, z: -12 },
+          { x: 0, y: 3, z: 2 },
+        ];
+        const alphas = [0.9, 1.7, 0.3, -0.2, Number.NaN, 0.05];
+        const lights: Light[] = [];
+        const props = new Map<string, PropKind>();
+        drawnKinds().forEach((kind, i) => {
+          spots.forEach((p, j) => {
+            const id = `${kind}-${j}`;
+            lights.push(lightAt(id, p, alphas[(i + j) % alphas.length] ?? 0));
+            props.set(id, kind);
+          });
+        });
+        return {
+          ...empty,
+          view: { ...VIEW, yawOffsetDeg: -30, swayX: 3, swayY: -2 },
+          lights,
+          props,
+          placement: { facingDeg: 90, arrivalFacingDeg: 0 },
+          placeAlpha: 0.6,
+          fear: fearParams(3),
+          grainFrameIndex: 2,
+          flickerAt,
+        };
+      };
+      /** The four checkpoint nodes at t = 0, 2 and 5 s on a 580×414 view, built as main.ts builds a frame. */
+      const checkpointScenes = (): ViewScene[] => {
+        const nodes: [World, string][] = [
+          [towerWorld, 'f6_landing'],
+          [towerWorld, 'f3_landing'],
+          [mazeWorld, 'm_carousel'],
+          [boothWorld, 'b_lobby'],
+        ];
+        const out: ViewScene[] = [];
+        for (const [world, nodeId] of nodes) {
+          const s = stateAt(world, nodeId, 0);
+          for (const t of [0, 2, 5]) {
+            const { lights, props } = frameOf(soundRadar(world, s, t));
+            out.push({ ...empty, view: viewOf(580, 414), lights, props, placement: AT0, fear: fearParams(s.intensity), flickerAt: t * 1000 });
+          }
+        }
+        return out;
+      };
+
+      it('a below placement draws its step lines from its floor line down, and a non-stairs kind at their foot (R20.33)', () => {
+        // At 6 m the box (steps, plus the door at their foot) fits the 800×600 canvas, so no 20.28 shift applies.
+        const src: Vec3 = { x: 1, y: -3, z: -6 };
+        const floor = projectPoint({ x: src.x, y: -EYE_HEIGHT_M, z: src.z }, VIEW);
+        if (!floor) throw new Error('the floor point must project');
+        for (const kind of ['stairs', 'door'] as const) {
+          const lights = [lightAt('st', src, 0.9)];
+          const props = new Map<string, PropKind>([['st', kind]]);
+          const [pl] = propPlacements(propAnchors(lights, props, 0, 0), VIEW, 1, 1);
+          if (!pl) throw new Error('no placement');
+          expect(pl).toMatchObject({ mode: 'screen', below: true });
+          const top = pl.centreY - pl.box.up * pl.k;
+          expect(top, kind).toBeCloseTo(floor.y, 9); // the box fits, so no shift: the top step is the floor line
+          // The Prop's own paths: everything drawn after the paths of the same scene with no light (the grid).
+          const base = paths(paint({ ...empty, props, placement: AT0 }));
+          const all = paths(paint({ ...empty, lights, props, placement: AT0 }));
+          expect(all.slice(0, base.length)).toEqual(base);
+          const ps = all.slice(base.length);
+          // Step lines: horizontal strokes centred on the Prop.
+          const steps = ps.filter((p) => {
+            const [m, l] = p.ops;
+            return p.end === 'stroke' && p.ops.length === 2 && m?.[0] === 'moveTo' && l?.[0] === 'lineTo' && m[2] === l[2] &&
+              Math.abs(((m[1] as number) + (l[1] as number)) / 2 - pl.x) < 1e-6;
+          });
+          expect(steps.length, kind).toBeGreaterThanOrEqual(3);
+          const ys = steps.map((p) => p.ops[0]?.[2] as number);
+          const halfW = steps.map((p) => ((p.ops[1]?.[1] as number) - (p.ops[0]?.[1] as number)) / 2);
+          expect(ys[0], kind).toBeCloseTo(floor.y, 9);
+          for (let i = 1; i < ys.length; i++) {
+            expect(ys[i], kind).toBeGreaterThan(ys[i - 1] as number); // each step lower than the one before
+            expect(halfW[i], kind).toBeLessThan(halfW[i - 1] as number); // and narrower: going down into the dark
+          }
+          for (const y of ys) expect(y).toBeLessThanOrEqual(pl.centreY + pl.box.down * pl.k + 1e-9);
+          const panels = panelsOf(ps);
+          if (kind === 'stairs') {
+            expect(panels).toEqual([]);
+          } else {
+            // The door stands at the foot: three panels centred on the Prop, all below the lowest step.
+            expect(panels).toHaveLength(3);
+            const lowest = Math.max(...ys);
+            for (const p of panels) {
+              const e = extentOf([p]);
+              expect((e.x0 + e.x1) / 2).toBeCloseTo(pl.x, 1);
+              expect(e.y0).toBeGreaterThanOrEqual(lowest - 1e-9);
+              expect(e.y1).toBeLessThanOrEqual(pl.centreY + pl.box.down * pl.k + 1e-9);
+            }
+          }
+        }
+      });
+      it.each([
+        ['left', { x: -3, y: 0.5, z: 0 }],
+        ['right', { x: 0, y: 0.5, z: 2 }],
+        ['right', { x: 3, y: 1, z: 0 }],
+      ] as const)('an Edge_Silhouette is drawn inside the canvas on its %s side, 20 %% of the height, base at 80 %% (R20.22, R20.23)', (side, p) => {
+        const lights = [lightAt('d', p, 0.6)];
+        // The same light with no Prop: a Sound_Light beside or behind the player draws nothing (19.10).
+        const base = paths(paint({ ...empty, lights, props: new Map(), placement: AT0 }));
+        const withDoor = paths(paint({ ...empty, lights, props: new Map([['d', 'door']]), placement: AT0 }));
+        expect(withDoor.slice(0, base.length)).toEqual(base);
+        const prop = withDoor.slice(base.length);
+        expect(panelsOf(prop)).toHaveLength(3);
+        const e = extentOf(prop);
+        expect(e.x0).toBeGreaterThanOrEqual(0);
+        expect(e.x1).toBeLessThanOrEqual(W);
+        expect(e.y0).toBeGreaterThanOrEqual(0);
+        expect(e.y1).toBeLessThanOrEqual(H);
+        if (side === 'left') expect(e.x1).toBeLessThan(W / 2);
+        else expect(e.x0).toBeGreaterThan(W / 2);
+        expect(e.y1).toBeCloseTo(EDGE_BASE * H, 6);
+        expect(e.y1 - e.y0).toBeCloseTo(EDGE_FRAC * H, 6);
+        for (const q of prop) expect(q.alpha).toBeGreaterThanOrEqual(0);
+      });
+      it('only the onAir Prop uses DANGER_ACCENT, on screen, at the edge and at the foot of the steps (R20.6)', () => {
+        const where: [string, Vec3][] = [
+          ['screen', { x: 0.5, y: 0, z: -4 }],
+          ['edge', { x: -3, y: 0.5, z: 0 }],
+          ['below', { x: 1, y: -3, z: -4 }],
+        ];
+        const lights = where.map(([id, p]) => lightAt(id, p, 0.8));
+        for (const kind of drawnKinds()) {
+          const props = new Map<string, PropKind>(where.map(([id]) => [id, kind]));
+          const g = paint({ ...empty, lights, props, placement: AT0, fear: fearParams(1) });
+          const all = inked(g);
+          const danger = all.filter((p) => p.colour === DANGER_ACCENT);
+          // The ON AIR lamp is a fill, a stroke and a fill; three lamps here.
+          if (kind === 'onAir') expect(danger.map((p) => p.end), kind).toEqual(['fill', 'stroke', 'fill', 'fill', 'stroke', 'fill', 'fill', 'stroke', 'fill']);
+          else expect(danger, kind).toEqual([]);
+          for (const p of all) expect(PALETTE.has(p.colour), kind).toBe(true);
+          for (const c of g.calls) if (c[0] === 'fillStyle' || c[0] === 'strokeStyle') expect(PALETTE.has(c[1]), kind).toBe(true);
+        }
+      });
+      it('sets every globalAlpha to a finite value in [0, 1] and ends at 1, for a busy scene and the checkpoint nodes', () => {
+        const scenes: [ViewScene, number, number][] = [
+          [busy(1234.5), W, H],
+          [busy(null), W, H],
+          ...checkpointScenes().map((s): [ViewScene, number, number] => [s, 580, 414]),
+        ];
+        for (const [scene, w, h] of scenes) {
+          const g = paint(scene, w, h);
+          const alphas = g.calls.filter((c) => c[0] === 'globalAlpha').map((c) => c[1] as number);
+          expect(alphas.length).toBeGreaterThan(0);
+          for (const a of alphas) {
+            expect(Number.isFinite(a)).toBe(true);
+            expect(a).toBeGreaterThanOrEqual(0);
+            expect(a).toBeLessThanOrEqual(1);
+          }
+          expect(g.calls.at(-1)).toEqual(['globalAlpha', 1]);
+        }
+      });
+      it('issues the same calls for the same scene twice', () => {
+        for (const make of [() => busy(1234.5), () => busy(null)]) expect(paint(make()).calls).toEqual(paint(make()).calls);
+        const a = checkpointScenes();
+        const b = checkpointScenes();
+        a.forEach((s, i) => {
+          const t = b[i];
+          if (!t) throw new Error('missing scene');
+          expect(paint(s, 580, 414).calls).toEqual(paint(t, 580, 414).calls);
+        });
+      });
+      it('without placement draws the Props as task 25.7 did: at the source point, legacy scale, nothing behind', () => {
+        const knock = lightAt('k', { x: 0, y: 0, z: -4 }, 0.9);
+        const back = lightAt('b', { x: 0, y: 0, z: 2 }, 0.9);
+        const props = new Map<string, PropKind>([['k', 'door'], ['b', 'door']]);
+        const legacyScene: ViewScene = { ...empty, fear: fearParams(1), lights: [knock, back], props };
+        const legacy = paint(legacyScene);
+        // An absent or non-object placement is the same scene.
+        for (const bad of [undefined, null, 0, 'x']) {
+          expect(paint({ ...legacyScene, placement: bad } as unknown as ViewScene).calls).toEqual(legacy.calls);
+        }
+        // 25.7: one door (the one behind draws nothing), centred on the projected source, k = the legacy scale.
+        const pr = projectPoint(knock.p, VIEW);
+        if (!pr) throw new Error('the light must project');
+        const k = Math.min(PROP_MAX_SCALE * Math.min(W, H), Math.max(PROP_MIN_SCALE_PX, pr.size));
+        const oldPanels = panelsOf(paths(legacy));
+        expect(oldPanels).toHaveLength(3);
+        const outer = extentOf(oldPanels);
+        expect((outer.y0 + outer.y1) / 2).toBeCloseTo(pr.y, 6);
+        expect(outer.y1 - outer.y0).toBeCloseTo(2 * k, 6);
+        expect((outer.x0 + outer.x1) / 2).toBeCloseTo(pr.x, 1);
+        // With placement the same scene differs: the door stands on the floor and the one behind is at the right edge.
+        const placed = panelsOf(paths(paint({ ...legacyScene, placement: AT0 })));
+        expect(placed).toHaveLength(6);
+        const floorY = projectPoint({ x: 0, y: -EYE_HEIGHT_M, z: -4 }, VIEW)?.y;
+        expect(Math.max(...placed.slice(0, 3).map((p) => extentOf([p]).y1))).toBeCloseTo(floorY as number, 6);
+        expect(extentOf(placed.slice(3)).x0).toBeGreaterThan(W / 2);
+      });
+    });
   });
 });
 describe('panDoorFade: the doorway cross-fade during a Pan (R19.12, R19.15; D14)', () => {
@@ -1004,5 +1249,254 @@ describe('shadowFigure and shadowStates (R20.11, R20.12; design D18)', () => {
       expect(shadowBlocked(p, doorways(node, all, s.facingDeg))).toBe(false);
     }
     expect(shadowStates(null as unknown as World)).toEqual([]);
+  });
+});
+// ---- Prop placement and visibility (R20.22 to R20.35; design D19, "Prop placement and visibility") ----
+/** Every Prop_Kind of props.ts, fallback included. */
+const ALL_KINDS: readonly PropKind[] = [
+  'drip', 'tv', 'elevator', 'chime', 'speaker', 'voice', 'door', 'lampBuzz', 'breath', 'stairs', 'footsteps', 'rain',
+  'carousel', 'mirror', 'gate', 'wind', 'phone', 'onAir', 'tape', 'heartbeat', 'dawn', 'fallback',
+];
+const STRUCTURAL_KINDS: readonly PropKind[] = ['carousel', 'phone', 'tv', 'elevator', 'door', 'mirror', 'gate', 'tape', 'stairs'];
+describe('Structural_Prop list and kindSpec (R20.26, R20.29; D19)', () => {
+  it('structural is true exactly for carousel, phone, tv, elevator, door, mirror, gate, tape and stairs', () => {
+    const structural = ALL_KINDS.filter((k) => kindSpec(k).structural);
+    expect([...structural].sort()).toEqual([...STRUCTURAL_KINDS].sort());
+    for (const k of ALL_KINDS) expect(kindSpec(k).kind).toBe(k);
+    expect(kindSpec('onAir')).toEqual({ kind: 'onAir', structural: false, danger: true });
+  });
+  it('kindSpec(propFor(r).kind) is the same spec as propFor(r) for every known soundRef', () => {
+    for (const r of knownSoundRefs()) expect(kindSpec(propFor(r).kind)).toBe(propFor(r));
+  });
+  it('an unknown kind gives the fallback spec, and nothing throws', () => {
+    const fallback = { kind: 'fallback', structural: false, danger: false };
+    for (const k of ['not_a_kind', '', '__proto__', 'toString', 'DOOR'] as unknown as PropKind[]) {
+      expect(kindSpec(k)).toEqual(fallback);
+    }
+    expect(kindSpec(undefined as unknown as PropKind)).toEqual(fallback);
+    expect(kindSpec(null as unknown as PropKind)).toEqual(fallback);
+  });
+});
+
+/** The Prop map and lights of one frame, built as main.ts builds them (blipProps and blipLights). */
+function frameOf(blips: readonly RadarBlip[]): { lights: Light[]; props: Map<string, PropKind> } {
+  const props = new Map<string, PropKind>();
+  for (const b of blips) props.set(b.id, propFor(b.soundRef).kind);
+  const lights: Light[] = [];
+  for (const b of blips) {
+    const p = blipToListenerPoint(b);
+    if (p) lights.push({ id: b.id, p, distance: b.distance, alpha: lightAlpha(b.gain, b.distance), moving: b.moving });
+  }
+  return { lights, props };
+}
+const mazeWorld = loadWorld('maze');
+const boothWorld = loadWorld('booth');
+/** A state at `nodeId` facing `facingDeg`, from the Station's initial state. */
+const stateAt = (world: World, nodeId: string, facingDeg: Heading): GameState => {
+  if (!world.nodes[nodeId]) throw new Error(`${nodeId} missing from story/${world.id}.json`);
+  return { ...initialState(world, 'en'), nodeId, facingDeg };
+};
+const viewOf = (width: number, height: number): ViewParams => ({ width, height, fovDeg: FOV_DEG, yawOffsetDeg: 0, swayX: 0, swayY: 0 });
+const expectVec = (p: Vec3, want: Vec3): void => {
+  expect(p.x).toBeCloseTo(want.x, 9);
+  expect(p.y).toBeCloseTo(want.y, 9);
+  expect(p.z).toBeCloseTo(want.z, 9);
+};
+
+describe('propAnchors examples (R20.24, R20.29, R20.30, R20.33; D19 Step 1)', () => {
+  const F = -EYE_HEIGHT_M;
+  it('moves a Structural_Prop at (2, 0.5, −3) to the floor at (2, −1.6, −3), rule floor', () => {
+    const [a] = propAnchors([lightAt('d', { x: 2, y: 0.5, z: -3 }, 0.6)], new Map([['d', 'door']]), 0, 0);
+    if (!a) throw new Error('no anchor');
+    expect(a).toMatchObject({ id: 'd', kind: 'door', rule: 'floor', base: true, below: false, fixedYaw: false, alpha: 0.6 });
+    expectVec(a.p, { x: 2, y: F, z: -3 });
+  });
+  it('stands a Self_Source at (0.2, 1, 0.1) 1.5 m ahead on the floor, rule self, fixed yaw', () => {
+    const [a] = propAnchors([lightAt('s', { x: 0.2, y: 1, z: 0.1 }, 0.5)], new Map([['s', 'phone']]), 90, 0);
+    if (!a) throw new Error('no anchor');
+    expect(a).toMatchObject({ rule: 'self', base: true, below: false, fixedYaw: true });
+    expectVec(a.p, { x: 0, y: F, z: -SELF_AHEAD_M });
+  });
+  it('gives a light at (0, −3, −2) the below rule, on the floor line at its x and z', () => {
+    const [a] = propAnchors([lightAt('st', { x: 0, y: -3, z: -2 }, 0.4)], new Map([['st', 'stairs']]), 0, 0);
+    if (!a) throw new Error('no anchor');
+    expect(a).toMatchObject({ rule: 'below', base: true, below: true, fixedYaw: false });
+    expectVec(a.p, { x: 0, y: F, z: -2 });
+  });
+  it('gives the m_carousel bells at two orbit phases with the waltz the same single carousel anchor', () => {
+    const s = stateAt(mazeWorld, 'm_carousel', 0);
+    const at = (t: number): PropAnchor[] => {
+      const { lights, props } = frameOf(soundRadar(mazeWorld, s, t));
+      return propAnchors(lights, props, 0, 0);
+    };
+    const b0 = soundRadar(mazeWorld, s, 0).find((b) => b.id === 'bells');
+    const b2 = soundRadar(mazeWorld, s, 2).find((b) => b.id === 'bells');
+    if (!b0 || !b2) throw new Error('m_carousel has no bells source');
+    expect(b0.azimuthDeg).not.toBeCloseTo(b2.azimuthDeg, 3); // two different orbit phases
+    const a0 = at(0);
+    const a2 = at(2);
+    expect(a0.filter((a) => a.kind === 'carousel')).toHaveLength(1);
+    expect(a0).toEqual(a2);
+    const [room] = a0;
+    if (!room) throw new Error('no anchor');
+    expect(room.rule).toBe('room');
+    expectVec(room.p, { x: 0, y: F, z: -CAROUSEL_AHEAD_M });
+  });
+  it('stands the room carousel straight ahead when the Arrival_Facing is not finite', () => {
+    const lights = [lightAt('w', { x: 0, y: 1, z: 0 }, 0.5), lightAt('b', { x: 2.5, y: 1.2, z: 0 }, 0.7)];
+    const props = new Map<string, PropKind>([['w', 'carousel'], ['b', 'carousel']]);
+    for (const arrival of [Number.NaN, Infinity, -Infinity]) {
+      const out = propAnchors(lights, props, 90, arrival);
+      expect(out).toHaveLength(1);
+      const [a] = out;
+      if (!a) throw new Error('no anchor');
+      expect(a).toMatchObject({ id: 'w', rule: 'room', alpha: 0.7 });
+      expectVec(a.p, { x: 0, y: F, z: -CAROUSEL_AHEAD_M });
+    }
+  });
+});
+
+describe('propPlacements examples (R20.22, R20.23, R20.27, R20.28; D19 Step 2)', () => {
+  const W = 580, H = 414;
+  const view = viewOf(W, H);
+  const fogPow = fearParams(1).fogPow;
+  const floorDoor = (id: string, x: number, z: number): PropAnchor => ({
+    id, kind: 'door', p: { x, y: -EYE_HEIGHT_M, z }, rule: 'floor', base: true, below: false, fixedYaw: false, alpha: 0.5,
+  });
+  const one = (anchors: PropAnchor[]): PropPlacement => {
+    const out = propPlacements(anchors, view, fogPow, 1);
+    expect(out).toHaveLength(anchors.length);
+    const [p] = out;
+    if (!p) throw new Error('no placement');
+    return p;
+  };
+  it('puts a door at (0, −1.6, 2), straight behind, as an Edge_Silhouette on the right', () => {
+    const p = one([floorDoor('d', 0, 2)]);
+    expect(p).toMatchObject({ mode: 'edge', side: 'right', below: false });
+    expect(p.x + p.box.hw * p.k).toBeLessThanOrEqual(W);
+    expect(p.centreY + p.box.down * p.k).toBeCloseTo(EDGE_BASE * H, 9);
+    expect(p.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
+  });
+  it('puts a door at (−3, −1.6, 0) as an Edge_Silhouette on the left', () => {
+    expect(one([floorDoor('d', -3, 0)])).toMatchObject({ mode: 'edge', side: 'left' });
+  });
+  it('gives two Edge_Silhouettes on the left slots 0 and 1, the nearer at the edge', () => {
+    const out = propPlacements([floorDoor('far', -5, 0), floorDoor('near', -3, 0)], view, fogPow, 1);
+    const near = out.find((p) => p.id === 'near');
+    const far = out.find((p) => p.id === 'far');
+    if (!near || !far) throw new Error('missing placement');
+    expect(near.side).toBe('left');
+    expect(far.side).toBe('left');
+    expect(near.x - near.box.hw * near.k).toBeCloseTo(W * EDGE_INSET_FRAC, 9);
+    expect(far.x - far.box.hw * far.k).toBeCloseTo(W * (EDGE_INSET_FRAC + EDGE_STEP_FRAC), 9);
+  });
+  it('shifts a floor anchor 1.5 m ahead up so its box ends at the canvas bottom', () => {
+    const a = floorDoor('d', 0, -1.5);
+    const pr = projectPoint(a.p, view);
+    if (!pr) throw new Error('not projected');
+    expect(pr.y).toBeGreaterThan(H); // the floor point itself is below the canvas
+    const p = one([a]);
+    expect(p.mode).toBe('screen');
+    expect(p.centreY + p.box.down * p.k).toBeCloseTo(H, 9);
+    expect(p.centreY - p.box.up * p.k).toBeGreaterThanOrEqual(0);
+  });
+  it('shifts a lamp at (0.5, 2.2, −0.5) down so its box starts at the top edge', () => {
+    const lamp = propAnchors([lightAt('l', { x: 0.5, y: 2.2, z: -0.5 }, 0.5)], new Map([['l', 'lampBuzz']]), 0, 0);
+    expect(lamp[0]?.rule).toBe('source');
+    const p = one(lamp);
+    expect(p.mode).toBe('screen');
+    expect(p.x).toBeGreaterThan(W / 2);
+    expect(p.centreY - p.box.up * p.k).toBeCloseTo(0, 9);
+    expect(p.centreY + p.box.down * p.k).toBeLessThanOrEqual(H);
+  });
+  it('draws a phone at 3 m at least 14 % of the canvas height', () => {
+    const p = one([{ ...floorDoor('ph', 0, -3), kind: 'phone' }]);
+    expect(p.mode).toBe('screen');
+    expect((p.box.up + p.box.down) * p.k).toBeGreaterThanOrEqual(PROP_MIN_FRAC * H - 1e-9);
+  });
+});
+
+describe('the four checkpoint nodes show a Prop at their Arrival_Facing (R20.34, R20.35; D19 "Why" table)', () => {
+  const NODES: [World, string][] = [
+    [towerWorld, 'f6_landing'],
+    [towerWorld, 'f3_landing'],
+    [mazeWorld, 'm_carousel'],
+    [boothWorld, 'b_lobby'],
+  ];
+  const TIMES = [0, 2, 5] as const;
+  const SIZES: [number, number][] = [[580, 414], [350, 388]];
+  /** The placements of one frame, built as main.ts builds it, Arrival_Facing 0, placeAlpha 1. */
+  const placementsAt = (world: World, nodeId: string, facingDeg: Heading, t: number, w: number, h: number): PropPlacement[] => {
+    const s = stateAt(world, nodeId, facingDeg);
+    const { lights, props } = frameOf(soundRadar(world, s, t));
+    return propPlacements(propAnchors(lights, props, facingDeg, 0), viewOf(w, h), fearParams(s.intensity).fogPow, 1);
+  };
+  const find = (out: PropPlacement[], kind: PropKind): PropPlacement => {
+    const p = out.find((q) => q.kind === kind);
+    if (!p) throw new Error(`no ${kind} placement in ${JSON.stringify(out.map((q) => q.kind))}`);
+    return p;
+  };
+  for (const [world, nodeId] of NODES) {
+    for (const [w, h] of SIZES) {
+      it(`${nodeId} at facing 0 on ${w}×${h} gives a placement with alpha ≥ 0.35 at t = 0, 2 and 5 s`, () => {
+        for (const t of TIMES) {
+          const out = placementsAt(world, nodeId, 0, t, w, h);
+          expect(out.some((p) => p.alpha >= PROP_ALPHA_FLOOR)).toBe(true);
+        }
+      });
+    }
+  }
+  it.each(SIZES)('f6_landing on %i×%i: the stairwell steps go down on screen, the tv is at the right edge', (w, h) => {
+    for (const t of TIMES) {
+      const out = placementsAt(towerWorld, 'f6_landing', 0, t, w, h);
+      const stairs = find(out, 'stairs');
+      expect(stairs).toMatchObject({ mode: 'screen', below: true });
+      expect(stairs.centreY - stairs.box.up * stairs.k).toBeGreaterThanOrEqual(0);
+      expect(stairs.centreY + stairs.box.down * stairs.k).toBeLessThanOrEqual(h + 1e-9);
+      const tv = find(out, 'tv');
+      expect(tv).toMatchObject({ mode: 'edge', side: 'right' });
+      expect(tv.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
+    }
+  });
+  it.each(SIZES)('f3_landing on %i×%i: the door is at the right edge with alpha ≥ 0.35', (w, h) => {
+    for (const t of TIMES) {
+      const door = find(placementsAt(towerWorld, 'f3_landing', 0, t, w, h), 'door');
+      expect(door).toMatchObject({ mode: 'edge', side: 'right' });
+      expect(door.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
+    }
+  });
+  it.each(SIZES)('m_carousel on %i×%i: exactly one carousel, on screen near the centre line, still over time', (w, h) => {
+    const at = TIMES.map((t) => placementsAt(mazeWorld, 'm_carousel', 0, t, w, h).filter((p) => p.kind === 'carousel'));
+    for (const c of at) {
+      expect(c).toHaveLength(1);
+      const [p] = c;
+      if (!p) throw new Error('no carousel');
+      expect(p.mode).toBe('screen');
+      expect(Math.abs(p.x - w / 2)).toBeLessThanOrEqual(0.05 * w);
+      expect(p.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
+    }
+    expect(at[1]).toEqual(at[0]);
+    expect(at[2]).toEqual(at[0]);
+  });
+  it.each(SIZES)('b_lobby on %i×%i: the ON AIR lamp is on screen at fog depth 8 m, the phone at the right edge', (w, h) => {
+    for (const t of TIMES) {
+      const out = placementsAt(boothWorld, 'b_lobby', 0, t, w, h);
+      const onAir = find(out, 'onAir');
+      expect(onAir.mode).toBe('screen');
+      expect(onAir.fogDepthM).toBe(PROP_FOG_MAX_M);
+      expect(onAir.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
+      const phone = find(out, 'phone');
+      expect(phone).toMatchObject({ mode: 'edge', side: 'right' });
+      expect(phone.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
+    }
+  });
+  it('the same nodes at facings 90, 180 and 270 (Arrival_Facing 0) still give at least one placement', () => {
+    for (const [world, nodeId] of NODES) {
+      for (const f of [90, 180, 270] as Heading[]) {
+        for (const [w, h] of SIZES) {
+          for (const t of TIMES) expect(placementsAt(world, nodeId, f, t, w, h).length).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 });

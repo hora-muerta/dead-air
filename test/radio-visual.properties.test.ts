@@ -13,12 +13,16 @@ import {
   type KnownExits,
 } from '../src/player/exits.ts';
 import { parseWorld } from '../src/engine/serialize.ts';
+import { initialState } from '../src/engine/step.ts';
+import { soundRadar } from '../src/engine/radar.ts';
 import type { RadarBlip } from '../src/engine/radar.ts';
-import type { EngineEvent, Heading, Lang, Node, Vec3, World } from '../src/engine/types.ts';
+import type { EngineEvent, GameState, Heading, Lang, Node, Vec3, World } from '../src/engine/types.ts';
 import {
   BURST_COOLDOWN_MS,
   BURST_MS,
   DOOR_ALPHA,
+  EDGE_FRAC,
+  EDGE_W_FRAC,
   FLICKER_DEPTH,
   FLICKER_MIN_PERIOD_MS,
   FOV_DEG,
@@ -31,6 +35,7 @@ import {
   SHAKE_ATTACK_MS,
   SHAKE_MS,
   SHAKE_PX,
+  SELF_M,
   SHADOW_MOD,
   STILL_TRAIL_SAMPLES,
   SWAY_PERIOD_MS,
@@ -55,6 +60,12 @@ import {
   panDoorFade,
   panStep,
   projectPoint,
+  propAnchors,
+  propBox,
+  propFogDepth,
+  propPlacements,
+  propScale,
+  propShownAlpha,
   shadowFigure,
   shortestDelta,
   staticBurst,
@@ -65,11 +76,14 @@ import {
   type Doorway,
   type FearParams,
   type Light,
+  type PropAnchor,
   type TrailPoint,
   type ViewContext,
   type ViewParams,
   type ViewScene,
 } from '../src/player/visualizer.ts';
+import { propFor } from '../src/player/props.ts';
+import type { PropKind } from '../src/player/props.ts';
 
 /** The three real worlds, parsed from story/*.json (shared by Properties 1 and 3). */
 const WORLDS: World[] = ['tower', 'maze', 'booth'].map((id) => parseWorld(readFileSync(`story/${id}.json`, 'utf8')));
@@ -1680,6 +1694,519 @@ describe('Property 20: The Camera_Shake is bounded and settles', () => {
         const mLate = magnitude(cameraShake(late, amp));
         // Tolerance for the rounding of cos/sin and hypot only, far below one device pixel.
         expect(mLate, `times ${early} -> ${late}, amp ${amp}`).toBeLessThanOrEqual(mEarly + 1e-9);
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Prop placement inputs, shared by Properties 21 and 22 (design "Testing Strategy", rows 21 and 22).
+/** Every Prop_Kind, including 'fallback' (props.ts exports the type only). */
+const ALL_KINDS: readonly PropKind[] = [
+  'drip', 'tv', 'elevator', 'chime', 'speaker', 'voice', 'door', 'lampBuzz', 'breath', 'stairs', 'footsteps', 'rain',
+  'carousel', 'mirror', 'gate', 'wind', 'phone', 'onAir', 'tape', 'heartbeat', 'dawn', 'fallback',
+];
+type Drawn = Exclude<PropKind, 'fallback'>;
+const isDrawn = (k: PropKind | undefined): k is Drawn => k !== undefined && k !== 'fallback';
+const finitePoint = (p: Vec3): boolean => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
+/** Pixel tolerance for the box-inside-canvas checks: rounding only, far below one device pixel. */
+const EPS_PX = 1e-6;
+
+/** One axis in [−15, 15] m, sometimes NaN. */
+const axis = fc.oneof(
+  { weight: 9, arbitrary: fc.double({ min: -15, max: 15, noNaN: true }) },
+  { weight: 1, arbitrary: fc.constant(Number.NaN) },
+);
+const alpha01 = fc.double({ min: 0, max: 1, noNaN: true });
+/** A light and its entry in the Prop_Kind map (undefined: the id is not in the map). */
+const lightSpec = fc.record({
+  x: axis,
+  y: axis,
+  z: axis,
+  alpha: alpha01,
+  moving: fc.boolean(),
+  kind: fc.option(fc.constantFrom(...ALL_KINDS), { nil: undefined }),
+});
+/** Sometimes a carousel light with h < SELF_M (h ≤ 0.35·√2 ≈ 0.49 m), inserted at a random place in the list. */
+const selfCarousel = fc.option(
+  fc.record({
+    x: fc.double({ min: -0.35, max: 0.35, noNaN: true }),
+    y: fc.double({ min: -15, max: 15, noNaN: true }),
+    z: fc.double({ min: -0.35, max: 0.35, noNaN: true }),
+    alpha: alpha01,
+    moving: fc.boolean(),
+    at: fc.nat(8),
+  }),
+  { nil: undefined },
+);
+type LightSpec = { x: number; y: number; z: number; alpha: number; moving: boolean; kind: PropKind | undefined };
+/** Lights with unique ids `s0, s1, …` and the Prop_Kind map, plus a map entry for an id that has no light; the
+ *  optional carousel light goes in at its `at` place. Shared by the `frame` generators of rows 21 to 23. */
+const buildFrame = ([specs, self]: [readonly LightSpec[], (Omit<LightSpec, 'kind'> & { at: number }) | undefined]) => {
+  const all: LightSpec[] = [...specs];
+  if (self) all.splice(Math.min(self.at, all.length), 0, { ...self, kind: 'carousel' });
+  const props = new Map<string, PropKind>([['ghost', 'door']]);
+  const lights: Light[] = all.map((s, i) => {
+    const id = `s${i}`;
+    if (s.kind !== undefined) props.set(id, s.kind);
+    const p = { x: s.x, y: s.y, z: s.z };
+    return { id, p, distance: Math.hypot(p.x, p.y, p.z), alpha: s.alpha, moving: s.moving };
+  });
+  return { lights, props };
+};
+/** 0 to 8 lights with unique ids and the Prop_Kind map, plus a map entry for an id that has no light. */
+const frame = fc.tuple(fc.array(lightSpec, { maxLength: 7 }), selfCarousel).map(buildFrame);
+/** facingDeg and Arrival_Facing: the four headings, plus any double (NaN and ±Infinity included). */
+const angle = fc.oneof(fc.constantFrom(0, 90, 180, 270), fc.double());
+const side = fc.double({ min: 50, max: 2000, noNaN: true });
+const sway = fc.double({ min: -SWAY_PX, max: SWAY_PX, noNaN: true });
+const view = fc.record({
+  width: side,
+  height: side,
+  fovDeg: fc.constant(FOV_DEG),
+  yawOffsetDeg: fc.double({ min: -180, max: 180, noNaN: true }),
+  swayX: sway,
+  swayY: sway,
+});
+const fogPow = fc.double({ min: 0.5, max: 3, noNaN: true });
+
+// Feature: radio-visual-polish, Property 21: Every Prop is placed on screen or as an Edge_Silhouette on its source's side
+// **Validates: Requirements 20.5, 20.22, 20.23, 20.28, 20.34**
+describe("Property 21: Every Prop is placed on screen or as an Edge_Silhouette on its source's side", () => {
+  it('one placement per drawn-kind finite light (one for a room carousel), on screen or at the edge of its side', () => {
+    fc.assert(
+      fc.property(frame, angle, angle, view, fogPow, alpha01, ({ lights, props }, facing, arrival, v, pow, placeAlpha) => {
+        const anchors = propAnchors(lights, props, facing, arrival);
+        const placements = propPlacements(anchors, v, pow, placeAlpha);
+
+        // Count and ids (20.5, 20.22): every drawn-kind light with a finite point, none for fallback or unmapped,
+        // and the carousel-kind lights of a frame with a carousel Self_Source give one placement together.
+        const drawn = lights.filter((l) => finitePoint(l.p) && isDrawn(props.get(l.id)));
+        const carousels = drawn.filter((l) => props.get(l.id) === 'carousel');
+        const room = carousels.some((l) => Math.hypot(l.p.x, l.p.z) < SELF_M);
+        const expectedIds = drawn.filter((l) => !(room && props.get(l.id) === 'carousel')).map((l) => l.id);
+        if (room && carousels[0]) expectedIds.push(carousels[0].id);
+        const ids = placements.map((p) => p.id);
+        expect([...ids].sort()).toEqual([...expectedIds].sort());
+        expect(ids).not.toContain('ghost');
+        if (room) expect(placements.filter((p) => p.kind === 'carousel')).toHaveLength(1);
+
+        const byId = new Map<string, PropAnchor>(anchors.map((a) => [a.id, a]));
+        for (const pl of placements) {
+          const a = byId.get(pl.id);
+          expect(a, pl.id).toBeDefined();
+          if (!a) continue;
+          expect(pl.kind).toBe(a.kind);
+          const d = a.fixedYaw ? 0 : v.yawOffsetDeg;
+          const pr = projectPoint(a.p, { ...v, yawOffsetDeg: d });
+          const onScreen = pr !== null && pr.x >= 0 && pr.x <= v.width;
+          const { hw, up, down } = pl.box;
+          const k = pl.k;
+          expect(Number.isFinite(k) && k > 0, `${pl.id} k ${k}`).toBe(true);
+          const top = pl.centreY - up * k;
+          const bottom = pl.centreY + down * k;
+          // The whole box inside [0, height] in both modes (20.23, 20.28).
+          expect(top, `${pl.id} top`).toBeGreaterThanOrEqual(-EPS_PX);
+          expect(bottom, `${pl.id} bottom`).toBeLessThanOrEqual(v.height + EPS_PX);
+
+          if (onScreen && pr) {
+            expect(pl.mode, pl.id).toBe('screen');
+            expect(pl.side).toBeNull();
+            expect(pl.x).toBe(pr.x);
+            expect(pl.box).toEqual(propBox(a.kind, a.below));
+          } else {
+            // Edge_Silhouette (20.22, 20.23): side by the sign of the rotated x (0 → right), the Prop's own box,
+            // EDGE_FRAC × height tall unless that would be wider than EDGE_W_FRAC × width, inside the canvas.
+            expect(pl.mode, pl.id).toBe('edge');
+            const r = (d * Math.PI) / 180;
+            const xr = a.p.x * Math.cos(r) + a.p.z * Math.sin(r);
+            expect(pl.side, `${pl.id} xr ${xr}`).toBe(xr < 0 ? 'left' : 'right');
+            expect(pl.box).toEqual(propBox(a.kind, false));
+            const boxH = (up + down) * k;
+            const fullH = EDGE_FRAC * v.height;
+            expect(boxH).toBeLessThanOrEqual(fullH + 1e-9);
+            if (2 * hw * (fullH / (up + down)) <= EDGE_W_FRAC * v.width) expect(Math.abs(boxH - fullH)).toBeLessThanOrEqual(1e-9);
+            expect(pl.x - hw * k, `${pl.id} left`).toBeGreaterThanOrEqual(-EPS_PX);
+            expect(pl.x + hw * k, `${pl.id} right`).toBeLessThanOrEqual(v.width + EPS_PX);
+          }
+        }
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 22: The fog depth is clamped and Structural_Props and the ON AIR lamp keep the alpha floor
+// **Validates: Requirements 20.2, 20.25, 20.26**
+describe('Property 22: The fog depth is clamped and Structural_Props and the ON AIR lamp keep the alpha floor', () => {
+  /** The oracle's own list (design D19 and Requirement 20.26): the Structural_Props plus the ON AIR lamp. */
+  const FLOORED: ReadonlySet<PropKind> = new Set<PropKind>([
+    'carousel', 'phone', 'tv', 'elevator', 'door', 'mirror', 'gate', 'tape', 'stairs', 'onAir',
+  ]);
+  const DRAWN_KINDS = ALL_KINDS.filter(isDrawn);
+  /** Requirement 20.25 and 20.26 in plain numbers, so the oracle does not read the module's constants. */
+  const FOG_MAX = 8;
+  const FLOOR = 0.35;
+  const depth = fc.oneof(fc.double({ min: 0, max: 100, noNaN: true }), fc.constantFrom(0, 7.999, 8, 8.001, 100));
+  const level = fc.integer({ min: 1, max: 3 });
+
+  it('propFogDepth(d) = min(d, 8), at most 8, and does not fall as d grows', () => {
+    fc.assert(
+      fc.property(depth, depth, (a, b) => {
+        const [near, far] = a <= b ? [a, b] : [b, a];
+        expect(propFogDepth(near), `d ${near}`).toBe(Math.min(near, FOG_MAX));
+        expect(propFogDepth(far), `d ${far}`).toBe(Math.min(far, FOG_MAX));
+        expect(propFogDepth(far)).toBeLessThanOrEqual(FOG_MAX);
+        expect(propFogDepth(near), `d ${near} -> ${far}`).toBeLessThanOrEqual(propFogDepth(far));
+      }),
+      RUNS,
+    );
+  });
+
+  it('propShownAlpha is in [0, 1], keeps the floor when floored, and does not rise when the fog factor falls', () => {
+    fc.assert(
+      fc.property(alpha01, alpha01, alpha01, alpha01, fc.boolean(), alpha01, (a0, f1, f2, cone, floored, placeAlpha) => {
+        const [lowF, highF] = f1 <= f2 ? [f1, f2] : [f2, f1];
+        const low = propShownAlpha(a0, lowF, cone, floored, placeAlpha);
+        const high = propShownAlpha(a0, highF, cone, floored, placeAlpha);
+        for (const v of [low, high]) {
+          expect(v >= 0 && v <= 1, `alpha ${v}`).toBe(true);
+          if (floored) expect(v).toBeGreaterThanOrEqual(FLOOR * placeAlpha);
+        }
+        expect(low, `fog ${highF} -> ${lowF}`).toBeLessThanOrEqual(high);
+      }),
+      RUNS,
+    );
+  });
+
+  it('every placement alpha is in [0, 1], floored kinds keep 0.35 × placeAlpha, and the fog depth is clamped to 8 m', () => {
+    fc.assert(
+      fc.property(frame, angle, angle, view, level, alpha01, ({ lights, props }, facing, arrival, v, lvl, placeAlpha) => {
+        const anchors = propAnchors(lights, props, facing, arrival);
+        const placements = propPlacements(anchors, v, fearParams(lvl).fogPow, placeAlpha);
+        const byId = new Map<string, PropAnchor>(anchors.map((a) => [a.id, a]));
+        for (const pl of placements) {
+          expect(Number.isFinite(pl.alpha) && pl.alpha >= 0 && pl.alpha <= 1, `${pl.id} alpha ${pl.alpha}`).toBe(true);
+          if (FLOORED.has(pl.kind)) expect(pl.alpha, `${pl.id} ${pl.kind}`).toBeGreaterThanOrEqual(FLOOR * placeAlpha);
+          // 20.25: the projected depth on screen, the horizontal distance at the edge, clamped to at most 8 m.
+          const a = byId.get(pl.id);
+          expect(a, pl.id).toBeDefined();
+          if (!a) continue;
+          const pr = projectPoint(a.p, { ...v, yawOffsetDeg: a.fixedYaw ? 0 : v.yawOffsetDeg });
+          const raw = pl.mode === 'screen' && pr ? pr.depth : Math.hypot(a.p.x, a.p.z);
+          expect(pl.fogDepthM, `${pl.id} ${pl.mode}`).toBe(Math.min(raw, FOG_MAX));
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('one Prop moved along one ray in front of the player never gets brighter as its depth grows', () => {
+    // The ray is built in the view frame (inside the field of view, so the Prop stays on screen) and rotated back to
+    // Listener_Space; the Prop_Anchor itself moves along it, so only the depth changes, not the projected point.
+    const ray = fc.record({
+      kind: fc.constantFrom(...DRAWN_KINDS),
+      azDeg: fc.double({ min: -50, max: 50, noNaN: true }),
+      elDeg: fc.double({ min: -40, max: 40, noNaN: true }),
+      ts: fc.uniqueArray(fc.double({ min: 0.5, max: 60, noNaN: true }), { minLength: 2, maxLength: 6 }),
+      a0: alpha01,
+      base: fc.boolean(),
+      below: fc.boolean(),
+      fixedYaw: fc.boolean(),
+    });
+    fc.assert(
+      fc.property(ray, view, level, alpha01, (r, v, lvl, placeAlpha) => {
+        const d = ((r.fixedYaw ? 0 : v.yawOffsetDeg) * Math.PI) / 180;
+        const az = (r.azDeg * Math.PI) / 180;
+        const el = (r.elDeg * Math.PI) / 180;
+        const xr = Math.sin(az) * Math.cos(el);
+        const zr = -Math.cos(az) * Math.cos(el);
+        const dir = { x: xr * Math.cos(d) - zr * Math.sin(d), y: Math.sin(el), z: xr * Math.sin(d) + zr * Math.cos(d) };
+        const ts = [...r.ts].sort((p, q) => p - q);
+        const rule = r.below ? 'below' : r.base ? 'floor' : 'source';
+        const alphas = ts.map((t) => {
+          const anchor: PropAnchor = {
+            id: 'p', kind: r.kind, p: { x: t * dir.x, y: t * dir.y, z: t * dir.z }, rule,
+            base: r.base || r.below, below: r.below, fixedYaw: r.fixedYaw, alpha: r.a0,
+          };
+          const [pl, ...rest] = propPlacements([anchor], v, fearParams(lvl).fogPow, placeAlpha);
+          expect(rest).toHaveLength(0);
+          expect(pl?.mode, `t ${t}`).toBe('screen');
+          return pl?.alpha ?? Number.NaN;
+        });
+        for (let i = 1; i < alphas.length; i++) {
+          // Tolerance for the rounding of t × dir in the projection only.
+          expect(alphas[i], `${r.kind} t ${ts[i - 1]} -> ${ts[i]}: ${alphas[i - 1]} -> ${alphas[i]}`).toBeLessThanOrEqual(alphas[i - 1]! + 1e-9);
+        }
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 23: Floor-standing Props have their base on the floor plane
+// **Validates: Requirements 20.24, 20.29, 20.33**
+describe('Property 23: Floor-standing Props have their base on the floor plane', () => {
+  /** The oracle's own lists and numbers (design D19, Requirement 20.24, 20.29, 20.33), not the module's. */
+  const STRUCTURAL: ReadonlySet<PropKind> = new Set<PropKind>([
+    'carousel', 'phone', 'tv', 'elevator', 'door', 'mirror', 'gate', 'tape', 'stairs',
+  ]);
+  const FLOOR_Y = -1.6; // −EYE_HEIGHT_M
+  const SELF_H = 0.5; // SELF_M
+  const SELF_AHEAD = 1.5; // SELF_AHEAD_M
+
+  // Design row 23: the lights of row 21 with y in [−6, 4], so some are below the floor plane; plus y exactly on the
+  // floor (not below) and some NaN. One light in five is near the player (h ≤ 0.35·√2 < SELF_M), so every Prop_Kind
+  // also shows up as a Self_Source, not only the carousel of `selfCarousel`.
+  const height = fc.oneof(
+    { weight: 8, arbitrary: fc.double({ min: -6, max: 4, noNaN: true }) },
+    { weight: 1, arbitrary: fc.constant(FLOOR_Y) },
+    { weight: 1, arbitrary: fc.constant(Number.NaN) },
+  );
+  const near = fc.double({ min: -0.35, max: 0.35, noNaN: true });
+  const rest = { alpha: alpha01, moving: fc.boolean(), kind: fc.option(fc.constantFrom(...ALL_KINDS), { nil: undefined }) };
+  const floorLight = fc.oneof(
+    { weight: 4, arbitrary: fc.record({ x: axis, y: height, z: axis, ...rest }) },
+    { weight: 1, arbitrary: fc.record({ x: near, y: height, z: near, ...rest }) },
+  );
+  const floorFrame = fc.tuple(fc.array(floorLight, { maxLength: 7 }), selfCarousel).map(buildFrame);
+
+  it('floor anchors stand on y = −1.6 with base, keep x and z, self is (0, −1.6, −1.5), the rest keep their point', () => {
+    fc.assert(
+      fc.property(floorFrame, angle, angle, ({ lights, props }, facing, arrival) => {
+        const anchors = propAnchors(lights, props, facing, arrival);
+        const byId = new Map<string, PropAnchor>(anchors.map((a) => [a.id, a]));
+
+        // Rules room, self, below and floor: the base on the floor plane (20.24, 20.29, 20.33); `below` only there.
+        for (const a of anchors) {
+          if (a.rule !== 'source') {
+            expect(a.p.y, `${a.id} ${a.rule}`).toBe(FLOOR_Y);
+            expect(a.base, `${a.id} ${a.rule}`).toBe(true);
+          }
+          expect(a.below, `${a.id} ${a.rule}`).toBe(a.rule === 'below');
+        }
+
+        const drawn = lights.filter((l) => finitePoint(l.p) && isDrawn(props.get(l.id)));
+        const isCarousel = (l: Light): boolean => props.get(l.id) === 'carousel';
+        const room = drawn.some((l) => isCarousel(l) && Math.hypot(l.p.x, l.p.z) < SELF_H);
+        const firstCarousel = drawn.find(isCarousel);
+        for (const l of drawn) {
+          const kind = props.get(l.id);
+          const a = byId.get(l.id);
+          const tag = `${l.id} ${kind} (${l.p.x}, ${l.p.y}, ${l.p.z}) -> ${a?.rule}`;
+          if (room && isCarousel(l)) {
+            // Part of a room carousel: one 'room' anchor for the first carousel light, none for the others.
+            if (l === firstCarousel) expect(a?.rule, tag).toBe('room');
+            else expect(a, tag).toBeUndefined();
+            continue;
+          }
+          expect(a, tag).toBeDefined();
+          if (!a || kind === undefined) continue;
+          const self = Math.hypot(l.p.x, l.p.z) < SELF_H;
+          const belowFloor = l.p.y < FLOOR_Y;
+          // `below` exactly for a light below the floor that is not a Self_Source and not part of a room carousel.
+          expect(a.below, tag).toBe(belowFloor && !self);
+          if (self) {
+            expect(a.rule, tag).toBe('self');
+            expect(a.p, tag).toEqual({ x: 0, y: FLOOR_Y, z: -SELF_AHEAD });
+            expect(a.fixedYaw, tag).toBe(true);
+          } else if (belowFloor || STRUCTURAL.has(kind)) {
+            expect(a.rule, tag).toBe(belowFloor ? 'below' : 'floor');
+            expect(a.p.x, tag).toBe(l.p.x);
+            expect(a.p.z, tag).toBe(l.p.z);
+          } else {
+            expect(a.rule, tag).toBe('source');
+            expect(a.base, tag).toBe(false);
+            expect(a.p, tag).toEqual(l.p);
+          }
+          // Every Structural_Prop stands somewhere other than its raw source point.
+          if (STRUCTURAL.has(kind)) expect(a.rule, tag).not.toBe('source');
+        }
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 24: A near Prop is at least 14 % of the canvas height, and no Prop grows as it moves away
+// **Validates: Requirements 20.27**
+describe('Property 24: A near Prop is at least 14 % of the canvas height, and no Prop grows as it moves away', () => {
+  /** Requirement 20.27 in plain numbers, so the oracle does not read the module's constants. */
+  const MIN_FRAC = 0.14;
+  const REF_DEPTH = 3;
+  const MAX_FRAC = 0.6;
+  const DRAWN_KINDS = ALL_KINDS.filter(isDrawn);
+  /** Pixel tolerance relative to the canvas height: rounding of k × (up + down) only. */
+  const tol = (height: number): number => 1e-9 * height;
+
+  // Design row 24: every drawn Prop_Kind, `below` true and false, widths and heights in [50, 2000] (the shared `side`),
+  // depths in [NEAR_M, 30] plus the edges NEAR_M, 3 and 30, with the projected size f / depth of the pinhole.
+  const depth = fc.oneof(
+    { weight: 9, arbitrary: fc.double({ min: NEAR_M, max: 30, noNaN: true }) },
+    { weight: 1, arbitrary: fc.constantFrom(NEAR_M, REF_DEPTH, 30) },
+  );
+  const prop = fc.record({ kind: fc.constantFrom(...DRAWN_KINDS), below: fc.boolean(), width: side, height: side });
+  /** The box height in pixels at one depth, with size = f / depth and f = (width / 2) / tan(FOV_DEG / 2). */
+  const boxPx = (p: { kind: Drawn; below: boolean; width: number; height: number }, d: number): number => {
+    const f = p.width / 2 / Math.tan((FOV_DEG * Math.PI) / 360);
+    const { up, down } = propBox(p.kind, p.below);
+    return propScale(p.kind, p.below, f / d, d, p.width, p.height) * (up + down);
+  };
+
+  it('is at least 0.14 × height at a depth of 3 m or less, and at most 0.6 × height at every depth', () => {
+    fc.assert(
+      fc.property(prop, depth, (p, d) => {
+        const px = boxPx(p, d);
+        const tag = `${p.kind} below ${p.below} ${p.width}x${p.height} depth ${d}: ${px} px`;
+        expect(Number.isFinite(px) && px > 0, tag).toBe(true);
+        expect(px, tag).toBeLessThanOrEqual(MAX_FRAC * p.height + tol(p.height));
+        if (d <= REF_DEPTH) expect(px, tag).toBeGreaterThanOrEqual(MIN_FRAC * p.height - tol(p.height));
+      }),
+      RUNS,
+    );
+  });
+
+  it('does not grow as the depth grows', () => {
+    fc.assert(
+      fc.property(prop, depth, depth, (p, a, b) => {
+        const [near, far] = a <= b ? [a, b] : [b, a];
+        const pxNear = boxPx(p, near);
+        const pxFar = boxPx(p, far);
+        expect(pxFar, `${p.kind} below ${p.below} ${p.width}x${p.height} depth ${near} -> ${far}: ${pxNear} -> ${pxFar}`)
+          .toBeLessThanOrEqual(pxNear + tol(p.height));
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 25: The carousel stands still in the room
+// **Validates: Requirements 20.30, 20.32**
+describe('Property 25: The carousel stands still in the room', () => {
+  /** Requirement 20.30 in plain numbers, so the oracle does not read the module's constants. */
+  const AHEAD = 4; // CAROUSEL_AHEAD_M
+  const FLOOR_Y = -1.6; // −EYE_HEIGHT_M
+  const TOL = 1e-9;
+  const rad = (deg: number): number => (deg * Math.PI) / 180;
+  /** The oracle anchor in Listener_Space: (4·sin(a − f), −1.6, −4·cos(a − f)). */
+  const oracle = (arrival: number, facingDeg: number): Vec3 => {
+    const r = rad(arrival - facingDeg);
+    return { x: AHEAD * Math.sin(r), y: FLOOR_Y, z: -AHEAD * Math.cos(r) };
+  };
+  /** A Listener_Space point at facing `facingDeg` turned back to the room frame (inverse of toListenerSpace). */
+  const toRoom = (p: Vec3, facingDeg: number): Vec3 => {
+    const t = rad(facingDeg);
+    return { x: p.x * Math.cos(t) - p.z * Math.sin(t), y: p.y, z: p.x * Math.sin(t) + p.z * Math.cos(t) };
+  };
+  const expectClose = (p: Vec3, want: Vec3, tag: string): void => {
+    expect(Math.abs(p.x - want.x), `${tag} x ${p.x} vs ${want.x}`).toBeLessThanOrEqual(TOL);
+    expect(Math.abs(p.y - want.y), `${tag} y ${p.y} vs ${want.y}`).toBeLessThanOrEqual(TOL);
+    expect(Math.abs(p.z - want.z), `${tag} z ${p.z} vs ${want.z}`).toBeLessThanOrEqual(TOL);
+  };
+  const carouselAnchors = (anchors: readonly PropAnchor[]): PropAnchor[] => anchors.filter((a) => a.kind === 'carousel');
+
+  // Design row 25: one carousel light with h < SELF_M (the shared `selfCarousel`, always present here), 0 to 3 more
+  // carousel lights on a circle of radius [0, 6] at orbit phases from fc.double (the bells at any orbit phase), and
+  // the shared `lightSpec` lights around them (any kind, carousel included, some NaN points).
+  const self = selfCarousel.filter((s): s is NonNullable<typeof s> => s !== undefined);
+  const orbitLight = fc
+    .record({ phase: fc.double(), radius: fc.double({ min: 0, max: 6, noNaN: true }), y: axis, alpha: alpha01 })
+    .map(({ phase, radius, y, alpha }): LightSpec => ({
+      x: radius * Math.sin(phase), y, z: -radius * Math.cos(phase), alpha, moving: true, kind: 'carousel',
+    }));
+  const orbits = fc.array(orbitLight, { maxLength: 3 });
+  const others = fc.array(lightSpec, { maxLength: 4 });
+  /** Finite angles for the exact oracle: the four headings plus any double in ±1e6 degrees, so a − f stays exact
+   *  enough for 1e-9 m. Non-finite angles are checked by the invariant test below. */
+  const finiteAngle = fc.oneof(fc.constantFrom(0, 90, 180, 270), fc.double({ min: -1e6, max: 1e6, noNaN: true }));
+
+  it('gives exactly one carousel anchor at (4·sin(a − f), −1.6, −4·cos(a − f)), whatever the other carousel points', () => {
+    fc.assert(
+      fc.property(others, orbits, orbits, self, finiteAngle, finiteAngle, (rest, orbitsA, orbitsB, s, facingDeg, arrival) => {
+        const want = oracle(arrival, facingDeg);
+        const points = [orbitsA, orbitsB].map((o) => {
+          const { lights, props } = buildFrame([[...rest, ...o], s]);
+          const cs = carouselAnchors(propAnchors(lights, props, facingDeg, arrival));
+          expect(cs, `facing ${facingDeg} arrival ${arrival}`).toHaveLength(1);
+          const [c] = cs;
+          if (!c) throw new Error('no carousel anchor');
+          expect(c.rule).toBe('room');
+          expect(c.base).toBe(true);
+          expect(c.fixedYaw).toBe(false);
+          expectClose(c.p, want, `facing ${facingDeg} arrival ${arrival}`);
+          return c.p;
+        });
+        // The bells' orbit positions do not move it at all (20.30).
+        expect(points[1]).toEqual(points[0]);
+      }),
+      RUNS,
+    );
+  });
+
+  it('turned back by facingDeg, the carousel is at the same room point for every facingDeg (20.32)', () => {
+    fc.assert(
+      fc.property(others, orbits, self, finiteAngle, finiteAngle, finiteAngle, (rest, o, s, arrival, f1, f2) => {
+        const { lights, props } = buildFrame([[...rest, ...o], s]);
+        const room = { x: AHEAD * Math.sin(rad(arrival)), y: FLOOR_Y, z: -AHEAD * Math.cos(rad(arrival)) };
+        for (const f of [f1, f2]) {
+          const [c, ...more] = carouselAnchors(propAnchors(lights, props, f, arrival));
+          expect(more).toHaveLength(0);
+          if (!c) throw new Error('no carousel anchor');
+          expectClose(toRoom(c.p, f), room, `arrival ${arrival} facing ${f}`);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('for any double facings (NaN and ±Infinity too) there is one carousel anchor on the floor, 4 m away', () => {
+    fc.assert(
+      fc.property(others, orbits, self, angle, angle, (rest, o, s, facingDeg, arrival) => {
+        const { lights, props } = buildFrame([[...rest, ...o], s]);
+        const cs = carouselAnchors(propAnchors(lights, props, facingDeg, arrival));
+        expect(cs).toHaveLength(1);
+        const [c] = cs;
+        if (!c) throw new Error('no carousel anchor');
+        const tag = `facing ${facingDeg} arrival ${arrival}: (${c.p.x}, ${c.p.y}, ${c.p.z})`;
+        expect(c.p.y, tag).toBe(FLOOR_Y);
+        expect(Math.abs(Math.hypot(c.p.x, c.p.z) - AHEAD), tag).toBeLessThanOrEqual(TOL);
+      }),
+      RUNS,
+    );
+  });
+
+  it('at the real m_carousel node, the bells at any time leave the carousel at the same room point', () => {
+    // story/maze.json (read only, parsed into WORLDS): the bells orbit and the waltz is a Self_Source.
+    const maze = WORLDS.find((w) => w.id === 'maze');
+    if (!maze?.nodes['m_carousel']) throw new Error('m_carousel missing from story/maze.json');
+    const frameAt = (s: GameState, t: number): { lights: Light[]; props: Map<string, PropKind> } => {
+      const blips = soundRadar(maze, s, t);
+      const props = new Map<string, PropKind>(blips.map((b) => [b.id, propFor(b.soundRef).kind]));
+      const lights: Light[] = [];
+      for (const b of blips) {
+        const p = blipToListenerPoint(b);
+        if (p) lights.push({ id: b.id, p, distance: b.distance, alpha: lightAlpha(b.gain, b.distance), moving: b.moving });
+      }
+      return { lights, props };
+    };
+    const time = fc.double({ min: 0, max: 3600, noNaN: true });
+    fc.assert(
+      fc.property(facing, finiteAngle, time, time, (facingDeg, arrival, t1, t2) => {
+        const s: GameState = { ...initialState(maze, 'en'), nodeId: 'm_carousel', facingDeg };
+        const want = oracle(arrival, facingDeg);
+        const room = { x: AHEAD * Math.sin(rad(arrival)), y: FLOOR_Y, z: -AHEAD * Math.cos(rad(arrival)) };
+        const at = [t1, t2].map((t) => {
+          const { lights, props } = frameAt(s, t);
+          const cs = carouselAnchors(propAnchors(lights, props, facingDeg, arrival));
+          expect(cs, `t ${t}`).toHaveLength(1);
+          const [c] = cs;
+          if (!c) throw new Error('no carousel anchor');
+          expect(c.rule, `t ${t}`).toBe('room');
+          expectClose(c.p, want, `facing ${facingDeg} arrival ${arrival} t ${t}`);
+          expectClose(toRoom(c.p, facingDeg), room, `room, facing ${facingDeg} t ${t}`);
+          return c.p;
+        });
+        expect(at[1], `t ${t1} -> ${t2}`).toEqual(at[0]);
       }),
       RUNS,
     );

@@ -6,7 +6,7 @@ import type { RadarBlip } from '../engine/radar.ts';
 import type { Node, Vec3, World } from '../engine/types.ts';
 import { exitDirection, type ExitDir, type KnownExits } from './exits.ts';
 import { clampLevel } from './intensity.ts';
-import type { PropKind } from './props.ts';
+import { kindSpec, type PropKind } from './props.ts';
 
 /** One drawn mark on the unit radar: centre (0,0), radius 1, +x right, +y down (screen axes). */
 export interface Mark { id: string; x: number; y: number; alpha: number }
@@ -491,6 +491,10 @@ export interface ViewScene {
    *  light whose id maps to a drawn kind is painted as that Prop at its projected point, animated at `flickerAt`
    *  (null → the still Reduced_Motion form). Optional; omitted, a missing id or 'fallback' → the 19.8 Sound_Light. */
   props?: ReadonlyMap<string, PropKind>;
+  /** Prop placement (Requirement 20.22 to 20.33, design D19): the true facing and the Arrival_Facing of the current
+   *  node. With it (and `props`), the Props are drawn from propPlacements(propAnchors(…)): on-screen Props far to
+   *  near, then the Edge_Silhouettes. Optional; omitted (or not an object) → the Props draw exactly as task 25.7 did. */
+  placement?: { facingDeg: number; arrivalFacingDeg: number };
   /** Film_Grain frame index, from grainFrame(now) (20.16, D18). Drawn only with `fear`. Optional; omitted or
    *  non-finite (Reduced_Motion) → the still frame 0. */
   grainFrameIndex?: number;
@@ -835,7 +839,36 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   // Reduced_Motion (flickerAt null) every Prop takes its still form.
   const propMap = typeof s.props === 'object' && s.props !== null && typeof s.props.get === 'function' ? s.props : null;
   const asProp = new Set<Light>();
-  if (propMap !== null) {
+  const placement = typeof s.placement === 'object' && s.placement !== null ? s.placement : null;
+  if (propMap !== null && placement !== null) {
+    // Prop placement (20.22 to 20.33, D19 Step 3). The anchors take each light's shown alpha before fog (faded alpha
+    // × Light_Flicker × placeAlpha, as `shown` computes it); propPlacements adds the fog at the clamped fog depth, the
+    // Flashlight_Cone on screen (none at the edge) and the alpha floor. Order: on-screen far to near, then the
+    // Edge_Silhouettes, which sit fixed to the canvas edge (no sway, no shake, no cone factor).
+    const anchorLights: Light[] = [];
+    for (const l of lights) {
+      if (typeof l !== 'object' || l === null || typeof l.id !== 'string' || !validPoint(l.p)) continue;
+      if (!isDrawnKind(propMap.get(l.id))) continue;
+      asProp.add(l);
+      const fl = flickerAt === null ? 1 : flicker(l.id, flickerAt);
+      anchorLights.push({ ...l, alpha: clamp01((typeof l.alpha === 'number' ? clamp01(l.alpha) : 0) * fl * place) });
+    }
+    const anchors = propAnchors(anchorLights, propMap, placement.facingDeg, placement.arrivalFacingDeg);
+    for (const pl of propPlacements(anchors, view, fogPow === null ? 1 : fogPow, place)) {
+      const a = clamp01(pl.alpha);
+      if (pl.below) {
+        // The descending steps, top step on the floor line at the base, then the kind's own shape at their foot.
+        drawProp(g, 'stairs', pl.id, pl.x, pl.centreY, pl.k, a, lw, flickerAt);
+        if (pl.kind !== 'stairs') {
+          const own = propBox(pl.kind, false);
+          drawProp(g, pl.kind, pl.id, pl.x, pl.centreY + belowFootOffsetM(own) * pl.k, pl.k * BELOW_FOOT_SCALE, a, lw, flickerAt);
+        }
+      } else {
+        drawProp(g, pl.kind, pl.id, pl.x, pl.centreY, pl.k, a, lw, flickerAt);
+      }
+    }
+    g.strokeStyle = MARK_COLOUR;
+  } else if (propMap !== null) {
     const drawn: { kind: DrawnKind; id: string; pr: Projected; a: number }[] = [];
     for (const l of lights) {
       if (typeof l !== 'object' || l === null || typeof l.id !== 'string' || !validPoint(l.p)) continue;
@@ -846,7 +879,7 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
       if (sh) drawn.push({ kind, id: l.id, pr: sh.pr, a: sh.a });
     }
     drawn.sort((p, q) => q.pr.depth - p.pr.depth);
-    for (const d of drawn) drawProp(g, d.kind, d.id, d.pr.x, d.pr.y, propScale(d.pr.size, width, height), d.a, lw, flickerAt);
+    for (const d of drawn) drawProp(g, d.kind, d.id, d.pr.x, d.pr.y, legacyPropScale(d.pr.size, width, height), d.a, lw, flickerAt);
     g.strokeStyle = MARK_COLOUR;
   }
 
@@ -1003,6 +1036,344 @@ export function fog(depthM: number, fogPow: number): number {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Prop placement, Step 1 and Alpha (radio-visual-polish Requirement 20.24 to 20.26, 20.29, 20.30, 20.32, 20.33;
+// design "Prop placement and visibility", D19). Pure: no clock, no DOM, no randomness; bad input gives a safe value
+// and nothing throws. propPlacements (Step 2) and the paintView wiring (Step 3) build on these.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A source closer than SELF_M to the player in the horizontal plane is a Self_Source (20.24). */
+export const SELF_M = 0.5;
+/** A Self_Source Prop stands this far straight ahead, on the floor (20.24). */
+export const SELF_AHEAD_M = 1.5;
+/** The room carousel stands this far ahead along the Arrival_Facing, on the floor (20.30). */
+export const CAROUSEL_AHEAD_M = 4;
+/** The Depth_Fog of a Prop uses its depth clamped to at most this (20.25). GRID_FAR_M does not change. */
+export const PROP_FOG_MAX_M = 8;
+/** Structural_Props and the ON AIR lamp never go below this alpha × placeAlpha (20.26). */
+export const PROP_ALPHA_FLOOR = 0.35;
+
+/** Which Step 1 rule gave a Prop_Anchor: the room carousel, a Self_Source, a source below the floor, a
+ *  Structural_Prop on the floor, or the source point itself. */
+export type PropRule = 'room' | 'self' | 'below' | 'floor' | 'source';
+
+/** Where the First_Person_View stands one Prop (the Prop_Anchor), in Listener_Space at the true facing. */
+export interface PropAnchor {
+  id: string; kind: DrawnKind;
+  /** Listener_Space at the true facing. */
+  p: Vec3;
+  rule: PropRule;
+  /** true: p is the bottom of the Prop's box (rules room, self, below, floor). */
+  base: boolean;
+  /** true only for rule 'below': steps going down from the floor line. */
+  below: boolean;
+  /** true only for rule 'self': projected at yaw offset 0, so it stays ahead during a Pan. */
+  fixedYaw: boolean;
+  /** The light's shown alpha before fog (a0), in [0, 1]. */
+  alpha: number;
+}
+
+function anchorAlpha(a: unknown): number {
+  return typeof a === 'number' && Number.isFinite(a) ? clamp01(a) : 0;
+}
+
+/** Prop_Anchors for one frame (20.24, 20.29, 20.30, 20.33): one per light whose id `props` maps to a drawn kind and
+ *  whose point is finite, by the first matching rule of design Step 1: (1) all carousel-kind lights of a frame with a
+ *  carousel Self_Source give one 'room' anchor at (4·sin(a − f), −EYE_HEIGHT_M, −4·cos(a − f)), with the first such
+ *  light's id and the largest of their alphas; (2) a Self_Source (h < SELF_M) stands at (0, −EYE_HEIGHT_M,
+ *  −SELF_AHEAD_M) with a fixed yaw; (3) a point below the floor moves to the floor with steps going down; (4) a
+ *  Structural_Prop moves to the floor at its x and z; (5) any other Prop keeps its source point. A non-finite
+ *  facingDeg or arrivalFacingDeg counts as a relative angle of 0. A light with a non-finite point, or a fallback or
+ *  unmapped kind, is skipped (it stays the 19.8 Sound_Light). Output in `lights` order. Pure; no clock. */
+export function propAnchors(
+  lights: readonly Light[],
+  props: ReadonlyMap<string, PropKind>,
+  facingDeg: number,
+  arrivalFacingDeg: number,
+): PropAnchor[] {
+  if (!Array.isArray(lights)) return [];
+  if (typeof props !== 'object' || props === null || typeof props.get !== 'function') return [];
+  const F = -EYE_HEIGHT_M;
+
+  // The lights that get an anchor: a drawn kind and a finite point.
+  const placed: { l: Light; kind: DrawnKind; h: number }[] = [];
+  for (const l of lights) {
+    if (typeof l !== 'object' || l === null || typeof l.id !== 'string' || !validPoint(l.p)) continue;
+    const kind = props.get(l.id);
+    if (!isDrawnKind(kind)) continue;
+    const h = Math.hypot(l.p.x, l.p.z);
+    if (!Number.isFinite(h)) continue;
+    placed.push({ l, kind, h });
+  }
+
+  // Rule 1: the room carousel, when any carousel-kind light is a Self_Source.
+  const carousels = placed.filter((e) => e.kind === 'carousel');
+  const first = carousels[0];
+  const room = carousels.some((e) => e.h < SELF_M);
+  let roomAnchor: PropAnchor | null = null;
+  if (room && first) {
+    let rel = arrivalFacingDeg - facingDeg;
+    if (!finite(facingDeg, arrivalFacingDeg) || !Number.isFinite(rel)) rel = 0;
+    const r = (rel % 360) * DEG;
+    roomAnchor = {
+      id: first.l.id,
+      kind: 'carousel',
+      p: { x: CAROUSEL_AHEAD_M * Math.sin(r), y: F, z: -CAROUSEL_AHEAD_M * Math.cos(r) },
+      rule: 'room',
+      base: true,
+      below: false,
+      fixedYaw: false,
+      alpha: Math.max(...carousels.map((e) => anchorAlpha(e.l.alpha))),
+    };
+  }
+
+  const out: PropAnchor[] = [];
+  for (const { l, kind, h } of placed) {
+    if (room && kind === 'carousel') {
+      if (roomAnchor && l.id === roomAnchor.id) {
+        out.push(roomAnchor);
+        roomAnchor = null; // one room anchor per frame, at the first carousel light's place in `lights` order
+      }
+      continue;
+    }
+    const alpha = anchorAlpha(l.alpha);
+    const { x, y, z } = l.p;
+    if (h < SELF_M) {
+      out.push({ id: l.id, kind, p: { x: 0, y: F, z: -SELF_AHEAD_M }, rule: 'self', base: true, below: false, fixedYaw: true, alpha });
+    } else if (y < F) {
+      out.push({ id: l.id, kind, p: { x, y: F, z }, rule: 'below', base: true, below: true, fixedYaw: false, alpha });
+    } else if (kindSpec(kind).structural) {
+      out.push({ id: l.id, kind, p: { x, y: F, z }, rule: 'floor', base: true, below: false, fixedYaw: false, alpha });
+    } else {
+      out.push({ id: l.id, kind, p: { x, y, z }, rule: 'source', base: false, below: false, fixedYaw: false, alpha });
+    }
+  }
+  return out;
+}
+
+/** The depth a Prop's Depth_Fog uses (20.25): min(depth, PROP_FOG_MAX_M) for a depth ≥ 0; a negative depth gives 0;
+ *  NaN or a non-number gives PROP_FOG_MAX_M. Non-decreasing in depth. */
+export function propFogDepth(depthM: number): number {
+  if (typeof depthM !== 'number' || Number.isNaN(depthM)) return PROP_FOG_MAX_M;
+  return Math.min(PROP_FOG_MAX_M, Math.max(0, depthM));
+}
+
+/** A Prop's shown alpha (20.26): clamp01(max(floored ? PROP_ALPHA_FLOOR × placeAlpha : 0, a0 × fogF × coneF)).
+ *  Each number is first taken into [0, 1] (a non-finite one counts as 0), so the result is in [0, 1] and never
+ *  rises when fogF or coneF falls. `floored` is true for a Structural_Prop or the ON AIR lamp. */
+export function propShownAlpha(a0: number, fogF: number, coneF: number, floored: boolean, placeAlpha: number): number {
+  const a = anchorAlpha(a0);
+  const fo = anchorAlpha(fogF);
+  const co = anchorAlpha(coneF);
+  const pl = anchorAlpha(placeAlpha);
+  return clamp01(Math.max(floored === true ? PROP_ALPHA_FLOOR * pl : 0, a * fo * co));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Prop placement, Step 2 and Scale (radio-visual-polish Requirement 20.5, 20.22, 20.23, 20.25 to 20.28; design
+// "Prop placement and visibility", D19). Pure: no clock, no DOM, no randomness; bad input gives a safe value and
+// nothing throws. paintView draws from these placements in task 25.25.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** An on-screen Prop at a depth of PROP_REF_DEPTH_M or less is at least this share of the canvas height (20.27). */
+export const PROP_MIN_FRAC = 0.14;
+export const PROP_REF_DEPTH_M = 3;
+/** No Prop box is taller than this share of the canvas height (20.27). */
+export const PROP_MAX_FRAC = 0.6;
+/** An Edge_Silhouette box is this share of the canvas height tall (20.23)… */
+export const EDGE_FRAC = 0.2;
+/** …unless that makes it wider than this share of the canvas width. */
+export const EDGE_W_FRAC = 0.25;
+/** The base of an Edge_Silhouette sits at this share of the canvas height. */
+export const EDGE_BASE = 0.8;
+/** An Edge_Silhouette box keeps this share of the canvas width from its edge. */
+export const EDGE_INSET_FRAC = 0.02;
+/** Each further Edge_Silhouette on one side moves inward by this share of the canvas width. */
+export const EDGE_STEP_FRAC = 0.08;
+/** Slots past this one share it, so every Edge_Silhouette box stays inside the canvas. */
+export const EDGE_MAX_SLOT = 5;
+/** A `below` placement draws its own shape at this scale at the foot of the steps (20.33). */
+export const BELOW_FOOT_SCALE = 0.5;
+
+/** A Prop's box in metres around its draw centre: half width, extent above and extent below. */
+export interface PropBox { hw: number; up: number; down: number }
+
+function box(hw: number, up: number, down: number): Readonly<PropBox> {
+  return Object.freeze({ hw, up, down });
+}
+
+/** The box of each drawProp shape, measured from its drawing code (metres around the draw centre). Animated parts
+ *  are measured at their widest (door edge shiver, phone wobble, carousel horses, wind drift, breath swell). */
+const PROP_BOX: Readonly<Record<DrawnKind, Readonly<PropBox>>> = Object.freeze({
+  drip: box(0.35, 0.8, 0.6), // line from −0.8; ripple ellipse rx 0.35, ry 0.1 at +0.5
+  tv: box(0.59, 1, 1.08), // door ±0.45 × ±1; glow ellipse rx 0.585, ry 0.08 at +1
+  elevator: box(0.68, 1.13, 1.05), // frame ±0.68, from −1.13 to +1.05
+  chime: box(0.125, 0.15, 0.15), // plate ±0.08 × ±0.15; halo r 0.125
+  speaker: box(0.22, 0.16, 0.16),
+  voice: box(0.09, 1, 1), // line ±1; glow rx 0.09
+  door: box(0.47, 1, 1), // panel ±0.45 × ±1, free edge shiver +0.012
+  lampBuzz: box(0.5, 0.6, 0.8), // cord from −0.6; light rays to ±0.5 at +0.8
+  breath: box(0.9, 0.25, 0.25),
+  stairs: box(0.6, 0.2, 0.67), // top step −0.2, ±0.6; haze ellipse ry 0.12 at +0.55
+  footsteps: box(0.5, 0.075, 0.075),
+  rain: box(1.5, 1, 1), // 3 m × 2 m patch
+  carousel: box(1.05, 0.95, 0.62), // apex −0.95; platform ry 0.22 at +0.4; horses reach about ±1.03
+  mirror: box(0.6, 0.9, 0.9),
+  gate: box(0.8, 1.08, 1), // bars from −1.08
+  wind: box(2, 0.42, 0.42), // haze rx 1.6 plus drift 0.4
+  phone: box(0.19, 0.12, 0.08), // body ±0.17, wobble up to about +0.015
+  onAir: box(0.42, 0.2, 0.2),
+  tape: box(0.43, 0.18, 0.18), // reels at ±0.25, r 0.18
+  heartbeat: box(0.21, 0.21, 0.21), // halo r 3 × 0.07
+  dawn: box(2.2, 0.2, 0.2),
+});
+const FALLBACK_BOX = box(0.5, 0.5, 0.5);
+
+/** In the stairs shape, the lowest step line is this far below the draw centre (top step −0.2, 5 × 0.13 lower). */
+const STAIRS_FOOT_M = 0.45;
+
+/** For a `below` placement of a kind that is not `stairs`: the offset in metres from the draw centre (the stairs
+ *  centre) down to the centre of the kind's own shape (box `own`), drawn at BELOW_FOOT_SCALE with its top on the
+ *  lowest step. paintView uses the same offset when it draws a `below` placement (task 25.25). */
+function belowFootOffsetM(own: PropBox): number {
+  return STAIRS_FOOT_M + BELOW_FOOT_SCALE * own.up;
+}
+
+/** The box of a kind's drawProp shape (metres around its draw centre); with `below`, the descending steps (the stairs
+ *  shape, top step on the floor line) plus, for a kind that is not `stairs`, its own box at BELOW_FOOT_SCALE with its
+ *  top on the lowest step. Every value positive and finite; an unknown kind gives a 1 m box. Pure; never throws. */
+export function propBox(kind: Exclude<PropKind, 'fallback'>, below: boolean): PropBox {
+  const own = isDrawnKind(kind) ? PROP_BOX[kind] : FALLBACK_BOX;
+  if (below !== true) return own;
+  const steps = PROP_BOX.stairs;
+  if (kind === 'stairs') return steps;
+  const footCentre = belowFootOffsetM(own);
+  return box(
+    Math.max(steps.hw, BELOW_FOOT_SCALE * own.hw),
+    steps.up,
+    Math.max(steps.down, footCentre + BELOW_FOOT_SCALE * own.down),
+  );
+}
+
+/** Pixels per metre for an on-screen Prop (20.27): with hM = up + down of propBox(kind, below),
+ *  minPx = height × min(PROP_MAX_FRAC, PROP_MIN_FRAC × PROP_REF_DEPTH_M / max(depth, NEAR_M)),
+ *  px = min(PROP_MAX_FRAC × height, max(hM × size, minPx, PROP_MIN_SCALE_PX × hM)), k = px / hM. So the box is at
+ *  least PROP_MIN_FRAC × height at a depth ≤ PROP_REF_DEPTH_M, at most PROP_MAX_FRAC × height always, and
+ *  non-increasing in depth when size = f / depth. A non-finite size or depth counts as the far limit (size 0, depth
+ *  ∞). A canvas with no positive size gives 0. Pure; never throws. */
+export function propScale(kind: Exclude<PropKind, 'fallback'>, below: boolean, size: number, depth: number, width: number, height: number): number {
+  if (!finite(width, height) || !(width > 0 && height > 0)) return 0;
+  const b = propBox(kind, below);
+  const hM = b.up + b.down;
+  const s = finite(size) ? Math.max(0, size) : 0;
+  const d = finite(depth) ? Math.max(depth, NEAR_M) : Infinity;
+  const minPx = height * Math.min(PROP_MAX_FRAC, (PROP_MIN_FRAC * PROP_REF_DEPTH_M) / d);
+  const px = Math.min(PROP_MAX_FRAC * height, Math.max(hM * s, minPx, PROP_MIN_SCALE_PX * hM));
+  return px / hM;
+}
+
+/** Where and how one Prop is drawn this frame (20.22, 20.23, 20.27, 20.28). */
+export interface PropPlacement {
+  id: string; kind: DrawnKind;
+  mode: 'screen' | 'edge';
+  /** The Edge_Silhouette side; null on screen. */
+  side: 'left' | 'right' | null;
+  /** Draw centre in canvas pixels and pixels per metre; the box spans centreY − up·k to centreY + down·k. */
+  x: number; centreY: number; k: number;
+  box: PropBox;
+  /** true: draw the descending steps with the top step at centreY − up·k (on screen only; an edge one is false). */
+  below: boolean;
+  /** propFogDepth of the projected depth (screen) or of the anchor's horizontal distance (edge). */
+  fogDepthM: number;
+  /** propShownAlpha: fog, the Flashlight_Cone on screen (none at the edge) and the alpha floor. */
+  alpha: number;
+}
+
+function validAnchor(a: unknown): a is PropAnchor {
+  if (typeof a !== 'object' || a === null) return false;
+  const r = a as Partial<PropAnchor>;
+  return typeof r.id === 'string' && isDrawnKind(r.kind) && validPoint(r.p);
+}
+
+/** Screen or Edge_Silhouette placement of every anchor (design Step 2). With d = fixedYaw ? 0 : yawOffsetDeg, an
+ *  anchor is on screen when projectPoint(p, { ...view, yawOffsetDeg: d }) is not null and its x is in [0, width]:
+ *  k = propScale(…), a `base` anchor puts the box bottom at the projected y (a `below` one the top of its steps),
+ *  a `source` anchor the box centre, then the box moves vertically by the smallest amount that puts it inside the
+ *  canvas (20.28); its fog depth is propFogDepth(depth) and its alpha takes the Flashlight_Cone at the projected
+ *  point. Otherwise it is an Edge_Silhouette (20.22, 20.23) on the side of the rotated x = p.x·cos d + p.z·sin d
+ *  ('left' when negative, else 'right'), its own shape (no steps) at k = min(EDGE_FRAC × height / (up + down),
+ *  EDGE_W_FRAC × width / (2 × hw)), base at EDGE_BASE × height, in a side slot (nearest by horizontal distance, then
+ *  id, at the edge; slots past EDGE_MAX_SLOT share it), with no Idle_Sway, Camera_Shake or Flashlight_Cone factor and
+ *  the fog of propFogDepth(h). Every alpha goes through propShownAlpha, floored for a Structural_Prop or the ON AIR
+ *  lamp. Output: on-screen far to near, then the edge ones in anchor order. A non-finite yaw offset or sway counts
+ *  as 0; an invalid anchor is skipped; a view with no positive size gives []. Pure; never throws. */
+export function propPlacements(anchors: readonly PropAnchor[], view: ViewParams, fogPow: number, placeAlpha: number): PropPlacement[] {
+  if (!Array.isArray(anchors) || typeof view !== 'object' || view === null) return [];
+  const { width, height } = view;
+  if (!finite(width, height) || !(width > 0 && height > 0)) return [];
+  const yaw = finite(view.yawOffsetDeg) ? view.yawOffsetDeg : 0;
+  const base: ViewParams = {
+    width,
+    height,
+    fovDeg: view.fovDeg,
+    yawOffsetDeg: yaw,
+    swayX: finite(view.swayX) ? view.swayX : 0,
+    swayY: finite(view.swayY) ? view.swayY : 0,
+  };
+
+  const screen: { pl: PropPlacement; depth: number }[] = [];
+  const edge: { pl: PropPlacement; a: PropAnchor; h: number }[] = [];
+  for (const a of anchors) {
+    if (!validAnchor(a)) continue;
+    const spec = kindSpec(a.kind);
+    const floored = spec.structural || spec.danger;
+    const d = a.fixedYaw === true ? 0 : yaw;
+    const v: ViewParams = { ...base, yawOffsetDeg: d };
+    const pr = projectPoint(a.p, v);
+    const below = a.below === true;
+
+    if (pr !== null && pr.x >= 0 && pr.x <= width) {
+      const b = propBox(a.kind, below);
+      const k = propScale(a.kind, below, pr.size, pr.depth, width, height);
+      let cy = below ? pr.y + b.up * k : a.base === true ? pr.y - b.down * k : pr.y;
+      const top = cy - b.up * k;
+      const bottom = cy + b.down * k;
+      if (top < 0) cy -= top;
+      else if (bottom > height) cy -= bottom - height;
+      const fd = propFogDepth(pr.depth);
+      const alpha = propShownAlpha(a.alpha, fog(fd, fogPow), coneFactor(pr.x, pr.y, v), floored, placeAlpha);
+      screen.push({ pl: { id: a.id, kind: a.kind, mode: 'screen', side: null, x: pr.x, centreY: cy, k, box: b, below, fogDepthM: fd, alpha }, depth: pr.depth });
+      continue;
+    }
+
+    const r = d * DEG;
+    const xr = a.p.x * Math.cos(r) + a.p.z * Math.sin(r);
+    const side: 'left' | 'right' = xr < 0 ? 'left' : 'right';
+    const b = propBox(a.kind, false);
+    const k = Math.min((EDGE_FRAC * height) / (b.up + b.down), (EDGE_W_FRAC * width) / (2 * b.hw));
+    const h = Math.hypot(a.p.x, a.p.z);
+    const fd = propFogDepth(h);
+    const alpha = propShownAlpha(a.alpha, fog(fd, fogPow), 1, floored, placeAlpha);
+    edge.push({
+      pl: { id: a.id, kind: a.kind, mode: 'edge', side, x: 0, centreY: EDGE_BASE * height - b.down * k, k, box: b, below: false, fogDepthM: fd, alpha },
+      a,
+      h,
+    });
+  }
+
+  // Side slots: nearest (by h, then id) at the edge; past EDGE_MAX_SLOT they share the last slot.
+  for (const s of ['left', 'right'] as const) {
+    const row = edge.filter((e) => e.pl.side === s).sort((p, q) => p.h - q.h || (p.a.id < q.a.id ? -1 : p.a.id > q.a.id ? 1 : 0));
+    row.forEach((e, i) => {
+      const off = width * (EDGE_INSET_FRAC + Math.min(i, EDGE_MAX_SLOT) * EDGE_STEP_FRAC) + e.pl.box.hw * e.pl.k;
+      e.pl.x = s === 'left' ? off : width - off;
+    });
+  }
+
+  screen.sort((p, q) => q.depth - p.depth);
+  return [...screen.map((e) => e.pl), ...edge.map((e) => e.pl)];
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Film_Grain, Radio_Static, Static_Burst and Camera_Shake (radio-visual-polish Requirement 20.13 to 20.16; design
 // "Haunted_Scenery", D18). Pure: time is an argument, no clock, no Math.random; a non-finite input gives the rest
 // value and nothing throws. main.ts gates the burst with BURST_COOLDOWN_MS and turns all of it off under
@@ -1155,7 +1526,9 @@ export const PROP_MAX_SCALE = 0.25;
 export const PROP_MIN_SCALE_PX = 4;
 const PROP_LINE_WIDTH = 1.25;
 
-function propScale(size: number, width: number, height: number): number {
+/** The task 25.7 Prop scale, still used by paintView when the scene has no `placement` (D19 replaces it with the
+ *  exported propScale when `placement` is present). */
+function legacyPropScale(size: number, width: number, height: number): number {
   const s = finite(size) ? Math.max(0, size) : 0;
   return Math.min(PROP_MAX_SCALE * Math.min(width, height), Math.max(PROP_MIN_SCALE_PX, s));
 }

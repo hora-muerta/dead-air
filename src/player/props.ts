@@ -19,17 +19,19 @@ function spec(kind: PropKind, structural: boolean, danger = false): Readonly<Pro
   return Object.freeze({ kind, structural, danger });
 }
 
-// One frozen spec per kind. `structural` is true for a drawn object with a shape (door, stairs, carousel, tv, …).
-// It is false for the environment effects (rain, wind, dawn) and also for the soft non-object effects (breath haze,
-// voice glow, footfall marks, heartbeat light): they are light or haze with no solid body, so they count as effects.
-const DRIP = spec('drip', true);
+// One frozen spec per kind. `structural` marks a Structural_Prop (20.29; design D19): exactly carousel, phone, tv,
+// elevator, door, mirror, gate, tape and stairs, the solid objects that stand on the floor. It is false for the
+// environment effects (rain, wind, dawn), for the soft non-object effects (breath haze, voice glow, footfall marks,
+// heartbeat light) and for the small or wall-hung objects (drip, chime, speaker, lampBuzz, onAir), which stay at
+// their source point. onAir keeps `danger: true` (20.6).
+const DRIP = spec('drip', false);
 const TV = spec('tv', true);
 const ELEVATOR = spec('elevator', true);
-const CHIME = spec('chime', true);
-const SPEAKER = spec('speaker', true);
+const CHIME = spec('chime', false);
+const SPEAKER = spec('speaker', false);
 const VOICE = spec('voice', false);
 const DOOR = spec('door', true);
-const LAMP_BUZZ = spec('lampBuzz', true);
+const LAMP_BUZZ = spec('lampBuzz', false);
 const BREATH = spec('breath', false);
 const STAIRS = spec('stairs', true);
 const FOOTSTEPS = spec('footsteps', false);
@@ -39,7 +41,7 @@ const MIRROR = spec('mirror', true);
 const GATE = spec('gate', true);
 const WIND = spec('wind', false);
 const PHONE = spec('phone', true);
-const ON_AIR = spec('onAir', true, true);
+const ON_AIR = spec('onAir', false, true);
 const TAPE = spec('tape', true);
 const HEARTBEAT = spec('heartbeat', false);
 const DAWN = spec('dawn', false);
@@ -85,10 +87,25 @@ const TABLE: ReadonlyMap<string, Readonly<PropSpec>> = new Map<string, Readonly<
 
 const KNOWN: readonly string[] = Object.freeze([...TABLE.keys()]);
 
+/** Prop_Kind to its frozen spec: the same objects the TABLE holds, so kindSpec(propFor(r).kind) === propFor(r). */
+const BY_KIND: ReadonlyMap<PropKind, Readonly<PropSpec>> = new Map<PropKind, Readonly<PropSpec>>(
+  [
+    DRIP, TV, ELEVATOR, CHIME, SPEAKER, VOICE, DOOR, LAMP_BUZZ, BREATH, STAIRS, FOOTSTEPS, RAIN, CAROUSEL, MIRROR,
+    GATE, WIND, PHONE, ON_AIR, TAPE, HEARTBEAT, DAWN, FALLBACK,
+  ].map((s) => [s.kind, s]),
+);
+
 /** The Prop for a soundRef (20.3, 20.4): a table lookup; an unknown soundRef gives { kind: 'fallback', … }. Pure. */
 export function propFor(soundRef: string): PropSpec {
   if (typeof soundRef !== 'string') return FALLBACK;
   return TABLE.get(soundRef) ?? FALLBACK;
+}
+
+/** The frozen PropSpec of a Prop_Kind (the same object propFor returns for any soundRef of that kind); an unknown
+ *  kind gives the fallback spec. Pure; never throws. The painter reads `structural` and `danger` through it (D19). */
+export function kindSpec(kind: PropKind): PropSpec {
+  if (typeof kind !== 'string') return FALLBACK;
+  return BY_KIND.get(kind) ?? FALLBACK;
 }
 
 /** Every soundRef the Prop_Table names (not 'fallback'), for the coverage unit test over story/*.json. */

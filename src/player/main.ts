@@ -645,6 +645,7 @@ function restart(): void {
   const level = clampLevel(Number($<HTMLInputElement>('intensity').value));
   s = { ...initialState(world, lang, profile.name), intensity: level };
   known = noKnownExits(world.id, s.nodeId); // run() below folds the first scene's events into it (R7.3)
+  arrivalFacingDeg = s.facingDeg; // a restart takes in the start node, also when the view already held it (20.31)
   feedPhase({ kind: 'game_started' }); // Play again (R22.8)
   showIntensity();
   run(s.events);
@@ -673,6 +674,10 @@ let trail: TrailPoint[] = [];
 /** The `nodeId` and `facingDeg` the view last took in; run() compares the new state with them. */
 let viewNodeId: string | null = null;
 let viewFacingDeg = 0;
+/** The Arrival_Facing (20.31): s.facingDeg when the view took in the current node. Set by resetView (boot, Station
+ *  change, canvas cleared), by restart and by viewStep on a nodeId change, Reduced_Motion too; a turn does not change
+ *  it, so the room carousel turns with the room on a Pan (20.30). */
+let arrivalFacingDeg = 0;
 /** Static_Burst and Camera_Shake starts, and the last burst for the cooldown (20.13 to 20.15, design "Frame loop
  *  changes"). -Infinity means none: staticBurst and cameraShake give their rest value for a non-finite elapsed time. */
 let burstStartMs = -Infinity;
@@ -720,6 +725,7 @@ function resetView(): void {
   trail = [];
   viewNodeId = s ? s.nodeId : null;
   viewFacingDeg = s ? s.facingDeg : 0;
+  arrivalFacingDeg = viewFacingDeg;
   pan = { fromDeg: viewFacingDeg, toDeg: viewFacingDeg, startMs: -Infinity };
   walk = { startT: 0, startMs: -Infinity };
   panOld = { nodeId: null, facingDeg: viewFacingDeg, doors: [] };
@@ -741,6 +747,7 @@ function viewStep(knownBefore: KnownExits): void {
     lights = [];
     trail = [];
     viewNodeId = s.nodeId;
+    arrivalFacingDeg = s.facingDeg; // also under Reduced_Motion (20.31)
   }
   if (s.facingDeg !== viewFacingDeg) {
     const elapsed = now - pan.startMs;
@@ -875,6 +882,8 @@ function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
     gridShiftM, placeAlpha, doorways: doors, lights: shownLights, trail, flickerAt, lineScale: dpr, doorFade,
     ...(oldDoorways ? { oldDoorways } : {}),
     fear, props, grainFrameIndex, staticBurstStrength, shadow,
+    // The same placement in the motion frames and the still snapshot (placeAlpha 1 there) (20.22 to 20.34).
+    placement: { facingDeg: s.facingDeg, arrivalFacingDeg },
   });
   return true;
 }
