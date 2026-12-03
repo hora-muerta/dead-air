@@ -573,6 +573,11 @@ Criterion 36 comes from the checkpoint 26b findings (the faint drip stays as spe
 
 36. THE First_Person_View SHALL fill the box of every drawn Prop placement with opaque black (the background colour, so the palette gains no entry) at the Prop's shown alpha factor with canvas 2D, before it strokes that Prop's shape, so the Floor_Grid and the Doorway_Frame lines do not show through an outline-only Prop.
 
+Criteria 37 and 38 come from the checkpoint 26c findings.
+
+37. THE First_Person_View SHALL draw the ON AIR lamp Prop so that its visible outline, and not only its box, has a visible height of at least 0.10 times the canvas height at every depth up to 12 m (the guaranteed box of criterion 27 is `ONAIR_MIN_FRAC` = 0.12 times the canvas height), with the inner bar filling the outline in proportion and the Danger_Accent colour kept (criteria 6, 27).
+38. THE First_Person_View SHALL draw the `tv` Prop as a squat screen that is wider than tall, with a rounded screen outline, an inner glow ellipse and short legs or a stand, and with no door-height frame and no handle, so that the `tv` Prop does not read as a door (Open Question 11; criteria 22, 27).
+
 ## Resolved during analysis
 
 These ambiguities and conflicts were found while writing and resolved with the safest reading, so design can proceed

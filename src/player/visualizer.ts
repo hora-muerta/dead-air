@@ -1184,7 +1184,7 @@ export function propShownAlpha(a0: number, fogF: number, coneF: number, floored:
 export const PROP_MIN_FRAC = 0.14;
 export const PROP_REF_DEPTH_M = 3;
 /** The ON AIR lamp is at least this share of the canvas height at every depth (20.27). */
-export const ONAIR_MIN_FRAC = 0.1;
+export const ONAIR_MIN_FRAC = 0.12;
 /** No Prop box is taller than this share of the canvas height (20.27). */
 export const PROP_MAX_FRAC = 0.6;
 /** An Edge_Silhouette box is this share of the canvas height tall (20.23)… */
@@ -1215,7 +1215,7 @@ function box(hw: number, up: number, down: number): Readonly<PropBox> {
  *  are measured at their widest (door edge shiver, phone wobble, carousel horses, wind drift, breath swell). */
 const PROP_BOX: Readonly<Record<DrawnKind, Readonly<PropBox>>> = Object.freeze({
   drip: box(0.35, 0.8, 0.6), // line from −0.8; ripple ellipse rx 0.35, ry 0.1 at +0.5
-  tv: box(0.59, 1, 1.08), // door ±0.45 × ±1; glow ellipse rx 0.585, ry 0.08 at +1
+  tv: box(0.9, 0.4, 0.4), // squat screen ±0.9 × −0.4..+0.2; legs and floor line to +0.4
   elevator: box(0.68, 1.13, 1.05), // frame ±0.68, from −1.13 to +1.05
   chime: box(0.125, 0.15, 0.15), // plate ±0.08 × ±0.15; halo r 0.125
   speaker: box(0.22, 0.16, 0.16),
@@ -1231,7 +1231,7 @@ const PROP_BOX: Readonly<Record<DrawnKind, Readonly<PropBox>>> = Object.freeze({
   gate: box(0.8, 1.08, 1), // bars from −1.08
   wind: box(2, 0.42, 0.42), // haze rx 1.6 plus drift 0.4
   phone: box(0.19, 0.12, 0.08), // body ±0.17, wobble up to about +0.015
-  onAir: box(0.42, 0.2, 0.2),
+  onAir: box(0.42, 0.2, 0.2), // outline ±0.42 × ±0.2 (the whole box), inner bar ±0.3 × ±0.1
   tape: box(0.43, 0.18, 0.18), // reels at ±0.25, r 0.18
   heartbeat: box(0.21, 0.21, 0.21), // halo r 3 × 0.07
   dawn: box(2.2, 0.2, 0.2),
@@ -1658,15 +1658,20 @@ function drawProp(g: ViewContext, kind: DrawnKind, id: string, x: number, y: num
       return;
     }
     case 'tv': {
-      // A closed door with a cold glow spilling from its base; the glow breathes.
-      const hw = 0.45 * k;
-      const hh = k;
+      // A squat TV screen (1.8 m wide, 0.6 m tall, task 25.33): rounded outline, a cold glow ellipse that breathes, and
+      // two short legs on a floor line. No door-height frame, no handle.
       const b = 1 - 0.35 * w;
-      pRect(g, x - hw, y - hh, 2 * hw, 2 * hh, a * 0.7, 'stroke');
-      pDisc(g, x + hw * 0.7, y, Math.max(1, 0.025 * k), a * 0.6);
-      pEllipse(g, x, y + hh, hw * 1.3, 0.08 * k, a * 0.3 * b, 'fill');
+      const r = 0.12;
+      const l = -0.9, rt = 0.9, top = -0.4, bot = 0.2;
+      const corners: Pt[] = [
+        [l + r, top], [rt - r, top], [rt, top + r], [rt, bot - r], [rt - r, bot], [l + r, bot], [l, bot - r], [l, top + r],
+      ];
+      pPoly(g, corners.map(([u, v]) => [x + u * k, y + v * k] as const), a * 0.7, 'stroke');
+      pEllipse(g, x, y - 0.1 * k, 0.7 * k, 0.2 * k, a * 0.3 * b, 'fill');
+      pSeg(g, x - 0.6 * k, y + 0.2 * k, x - 0.6 * k, y + 0.4 * k, a * 0.6);
+      pSeg(g, x + 0.6 * k, y + 0.2 * k, x + 0.6 * k, y + 0.4 * k, a * 0.6);
       ink(g, HIGHLIGHT_COLOUR);
-      pSeg(g, x - hw, y + hh, x + hw, y + hh, a * b);
+      pSeg(g, x - 0.75 * k, y + 0.4 * k, x + 0.75 * k, y + 0.4 * k, a * b);
       return;
     }
     case 'elevator': {
@@ -1861,8 +1866,12 @@ function drawProp(g: ViewContext, kind: DrawnKind, id: string, x: number, y: num
       const b = 1 - 0.3 * w;
       ink(g, DANGER_ACCENT);
       pRect(g, x - 0.42 * k, y - 0.2 * k, 0.84 * k, 0.4 * k, a * 0.15 * b, 'fill');
-      pRect(g, x - 0.35 * k, y - 0.125 * k, 0.7 * k, 0.25 * k, a * b, 'stroke');
-      pRect(g, x - 0.27 * k, y - 0.06 * k, 0.54 * k, 0.12 * k, a * 0.7 * b, 'fill');
+      // The outline fills the whole box (0.84k × 0.4k, task 25.32); the inner bar is 0.6k × 0.2k.
+      // Task 25.34: a thicker, fully opaque outline (alpha a × b, b ≥ 0.7) so the lamp reads at 12 m.
+      g.lineWidth = PROP_LINE_WIDTH * lw * 2;
+      pRect(g, x - 0.42 * k, y - 0.2 * k, 0.84 * k, 0.4 * k, Math.min(1, a * (0.4 + b)), 'stroke');
+      g.lineWidth = PROP_LINE_WIDTH * lw;
+      pRect(g, x - 0.3 * k, y - 0.1 * k, 0.6 * k, 0.2 * k, a * 0.7 * b, 'fill');
       return;
     }
     case 'tape': {

@@ -12,7 +12,7 @@ the order of impact for the demo video:
 | 2 | 7 to 9 | The Control_Pad and the Exit_Buttons. | Checkpoint 2 (task 9) |
 | 3 | 24, 12, 13 (10 and 11 not needed) | The First_Person_View with the CRT overlay in the current `#surface` box, the Station_Silhouettes. | Checkpoint 3 (task 13) |
 | 4 | 14 to 23 | State looks, Intensity_Knob, Visited_Map, Notice card, Credits overlay, favicon, first-paint phase, 200 % zoom, front contract, the gated Display_Font. | Checkpoint 4 (task 22) and the full-suite checkpoint (task 23) |
-| 5 | 25 (25.1 to 25.31), 26 | Haunted_Scenery: the Prop_Table, the Room_Shell and Depth_Fog, the Flashlight_Cone, the Props, the Fear_Params, the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure (Requirement 20). Then 25.16 to 25.27, "Props always visible" (Requirement 20.22 to 20.35, design D19): Edge_Silhouettes, floor-standing Props, the Self_Source and carousel anchors, steps going down, the 8 m fog depth, the 0.35 alpha floor and the 14 % minimum height. Then 25.28 to 25.31, the checkpoint 26b fixes (Requirement 11.7, 20.22, 20.27, 20.36): the Station_Silhouettes visible beside the Cabinet, no false exit at the edge, the ON AIR lamp minimum size and the black fill under each Prop. Scheduled right after group 3 (graph waves 19 to 39), before group 4, so the scenery is ready for the demo video. | Checkpoint 26, then checkpoint 26b, then checkpoint 26c |
+| 5 | 25 (25.1 to 25.35), 26 | Haunted_Scenery: the Prop_Table, the Room_Shell and Depth_Fog, the Flashlight_Cone, the Props, the Fear_Params, the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure (Requirement 20). Then 25.16 to 25.27, "Props always visible" (Requirement 20.22 to 20.35, design D19): Edge_Silhouettes, floor-standing Props, the Self_Source and carousel anchors, steps going down, the 8 m fog depth, the 0.35 alpha floor and the 14 % minimum height. Then 25.28 to 25.31, the checkpoint 26b fixes (Requirement 11.7, 20.22, 20.27, 20.36): the Station_Silhouettes visible beside the Cabinet, no false exit at the edge, the ON AIR lamp minimum size and the black fill under each Prop. Scheduled right after group 3 (graph waves 19 to 39), before group 4, so the scenery is ready for the demo video. | Checkpoint 26, then checkpoint 26b, then checkpoint 26c |
 
 Each group builds on the groups before it and can ship and be reviewed on its own. The code is TypeScript (strict),
 tested with Vitest and fast-check, as in `design.md`.
@@ -1386,7 +1386,59 @@ Checkpoint 26c (a re-run of task 26) follows them.
     - Journal line.
     - _Requirements: 20.36, 20.6, 20.35_
     - _Design: Prop placement and visibility (Step 3), Testing Strategy (Unit tests, `paintView` bullet)_
-- [ ] 26. Checkpoint: visual review of Haunted_Scenery
+  - [x] 25.32 Redraw the ON AIR lamp so its visible outline fills its minimum box (`src/player/visualizer.ts`, tests)
+    - Checkpoint 26c found the visible ON AIR outline at about 6 % and the inner bar at about 3 % of the view height,
+      although the box is at least `ONAIR_MIN_FRAC` (0.10). In `drawProp` case `'onAir'`, redraw the lamp so the
+      outline and the bar fill the guaranteed box. Suggested shape, with `k` the metres-to-pixels factor: outline
+      `0.84k × 0.4k`, inner bar about `0.6k × 0.2k`; keep the `DANGER_ACCENT` colour. Update `propBox` for `onAir` to
+      match the new shape (design D19, Scale).
+    - Add a unit test to `test/radio-visual.units.test.ts` on the recording fake context: the stroked outline
+      rectangle of the `onAir` Prop on a 580×414 view at 12 m has a height of at least `0.09 × 414`. Add a unit check
+      that `propBox('onAir')` matches the drawn outline (the box and the outline share the same width and height).
+    - Property 24 (`test/radio-visual.properties.test.ts`) must stay green; adjust only the `onAir` box values if the
+      test hard-codes them.
+    - Run `npm test`. Edit no file in `src/engine/` or `story/`; leave `GRID_FAR_M` alone.
+    - Journal line.
+    - _Requirements: 20.37, 20.27, 20.35_
+    - _Design: Prop placement and visibility (Scale), Property 24, Testing Strategy (Unit tests)_
+  - [x] 25.33 Draw the `tv` Prop as a squat screen (`src/player/visualizer.ts`, tests)
+    - In `drawProp` case `'tv'` and in `propBox` for `'tv'`, replace the door-like frame with a squat screen that is
+      wider than tall: a rounded screen outline with an inner glow ellipse and short legs or a stand. Draw no
+      door-height frame and no handle, so the `tv` never reads as a door (requirements Open Question 11).
+    - Add unit tests to `test/radio-visual.units.test.ts`: `propBox('tv')` has `hw > up + down`; on the recording fake
+      context the `tv` draw issues no door-like tall rectangle (no stroked rectangle taller than it is wide).
+    - Property 21 and Property 24 must stay green. The `f6_landing` four-node test (stairs placement on screen and the
+      `tv` Edge_Silhouette on the right) must still pass.
+    - Run `npm test`. Edit no file in `src/engine/` or `story/`; leave `GRID_FAR_M` alone.
+    - Journal line.
+    - _Requirements: 20.38, 20.27, 20.35_
+    - _Design: Prop placement and visibility (Scale), D19 table (`f6_landing` rows), Prop_Table (`tv`), Property 21, Property 24_
+  - [x] 25.34 Make the ON AIR lamp legible at 12 m (`src/player/visualizer.ts`, tests)
+    - Checkpoint 26d found the lamp still too small to read. In `drawProp` case `'onAir'`, raise the outline alpha and
+      the outline line width, in the Danger_Accent colour (still a palette colour, no new entry, no flash, no
+      animation change).
+    - Make the visible box clearly at least 0.11 times the canvas height at 12 m: raise `ONAIR_MIN_FRAC` to 0.12 and
+      keep the drawn outline equal to the box. Update `propBox('onAir')` to match the outline.
+    - Update the tests that name the old value. Add a unit test to `test/radio-visual.units.test.ts`: on a 580 × 414
+      canvas at 12 m, the stroked ON AIR outline on the recording fake context has a height of at least 0.10 × 414.
+    - Property 24 must stay green. Run `npm test`. Edit no file in `src/engine/` or `story/`; leave `GRID_FAR_M` alone.
+    - Journal line.
+    - _Requirements: 20.37, 20.27, 20.35_
+    - _Design: Prop placement and visibility (Scale), Property 24, Testing Strategy (Unit tests)_
+  - [x] 25.35 Cover the whole phone stroke with its black fill (`src/player/visualizer.ts`, tests)
+    - With the recording fake context, check that the opaque black fill of the `phone` Prop's placement box (criterion
+      36) covers every stroked point of the phone: the body, the dial circle and the handset. The fill box must be at
+      least as large as the stroked extent on every side.
+    - If any stroked point lies outside the fill box, widen the fill or the `phone` `propBox` so it covers the whole
+      stroke, without changing the Prop's drawn size or adding a palette colour.
+    - Add a unit test to `test/radio-visual.units.test.ts` for this: at several depths, the bounding box of every
+      stroked point of the phone is inside the black fill box.
+    - Property 21 and Property 24 must stay green. Run `npm test`. Edit no file in `src/engine/` or `story/`; leave
+      `GRID_FAR_M` alone.
+    - Journal line.
+    - _Requirements: 20.36, 20.27, 20.35_
+    - _Design: Prop placement and visibility (black fill), Property 24, Testing Strategy (Unit tests, `paintView` bullet)_
+- [x] 26. Checkpoint: visual review of Haunted_Scenery
   - Run `npm test` and make sure every test passes.
   - Run the existing e2e suite with `CHROME=/usr/bin/google-chrome-stable npm run e2e`. Every check that passes today
     must still pass (Requirement 2.9).
@@ -1414,6 +1466,11 @@ Checkpoint 26c (a re-run of task 26) follows them.
     sign are not covered by the Cabinet (11.7), that `f3_landing` shows the `lampBuzz` Prop and no door at the right
     edge (20.22), that the ON AIR lamp at `b_lobby` reads at 1280×900 (20.27), and that no Floor_Grid line shows through
     a Prop (20.36).
+  - Checkpoint 26d, the re-run after tasks 25.32 to 25.35: retake only `b_lobby` at 1280×900.
+    Check that the ON AIR lamp at `b_lobby` shows an outline of at least 10 % of the view height (20.37) and that no Floor_Grid
+    line shows through the phone (20.36). Reduced motion is covered
+    by the e2e suite, so take no reduced-motion capture. If the lamp still falls short after 25.34, record an accepted
+    deviation in the journal and mark task 26 done; take no further capture for it.
   - Fix every item of the returned list, then run `npm test` again.
   - Ensure all tests pass, ask the user if questions arise.
   - Journal line.
@@ -1463,7 +1520,7 @@ Checkpoint 26c (a re-run of task 26) follows them.
   visual-review skill still deletes that folder after each run.
 - **Checkpoints and the graph.** Checkpoints are not in the graph. Checkpoint 1 (task 6) runs after wave 6,
   checkpoint 2 (task 9) after wave 11, checkpoint 3 (task 13) after wave 18, checkpoint 26 after wave 28, checkpoint
-  26b (the re-run of task 26) after wave 36, checkpoint 26c after wave 39, and tasks 22 and 23 after wave 49. Task 24 starts in wave 12, after task 8.1 (`exitDirection`, wave 7) and task 8.6 (`known` in
+  26b (the re-run of task 26) after wave 36, checkpoint 26c after wave 39, checkpoint 26d after wave 43, and tasks 22 and 23 after wave 51. Tasks 25.34 and 25.35 take waves 42 and 43, and group 4 moved two waves later, to waves 44 to 53. Task 24 starts in wave 12, after task 8.1 (`exitDirection`, wave 7) and task 8.6 (`known` in
   `main.ts`, wave 10). Task 25 (Haunted_Scenery) runs in waves 19 to 28, after task 24 (done by wave 18), so the
   scenery lands before group 4 and the demo video; the former waves 19 to 28 (group 4 and the tails of task 12 and
   16 to 21) moved to waves 29 to 38. Tasks 25.16 to 25.27 (D19) then took waves 29 to 36, and group 4 moved again,
@@ -1524,16 +1581,20 @@ Checkpoint 26c (a re-run of task 26) follows them.
     { "id": 37, "tasks": ["25.28", "25.29"] },
     { "id": 38, "tasks": ["25.30"] },
     { "id": 39, "tasks": ["25.31"] },
-    { "id": 40, "tasks": ["14.1", "16.1", "19.1"] },
-    { "id": 41, "tasks": ["14.2", "16.2", "16.4"] },
-    { "id": 42, "tasks": ["15.1", "16.3", "14.3"] },
-    { "id": 43, "tasks": ["16.5", "15.2", "15.3"] },
-    { "id": 44, "tasks": ["17.1", "16.6"] },
-    { "id": 45, "tasks": ["18.1", "17.2", "17.3"] },
-    { "id": 46, "tasks": ["19.2", "18.3"] },
-    { "id": 47, "tasks": ["18.2", "20.1", "20.3"] },
-    { "id": 48, "tasks": ["19.3", "20.2", "21.2"] },
-    { "id": 49, "tasks": ["21.1", "14.4"] }
+    { "id": 40, "tasks": ["25.32"] },
+    { "id": 41, "tasks": ["25.33"] },
+    { "id": 42, "tasks": ["25.34"] },
+    { "id": 43, "tasks": ["25.35"] },
+    { "id": 44, "tasks": ["14.1", "16.1", "19.1"] },
+    { "id": 45, "tasks": ["14.2", "16.2", "16.4"] },
+    { "id": 46, "tasks": ["15.1", "16.3", "14.3"] },
+    { "id": 47, "tasks": ["16.5", "15.2", "15.3"] },
+    { "id": 48, "tasks": ["17.1", "16.6"] },
+    { "id": 49, "tasks": ["18.1", "17.2", "17.3"] },
+    { "id": 50, "tasks": ["19.2", "18.3"] },
+    { "id": 51, "tasks": ["18.2", "20.1", "20.3"] },
+    { "id": 52, "tasks": ["19.3", "20.2", "21.2"] },
+    { "id": 53, "tasks": ["21.1", "14.4"] }
   ]
 }
 ```

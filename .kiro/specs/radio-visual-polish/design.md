@@ -1091,7 +1091,7 @@ from `story/*.json`:
 | `soundRef` | Prop_Kind | What is drawn | Animation (motion on) | Reduced_Motion form | Story |
 |---|---|---|---|---|---|
 | `sfx/drip` | `drip` | a thin vertical line with a drop that falls and an expanding ripple ring on the floor | the drop falls and the ripple grows on a loop ≥ 1 s | one still drop and ring | tower |
-| `sfx/tv_murmur` | `tv` | a closed door rectangle with a cold glow spilling from its base | the glow brightness breathes slowly (one cycle ≥ 1.5 s) | a still glow | tower |
+| `sfx/tv_murmur` | `tv` | a squat screen with a cold glow (wider than tall, rounded outline, inner glow ellipse, short legs; no door frame, no handle; 20.38) | the glow brightness breathes slowly (one cycle ≥ 1.5 s) | a still glow | tower |
 | `sfx/elevator_hum` | `elevator` | two half-open sliding doors with a thin bright gap between them | the gap light breathes slowly | a still gap | tower |
 | `sfx/chime`, `sfx/chime_loop` | `chime` | a small round call-button / indicator light | a slow pulse (≥ 1.5 s) | a still dot | tower |
 | `sfx/speaker_voice` | `speaker` | a small speaker grille of short horizontal lines, lit | a slow brightness breathe | still lines | tower |
@@ -1297,7 +1297,14 @@ k     = px / hM
 ```
 
 At a depth of 3 m or less `minPx ≥ 0.14 × height`, so the box is at least 14 % of the canvas height; it is never
-above 60 %; and both terms fall with depth (`size = f / depth`), so a Prop never grows as it moves away. This replaces
+above 60 %; and both terms fall with depth (`size = f / depth`), so a Prop never grows as it moves away.
+
+**Scale note (20.37, 20.38; checkpoint 26c).** The box floor only helps if the drawn shape fills the box.
+Checkpoint 26c measured the ON AIR outline at about 6 % and its bar at about 3 % of the view height inside a 10 % box.
+`drawProp` case `onAir` therefore draws an outline of `0.84k × 0.4k` and an inner bar of about `0.6k × 0.2k`
+(`k = px / hM`), and `propBox('onAir')` is changed to match that outline, so the visible outline is at least
+`0.09 × height` at 12 m. The `tv` shape is a squat screen, so `propBox('tv')` has `hw > up + down`; it no longer
+uses the door-height values above (the `tv` first values 0.59/1/1.08 are replaced by the measured squat shape). This replaces
 the task 25.7 cap of `PROP_MAX_SCALE × min(width, height)` per metre when `placement` is present (requirements
 "Resolved during analysis" item 38). `PROP_MAX_SCALE` stays exported.
 

@@ -735,6 +735,36 @@
         "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
         "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
         "timestamp": 1796326989826
+      },
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796327617016
+      },
+      {
+        "executionId": "e3684180-b8df-4fe3-ba5c-a0188ce973e3",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796328357595
+      },
+      {
+        "executionId": "e3684180-b8df-4fe3-ba5c-a0188ce973e3",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796328693196
+      },
+      {
+        "executionId": "434d341c-5c95-469f-8bb4-4960ec642cd9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796329058816
+      },
+      {
+        "executionId": "434d341c-5c95-469f-8bb4-4960ec642cd9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796329323236
+      },
+      {
+        "executionId": "434d341c-5c95-469f-8bb4-4960ec642cd9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796329521181
       }
     ],
     "25. Haunted_Scenery (Requirement 20)": [
@@ -1035,6 +1065,54 @@
         "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
         "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
         "timestamp": 1796327539728
+      }
+    ],
+    "25.32 Redraw the ON AIR lamp so its visible outline fills its minimum box (`src/player/visualizer.ts`, tests)": [
+      {
+        "executionId": "e3684180-b8df-4fe3-ba5c-a0188ce973e3",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796328357674
+      },
+      {
+        "executionId": "e3684180-b8df-4fe3-ba5c-a0188ce973e3",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796328485153
+      }
+    ],
+    "25.33 Draw the `tv` Prop as a squat screen (`src/player/visualizer.ts`, tests)": [
+      {
+        "executionId": "e3684180-b8df-4fe3-ba5c-a0188ce973e3",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796328488276
+      },
+      {
+        "executionId": "e3684180-b8df-4fe3-ba5c-a0188ce973e3",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796328687492
+      }
+    ],
+    "25.34 Make the ON AIR lamp legible at 12 m (`src/player/visualizer.ts`, tests)": [
+      {
+        "executionId": "434d341c-5c95-469f-8bb4-4960ec642cd9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796329058913
+      },
+      {
+        "executionId": "434d341c-5c95-469f-8bb4-4960ec642cd9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796329144531
+      }
+    ],
+    "25.35 Cover the whole phone stroke with its black fill (`src/player/visualizer.ts`, tests)": [
+      {
+        "executionId": "434d341c-5c95-469f-8bb4-4960ec642cd9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796329147923
+      },
+      {
+        "executionId": "434d341c-5c95-469f-8bb4-4960ec642cd9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796329322409
       }
     ]
   }

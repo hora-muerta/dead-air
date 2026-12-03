@@ -936,6 +936,57 @@ describe('paintView on a recording fake context (R19.2 to R19.6, R19.9, R19.20)'
           for (const c of g.calls) if (c[0] === 'fillStyle' || c[0] === 'strokeStyle') expect(PALETTE.has(c[1]), kind).toBe(true);
         }
       });
+      it('draws the ON AIR outline over its whole propBox, at least 0.10 of a 580x414 view high at 12 m (R20.37, task 25.34)', () => {
+        const lights = [lightAt('air', { x: 0, y: 0, z: -12 }, 0.8)];
+        const props = new Map<string, PropKind>([['air', 'onAir']]);
+        const scene: ViewScene = { ...empty, lights, props, placement: AT0 };
+        const pls = propPlacements(propAnchors(lights, props, 0, 0), { ...VIEW, width: 580, height: 414 }, 1, 1);
+        expect(pls).toHaveLength(1);
+        const pl = pls[0];
+        if (!pl) throw new Error('missing placement');
+        const outline = inked(paint(scene, 580, 414)).filter((p) => p.colour === DANGER_ACCENT && p.end === 'stroke');
+        expect(outline).toHaveLength(1);
+        const e = extentOf(outline.map((p) => ({ alpha: 1, fillStyle: p.colour, ops: p.ops, end: p.end })));
+        expect(e.y1 - e.y0).toBeGreaterThanOrEqual(0.1 * 414);
+        // The box and the drawn outline share the same width and height.
+        const box = propBox('onAir', false);
+        expect(pl.box).toEqual(box);
+        expect(e.x1 - e.x0).toBeCloseTo(2 * box.hw * pl.k, 6);
+        expect(e.y1 - e.y0).toBeCloseTo((box.up + box.down) * pl.k, 6);
+      });
+      it('gives the tv a squat box (hw > up + down) and strokes no tall door-like outline (task 25.33)', () => {
+        const b = propBox('tv', false);
+        expect(b.hw).toBeGreaterThan(b.up + b.down);
+        const lights = [lightAt('tv', { x: 0, y: 0, z: -4 }, 0.8)];
+        const props = new Map<string, PropKind>([['tv', 'tv']]);
+        const stroked = paths(paint({ ...empty, lights, props, placement: AT0 }, 580, 414))
+          .filter((p) => p.end === 'stroke' && p.ops.length > 2); // legs and the floor line are two-point segments
+        expect(stroked.length).toBeGreaterThan(0);
+        for (const p of stroked) {
+          const e = extentOf([p]);
+          expect(e.y1 - e.y0).toBeLessThanOrEqual(e.x1 - e.x0);
+        }
+      });
+      it('keeps every stroked point of the phone inside its black fill box at several depths (R20.36, task 25.35)', () => {
+        for (const z of [-2, -4, -8, -12]) {
+          const lights = [lightAt('ph', { x: 0, y: 0, z }, 0.8)];
+          const props = new Map<string, PropKind>([['ph', 'phone']]);
+          const all = paths(paint({ ...empty, lights, props, placement: AT0 }, 580, 414));
+          const base = paths(paint({ ...empty, lights: [], props: new Map(), placement: AT0 }, 580, 414));
+          const ps = all.slice(base.length);
+          const blacks = ps.filter((p) => p.end === 'fill' && p.fillStyle === BACKGROUND_COLOUR && p.ops.length === 5);
+          expect(blacks, `z=${z}`).toHaveLength(1);
+          const black = extentOf(blacks);
+          const strokes = ps.filter((p) => p.end === 'stroke');
+          expect(strokes.length, `z=${z}`).toBeGreaterThan(0);
+          const s = extentOf(strokes);
+          const eps = 1e-9;
+          expect(s.x0, `z=${z} left`).toBeGreaterThanOrEqual(black.x0 - eps);
+          expect(s.x1, `z=${z} right`).toBeLessThanOrEqual(black.x1 + eps);
+          expect(s.y0, `z=${z} top`).toBeGreaterThanOrEqual(black.y0 - eps);
+          expect(s.y1, `z=${z} bottom`).toBeLessThanOrEqual(black.y1 + eps);
+        }
+      });
       it('fills each Prop box with opaque black at the Prop alpha before that Prop strokes (R20.36)', () => {
         const where: [string, Vec3][] = [
           ['screen', { x: 0.5, y: 0, z: -4 }],
@@ -1557,9 +1608,9 @@ describe('ON AIR lamp minimum size (20.27)', () => {
     return propScale(kind, false, f / d, d, W, Hh) * (up + down);
   };
 
-  it('is at least 10 % of the canvas height at 12 m', () => {
-    expect(ONAIR_MIN_FRAC).toBe(0.1);
-    expect(boxPx('onAir', 12)).toBeGreaterThanOrEqual(0.1 * Hh - 1e-9);
+  it('is at least 12 % of the canvas height at 12 m', () => {
+    expect(ONAIR_MIN_FRAC).toBe(0.12);
+    expect(boxPx('onAir', 12)).toBeGreaterThanOrEqual(0.12 * Hh - 1e-9);
   });
 
   it('is at least 14 % of the canvas height at 3 m', () => {
