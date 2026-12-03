@@ -1328,7 +1328,7 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.20, 20.30, 20.31, 20.32, 20.34_
     - _Design: Prop placement and visibility (Frame loop), D19, Data Models (`main.ts` view state)_
 
-- [ ] 26. Checkpoint: visual review of Haunted_Scenery
+- [-] 26. Checkpoint: visual review of Haunted_Scenery
   - Run `npm test` and make sure every test passes.
   - Run the existing e2e suite with `CHROME=/usr/bin/google-chrome-stable npm run e2e`. Every check that passes today
     must still pass (Requirement 2.9).
