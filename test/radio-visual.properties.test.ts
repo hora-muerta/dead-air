@@ -1,8 +1,9 @@
 // Property tests for the pure functions of radio-visual-polish (Requirement 2.10; design "Correctness Properties").
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { fmPosition } from '../src/player/dial.ts';
+import { clampLevel } from '../src/player/intensity.ts';
 import {
   exitButtons,
   exitDirection,
@@ -15,15 +16,22 @@ import { parseWorld } from '../src/engine/serialize.ts';
 import type { RadarBlip } from '../src/engine/radar.ts';
 import type { EngineEvent, Heading, Lang, Node, Vec3, World } from '../src/engine/types.ts';
 import {
+  BURST_COOLDOWN_MS,
+  BURST_MS,
   DOOR_ALPHA,
   FLICKER_DEPTH,
   FLICKER_MIN_PERIOD_MS,
   FOV_DEG,
+  GRAIN_FRAME_MS,
   GRID_M,
   HIGHLIGHT_COLOUR,
   MARK_COLOUR,
   NEAR_M,
   PAN_MS,
+  SHAKE_ATTACK_MS,
+  SHAKE_MS,
+  SHAKE_PX,
+  SHADOW_MOD,
   STILL_TRAIL_SAMPLES,
   SWAY_PERIOD_MS,
   SWAY_PX,
@@ -32,9 +40,13 @@ import {
   TRAIL_SPACING_MS,
   WALK_MS,
   blipToListenerPoint,
+  cameraShake,
   doorwayQuad,
   doorways,
+  fearDim,
+  fearParams,
   flicker,
+  grainFrame,
   idleSway,
   lightAlpha,
   lightRadius,
@@ -43,12 +55,15 @@ import {
   panDoorFade,
   panStep,
   projectPoint,
+  shadowFigure,
   shortestDelta,
+  staticBurst,
   stillTrail,
   trailAlpha,
   trailStep,
   walkStep,
   type Doorway,
+  type FearParams,
   type Light,
   type TrailPoint,
   type ViewContext,
@@ -1295,6 +1310,377 @@ describe('Property 15: Doorways cross-fade once during a Pan, and the Floor_Grid
           expect(covered(b, a)).toBe(true);
         },
       ),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 16: Fear_Params are bounded and monotone in the Fear_Level
+// **Validates: Requirements 20.8, 20.9, 20.10**
+describe('Property 16: Fear_Params are bounded and monotone in the Fear_Level', () => {
+  /** The fixed bound of every field (FearParams doc comment and the design D17 fear table). */
+  const BOUNDS: Readonly<Record<keyof FearParams, readonly [number, number]>> = {
+    fogPow: [1, 3],
+    flickerDepth: [0, 0.2],
+    flickerHz: [0, 2],
+    grainStrength: [0, 0.2],
+    staticStrength: [0, 0.2],
+    swayPeriodMs: [6000, 8000],
+    shadowChance: [0, 0.2],
+  };
+  const FIELDS = Object.keys(BOUNDS) as (keyof FearParams)[];
+  /** Any double: fractions, out of range, NaN and ±Infinity. */
+  const anyLevel = fc.oneof(fc.double(), fc.constantFrom(Number.NaN, Infinity, -Infinity, 0.5, 1.5, 2.5, 3.5, -0));
+  const inBounds = (p: Readonly<FearParams>): void => {
+    expect(Object.keys(p).sort()).toEqual([...FIELDS].sort());
+    for (const f of FIELDS) {
+      const [lo, hi] = BOUNDS[f];
+      expect(Number.isFinite(p[f])).toBe(true);
+      expect(p[f]).toBeGreaterThanOrEqual(lo);
+      expect(p[f]).toBeLessThanOrEqual(hi);
+    }
+    expect(p.flickerHz).toBeLessThanOrEqual(2);
+  };
+  /** No field falls from `a` to `b` (swayPeriodMs included: a slower breathing). */
+  const noFall = (a: Readonly<FearParams>, b: Readonly<FearParams>): void => {
+    for (const f of FIELDS) expect(b[f]).toBeGreaterThanOrEqual(a[f]);
+    expect(b.swayPeriodMs).toBeGreaterThanOrEqual(a.swayPeriodMs);
+  };
+
+  it('any level is clamped as clampLevel does, and every field is finite, frozen and within its bound', () => {
+    fc.assert(
+      fc.property(anyLevel, (x) => {
+        const p = fearParams(x);
+        const lvl = clampLevel(x);
+        expect([1, 2, 3]).toContain(lvl);
+        expect(p).toEqual(fearParams(lvl));
+        expect(Object.isFrozen(p)).toBe(true);
+        inBounds(p);
+      }),
+      RUNS,
+    );
+  });
+
+  it('for the pairs (1,2), (1,3), (2,3) no field falls as the level rises', () => {
+    fc.assert(
+      fc.property(fc.constantFrom<[number, number]>([1, 2], [1, 3], [2, 3]), ([a, b]) => {
+        noFall(fearParams(a), fearParams(b));
+      }),
+      RUNS,
+    );
+  });
+
+  it('for any two levels x <= y (finite or ±Infinity) no field falls from fearParams(x) to fearParams(y)', () => {
+    fc.assert(
+      fc.property(fc.double({ noNaN: true }), fc.double({ noNaN: true }), (u, v) => {
+        const [x, y] = u <= v ? [u, v] : [v, u];
+        noFall(fearParams(x), fearParams(y));
+      }),
+      RUNS,
+    );
+  });
+});
+// Feature: radio-visual-polish, Property 17: The fear flicker and the Film_Grain never flash
+// **Validates: Requirements 20.16**
+describe('Property 17: The fear flicker and the Film_Grain never flash', () => {
+  /** One 1 s window sampled every 10 ms, both ends included (101 samples). */
+  const WINDOW_MS = 1000;
+  const STEP_MS = 10;
+  const samplesFrom = (t0: number): number[] =>
+    Array.from({ length: WINDOW_MS / STEP_MS + 1 }, (_, k) => t0 + k * STEP_MS);
+  /** Window starts: bounded and NaN-free, so `t0 + k × 10` keeps sub-microsecond precision (ulp at 1e7 ≈ 2e-9 ms). */
+  const windowStart = fc.double({ min: 0, max: 1e7, noNaN: true });
+  /** Direction changes of a sampled curve: sign flips between consecutive non-zero steps (flat steps are ignored). */
+  const turns = (values: number[]): number => {
+    let count = 0;
+    let prev = 0;
+    for (let k = 1; k < values.length; k++) {
+      const sign = Math.sign(values[k]! - values[k - 1]!);
+      if (sign === 0) continue;
+      if (prev !== 0 && sign !== prev) count++;
+      prev = sign;
+    }
+    return count;
+  };
+  it('fearDim, sampled every 10 ms over any 1 s window, changes direction at most 2 × flickerHz times (design row 17)', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(1, 2, 3), windowStart, (level, t0) => {
+        const fp = fearParams(level);
+        const dims = samplesFrom(t0).map((t) => fearDim(fp, t));
+        expect(turns(dims), `level ${level}, window start ${t0}`).toBeLessThanOrEqual(2 * fp.flickerHz);
+        for (const d of dims) {
+          expect(d).toBeGreaterThanOrEqual(1 - fp.flickerDepth);
+          expect(d).toBeLessThanOrEqual(1);
+        }
+      }),
+      RUNS,
+    );
+  });
+  it('grainFrame takes at most three distinct values in any 1 s window (design row 17)', () => {
+    fc.assert(
+      fc.property(windowStart, (t0) => {
+        const frames = new Set(samplesFrom(t0).map(grainFrame));
+        expect(frames.size, `GRAIN_FRAME_MS ${GRAIN_FRAME_MS}, window start ${t0}`).toBeLessThanOrEqual(3);
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 18: The Static_Burst rises and falls once and respects the cooldown
+// **Validates: Requirements 20.13, 20.14, 20.16**
+describe('Property 18: The Static_Burst rises and falls once and respects the cooldown', () => {
+  /** Signs of the non-zero steps between consecutive samples (flat steps are ignored). */
+  const stepSigns = (values: number[]): number[] => {
+    const signs: number[] = [];
+    for (let k = 1; k < values.length; k++) {
+      const d = values[k]! - values[k - 1]!;
+      if (d !== 0) signs.push(Math.sign(d));
+    }
+    return signs;
+  };
+  /** How many times the sampled values change direction (rise to fall or fall to rise), flat steps ignored. */
+  const directionChanges = (values: number[]): number => {
+    const signs = stepSigns(values);
+    let changes = 0;
+    for (let k = 1; k < signs.length; k++) if (signs[k] !== signs[k - 1]) changes++;
+    return changes;
+  };
+  /** Any double, plus the edge values a clock or a subtraction can produce. */
+  const anyElapsed = fc.oneof(
+    fc.double(),
+    fc.constantFrom(Number.NaN, Infinity, -Infinity, 0, -0, BURST_MS, BURST_MS / 2),
+  );
+
+  it('staticBurst is in [0, 1] for every elapsed time and 0 outside (0, BURST_MS)', () => {
+    fc.assert(
+      fc.property(anyElapsed, (e) => {
+        const v = staticBurst(e);
+        expect(Number.isFinite(v), `elapsed ${e}`).toBe(true);
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+        if (!Number.isFinite(e) || e <= 0 || e >= BURST_MS) expect(v, `elapsed ${e}`).toBe(0);
+      }),
+      RUNS,
+    );
+  });
+
+  it('sampled across its span, one burst rises to a single peak and falls back to 0', () => {
+    // Samples from 50 ms before the start to 50 ms after the end, at a random step and phase.
+    const step = fc.double({ min: 0.5, max: 10, noNaN: true });
+    const phase = fc.double({ min: 0, max: 1, noNaN: true });
+    fc.assert(
+      fc.property(step, phase, (dt, ph) => {
+        const times: number[] = [];
+        for (let e = -50 + ph * dt; e <= BURST_MS + 50; e += dt) times.push(e);
+        const values = times.map(staticBurst);
+        const signs = stepSigns(values);
+        // One rise then one fall: all rising steps come before all falling steps, and both exist.
+        expect(signs[0], `step ${dt}`).toBe(1);
+        expect(signs[signs.length - 1], `step ${dt}`).toBe(-1);
+        expect(directionChanges(values), `step ${dt}, phase ${ph}`).toBe(1);
+        expect(values[0]).toBe(0);
+        expect(values[values.length - 1]).toBe(0);
+      }),
+      RUNS,
+    );
+  });
+
+  it('bursts started at least BURST_COOLDOWN_MS apart change direction at most twice in any 1 s window', () => {
+    /** Start times: a first start, then gaps of at least the cooldown (the exact cooldown is the worst case). */
+    const starts = fc
+      .tuple(
+        fc.double({ min: 0, max: 1e6, noNaN: true }),
+        fc.array(
+          fc.oneof(
+            fc.constant(BURST_COOLDOWN_MS),
+            fc.double({ min: BURST_COOLDOWN_MS, max: BURST_COOLDOWN_MS + 2000, noNaN: true }),
+          ),
+          { minLength: 1, maxLength: 6 },
+        ),
+      )
+      .map(([first, gaps]) => gaps.reduce((acc, g) => [...acc, acc[acc.length - 1]! + g], [first]));
+    /** The window sits around one burst: from 1 s before its start to its end, so it can straddle two bursts. */
+    const placement = fc.tuple(fc.nat(), fc.double({ min: -1000, max: BURST_MS, noNaN: true }));
+    const WINDOW_MS = 1000;
+    const STEP_MS = 1;
+    fc.assert(
+      fc.property(starts, placement, (ss, [pick, offset]) => {
+        const w = ss[pick % ss.length]! + offset;
+        // Closed window [w, w + 1000], sampled every 1 ms (1001 samples): stricter than a half-open one.
+        const values = Array.from({ length: WINDOW_MS / STEP_MS + 1 }, (_, k) => {
+          const t = w + k * STEP_MS;
+          return ss.reduce((sum, s) => sum + staticBurst(t - s), 0);
+        });
+        expect(directionChanges(values), `starts ${ss.join(', ')}; window start ${w}`).toBeLessThanOrEqual(2);
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 19: The Shadow_Figure appears only at level 3, is deterministic, and clears on a turn or step
+// **Validates: Requirements 20.11, 20.12**
+describe('Property 19: The Shadow_Figure appears only at level 3, is deterministic, and clears on a turn or step', () => {
+  /** Reference FNV-1a (32 bit) over UTF-16 code units, written from the design (D18), not imported. */
+  const fnv1a = (s: string): number => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    return h >>> 0;
+  };
+  /** The reference selection: a finite state whose hash of "nodeId|visitedCount|facing mod 360" is 0 mod SHADOW_MOD.
+   *  360 and 0 (and −0) are the same facing, so they are the same state. */
+  const facingKey = (f: number): number => (((f % 360) + 360) % 360) + 0;
+  const selected = (nodeId: string, visitedCount: number, facingDeg: number): boolean =>
+    Number.isFinite(visitedCount) &&
+    Number.isFinite(facingDeg) &&
+    fnv1a(`${nodeId}|${visitedCount + 0}|${facingKey(facingDeg)}`) % SHADOW_MOD === 0;
+
+  /** Every node id of the three Stations, so real states are drawn as well as arbitrary strings. */
+  const REAL_IDS = WORLDS.flatMap((w) => Object.keys(w.nodes));
+  const anyNodeId = fc.oneof(fc.string(), fc.constantFrom(...REAL_IDS));
+  const anyVisited = fc.nat();
+  const anyFacing = fc.oneof(fc.constantFrom(0, 90, 180, 270), fc.double());
+  /** Level 3 weighted up so the eligible branch is well sampled; also 1, 2, fractions, NaN and ±Infinity. */
+  const anyLevel = fc.oneof(
+    { arbitrary: fc.constant(3), weight: 3 },
+    { arbitrary: fc.constantFrom(1, 2, 2.5, 3.5, 4, 0, -3, Number.NaN, Infinity, -Infinity), weight: 1 },
+    { arbitrary: fc.double(), weight: 1 },
+  );
+  const isValidPlacement = (p: unknown): boolean => {
+    const { side, xFrac } = p as { side: unknown; xFrac: unknown };
+    return (
+      (side === 'left' || side === 'right') &&
+      typeof xFrac === 'number' &&
+      Number.isFinite(xFrac) &&
+      xFrac >= 0 &&
+      xFrac <= 1
+    );
+  };
+
+  it('null unless level 3 and motion on; otherwise a valid placement exactly for the hash-selected states, the same every call, without Math.random', () => {
+    const random = vi.spyOn(Math, 'random');
+    try {
+      fc.assert(
+        fc.property(anyNodeId, anyVisited, anyFacing, anyLevel, fc.boolean(), (id, n, f, lvl, motion) => {
+          const at = `node ${JSON.stringify(id)}, visited ${n}, facing ${f}, level ${lvl}, motion ${motion}`;
+          const p = shadowFigure(id, n, f, lvl, motion);
+          expect(shadowFigure(id, n, f, lvl, motion), at).toEqual(p);
+          if (lvl !== 3 || !motion) {
+            expect(p, at).toBeNull();
+            return;
+          }
+          if (selected(id, n, f)) expect(isValidPlacement(p), at).toBe(true);
+          else expect(p, at).toBeNull();
+        }),
+        RUNS,
+      );
+      expect(random).not.toHaveBeenCalled();
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it('a shown figure clears on a turn or a step to any state the hash does not also select', () => {
+    /** From a drawn state, the first visitedCount at or above it that shows the figure (about 7 tries on average). */
+    const shownState = fc
+      .tuple(anyNodeId, anyVisited, fc.constantFrom(0, 90, 180, 270))
+      .map(([id, n, f]) => {
+        let v = n;
+        while (!selected(id, v, f)) v++;
+        return { id, v, f };
+      });
+    fc.assert(
+      fc.property(shownState, anyFacing, anyNodeId, anyVisited, ({ id, v, f }, turnTo, stepTo, stepVisited) => {
+        expect(shadowFigure(id, v, f, 3, true), `node ${JSON.stringify(id)}, visited ${v}, facing ${f}`).not.toBeNull();
+        // A turn: same node, another facing (0 and 360 are the same facing, so not a turn).
+        if (!Number.isFinite(turnTo) || facingKey(turnTo) !== facingKey(f)) {
+          const at = `turn ${f} -> ${turnTo} at node ${JSON.stringify(id)}, visited ${v}`;
+          expect(shadowFigure(id, v, turnTo, 3, true) === null, at).toBe(!selected(id, v, turnTo));
+        }
+        // A step: another node (the step also changes visitedCount and may change the facing).
+        if (stepTo !== id) {
+          for (const n of [v, stepVisited]) {
+            const at = `step ${JSON.stringify(id)} -> ${JSON.stringify(stepTo)}, visited ${n}, facing ${f}`;
+            expect(shadowFigure(stepTo, n, f, 3, true) === null, at).toBe(!selected(stepTo, n, f));
+          }
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('the share of eligible states that show the figure is at most fearParams(3).shadowChance within tolerance', () => {
+    const { shadowChance } = fearParams(3);
+    // 1 / SHADOW_MOD = 1/7 ≈ 0.1429 sits 0.003 above shadowChance (0.14); a sample of 7000 states has a standard
+    // deviation of about 0.004, so 0.03 is several deviations of margin and still catches a mod 5 or a mod 6 rule.
+    const TOLERANCE = 0.03;
+    const NODES = 1750;
+    const FACINGS = [0, 90, 180, 270];
+    fc.assert(
+      fc.property(fc.string(), anyVisited, (prefix, n) => {
+        let shown = 0;
+        for (let i = 0; i < NODES; i++) {
+          for (const f of FACINGS) if (shadowFigure(`${prefix}${i}`, n, f, 3, true) !== null) shown++;
+        }
+        const share = shown / (NODES * FACINGS.length);
+        const at = `prefix ${JSON.stringify(prefix)}, visited ${n}, share ${share}`;
+        expect(share, at).toBeGreaterThan(0);
+        expect(share, at).toBeLessThanOrEqual(shadowChance + TOLERANCE);
+      }),
+      RUNS,
+    );
+  });
+});
+
+// Feature: radio-visual-polish, Property 20: The Camera_Shake is bounded and settles
+// **Validates: Requirements 20.15**
+describe('Property 20: The Camera_Shake is bounded and settles', () => {
+  /** Any double, plus the edge values a clock or a subtraction can produce. */
+  const anyElapsed = fc.oneof(
+    fc.double(),
+    fc.constantFrom(Number.NaN, Infinity, -Infinity, 0, -0, SHAKE_ATTACK_MS, SHAKE_MS, SHAKE_MS - 1e-9),
+  );
+  /** Amplitudes in [0, 12] CSS px: twice SHAKE_PX, so the bound is checked beyond the value the view uses. */
+  const anyAmp = fc.oneof(fc.double({ min: 0, max: 12, noNaN: true }), fc.constantFrom(0, SHAKE_PX, 12));
+  const magnitude = (o: { dx: number; dy: number }): number => Math.hypot(o.dx, o.dy);
+
+  it('the shake constants are a small, fixed bound that settles within 300 ms', () => {
+    expect(SHAKE_MS).toBeLessThanOrEqual(300);
+    expect(SHAKE_PX).toBeGreaterThan(0);
+    expect(SHAKE_PX).toBeLessThanOrEqual(12);
+    // "The first frames": the attack lasts at most about two 60 Hz frames.
+    expect(SHAKE_ATTACK_MS).toBeGreaterThan(0);
+    expect(SHAKE_ATTACK_MS).toBeLessThanOrEqual(34);
+  });
+
+  it('|dx| and |dy| are at most the amplitude, and the offset is 0 at or past SHAKE_MS and for a non-finite time', () => {
+    fc.assert(
+      fc.property(anyElapsed, anyAmp, (e, amp) => {
+        const o = cameraShake(e, amp);
+        expect(Number.isFinite(o.dx) && Number.isFinite(o.dy), `elapsed ${e}, amp ${amp}`).toBe(true);
+        expect(Math.abs(o.dx), `elapsed ${e}, amp ${amp}`).toBeLessThanOrEqual(amp);
+        expect(Math.abs(o.dy), `elapsed ${e}, amp ${amp}`).toBeLessThanOrEqual(amp);
+        if (!Number.isFinite(e) || e >= SHAKE_MS) {
+          expect(Math.abs(o.dx), `elapsed ${e}, amp ${amp}`).toBe(0);
+          expect(Math.abs(o.dy), `elapsed ${e}, amp ${amp}`).toBe(0);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('past the first frames the magnitude never grows with elapsed time', () => {
+    // Two times from the end of the attack to past the settle time; the direction turns, the size only shrinks.
+    const lateTime = fc.double({ min: SHAKE_ATTACK_MS, max: SHAKE_MS + 50, noNaN: true });
+    fc.assert(
+      fc.property(lateTime, lateTime, anyAmp, (a, b, amp) => {
+        const [early, late] = a <= b ? [a, b] : [b, a];
+        const mEarly = magnitude(cameraShake(early, amp));
+        const mLate = magnitude(cameraShake(late, amp));
+        // Tolerance for the rounding of cos/sin and hypot only, far below one device pixel.
+        expect(mLate, `times ${early} -> ${late}, amp ${amp}`).toBeLessThanOrEqual(mEarly + 1e-9);
+      }),
       RUNS,
     );
   });

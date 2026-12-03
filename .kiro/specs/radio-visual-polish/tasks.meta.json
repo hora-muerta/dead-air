@@ -39,6 +39,26 @@
     "24.8 Write property test for the Sound_Lights and the painter in `test/radio-visual.properties.test.ts`": {
       "status": "passed",
       "lastRunTimestamp": 1796265309524
+    },
+    "25.4 Write property test for the Fear_Params in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796281480896
+    },
+    "25.9 Write property test for the fear flicker and Film_Grain Flash limit in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796321891815
+    },
+    "25.10 Write property test for the Static_Burst in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796318034691
+    },
+    "25.11 Write property test for the Camera_Shake in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796318327604
+    },
+    "25.13 Write property test for the Shadow_Figure in `test/radio-visual.properties.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796319117084
     }
   },
   "executionHistory": {
@@ -488,6 +508,210 @@
         "executionId": "d0212bc3-979e-49c2-95ca-03132cf9c355",
         "chatSessionId": "sess_419c6836-d67a-4dd4-b149-a3e6858a2af2",
         "timestamp": 1796268502918
+      }
+    ],
+    "25.1 Add the Prop_Table module `src/player/props.ts`": [
+      {
+        "executionId": "fab691f1-3908-4987-bccb-7fc6540d0f3b",
+        "chatSessionId": "sess_f98fe78b-8760-42ad-925e-78a77e2cbbfb",
+        "timestamp": 1796279844833
+      },
+      {
+        "executionId": "fab691f1-3908-4987-bccb-7fc6540d0f3b",
+        "chatSessionId": "sess_f98fe78b-8760-42ad-925e-78a77e2cbbfb",
+        "timestamp": 1796280306912
+      }
+    ],
+    "25.2 Write the Prop_Table coverage unit test in `test/radio-visual.units.test.ts`": [
+      {
+        "executionId": "62cb6888-41fd-4566-805b-e8a9ee2842d3",
+        "chatSessionId": "sess_a7ec8a3a-1f76-4996-add4-fc1ad29a393d",
+        "timestamp": 1796280543408
+      },
+      {
+        "executionId": "62cb6888-41fd-4566-805b-e8a9ee2842d3",
+        "chatSessionId": "sess_a7ec8a3a-1f76-4996-add4-fc1ad29a393d",
+        "timestamp": 1796281002924
+      }
+    ],
+    "25.3 Add `fearParams`, `fog` and the Haunted_Scenery constants to `src/player/visualizer.ts`": [
+      {
+        "executionId": "da8add6f-7315-4198-b50a-f053c62e2326",
+        "chatSessionId": "sess_fd6e66b8-0866-41bd-874d-b1d7e6e65414",
+        "timestamp": 1796281113993
+      },
+      {
+        "executionId": "da8add6f-7315-4198-b50a-f053c62e2326",
+        "chatSessionId": "sess_fd6e66b8-0866-41bd-874d-b1d7e6e65414",
+        "timestamp": 1796281347177
+      }
+    ],
+    "25.4 Write property test for the Fear_Params in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "60c63f5e-abd0-44de-8d1a-37e072a87d4d",
+        "chatSessionId": "sess_16855683-b4f3-4009-8c10-1dfa449fe980",
+        "timestamp": 1796281420279
+      },
+      {
+        "executionId": "60c63f5e-abd0-44de-8d1a-37e072a87d4d",
+        "chatSessionId": "sess_16855683-b4f3-4009-8c10-1dfa449fe980",
+        "timestamp": 1796281530866
+      }
+    ],
+    "25.5 Add the Room_Shell, Doorway_Openings and Depth_Fog to `paintView` in `src/player/visualizer.ts`": [
+      {
+        "executionId": "01fa9f1a-c63f-43da-ab0f-3099cd82c71c",
+        "chatSessionId": "sess_a791ff4b-8f16-4a1a-85bf-d85e53ab8488",
+        "timestamp": 1796281590782
+      },
+      {
+        "executionId": "01fa9f1a-c63f-43da-ab0f-3099cd82c71c",
+        "chatSessionId": "sess_a791ff4b-8f16-4a1a-85bf-d85e53ab8488",
+        "timestamp": 1796282278411
+      }
+    ],
+    "25.6 Add the Flashlight_Cone to `src/player/visualizer.ts` and apply it in `paintView`": [
+      {
+        "executionId": "98bc0adb-b138-46ab-9af2-410da9b49f53",
+        "chatSessionId": "sess_aac08a73-3792-49c4-bad4-d9ce6e5bc453",
+        "timestamp": 1796282356133
+      },
+      {
+        "executionId": "98bc0adb-b138-46ab-9af2-410da9b49f53",
+        "chatSessionId": "sess_aac08a73-3792-49c4-bad4-d9ce6e5bc453",
+        "timestamp": 1796282659612
+      }
+    ],
+    "25.7 Paint the Props from the Prop_Table in `paintView` (`src/player/visualizer.ts`)": [
+      {
+        "executionId": "8eac7f49-b4e8-439d-b138-4dc1cb5816a2",
+        "chatSessionId": "sess_e0296117-9636-4f58-a183-f25021fa6fb0",
+        "timestamp": 1796282719761
+      },
+      {
+        "executionId": "8eac7f49-b4e8-439d-b138-4dc1cb5816a2",
+        "chatSessionId": "sess_e0296117-9636-4f58-a183-f25021fa6fb0",
+        "timestamp": 1796283259203
+      }
+    ],
+    "25.8 Add the Film_Grain, Radio_Static, Static_Burst and Camera_Shake to `src/player/visualizer.ts`": [
+      {
+        "executionId": "94121afa-90a6-40d9-b1e0-26c23e75467a",
+        "chatSessionId": "sess_38283a6a-cf95-48e2-9157-320a8723b94b",
+        "timestamp": 1796317379127
+      },
+      {
+        "executionId": "94121afa-90a6-40d9-b1e0-26c23e75467a",
+        "chatSessionId": "sess_38283a6a-cf95-48e2-9157-320a8723b94b",
+        "timestamp": 1796317654447
+      }
+    ],
+    "25.9 Write property test for the fear flicker and Film_Grain Flash limit in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "97ce3ccc-10d4-4a36-bad7-9f2729e8afd6",
+        "chatSessionId": "sess_19260f91-8aa7-4c6a-a29d-8f6e4299213f",
+        "timestamp": 1796317722442
+      },
+      {
+        "executionId": "5a42d062-aa46-406b-95d2-166eb3c5cb6a",
+        "chatSessionId": "sess_558a8a54-2527-4229-b0b6-69844e31df99",
+        "timestamp": 1796317934638
+      },
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796321671749
+      },
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796322029978
+      }
+    ],
+    "25.10 Write property test for the Static_Burst in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "5a42d062-aa46-406b-95d2-166eb3c5cb6a",
+        "chatSessionId": "sess_558a8a54-2527-4229-b0b6-69844e31df99",
+        "timestamp": 1796317934728
+      },
+      {
+        "executionId": "5a42d062-aa46-406b-95d2-166eb3c5cb6a",
+        "chatSessionId": "sess_558a8a54-2527-4229-b0b6-69844e31df99",
+        "timestamp": 1796318187060
+      }
+    ],
+    "25.11 Write property test for the Camera_Shake in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "80faebc7-3f78-4d0a-9527-d405213a44b5",
+        "chatSessionId": "sess_c89ea44a-ab97-426d-bbf9-8cf31df89627",
+        "timestamp": 1796318242727
+      },
+      {
+        "executionId": "80faebc7-3f78-4d0a-9527-d405213a44b5",
+        "chatSessionId": "sess_c89ea44a-ab97-426d-bbf9-8cf31df89627",
+        "timestamp": 1796318447868
+      }
+    ],
+    "25.12 Add the Shadow_Figure to `src/player/visualizer.ts` and draw it in `paintView`": [
+      {
+        "executionId": "6e96c4a9-647c-412d-91be-3e652745152a",
+        "chatSessionId": "sess_018b4aa3-4877-4c81-867b-b6537b4b602f",
+        "timestamp": 1796318527241
+      },
+      {
+        "executionId": "6e96c4a9-647c-412d-91be-3e652745152a",
+        "chatSessionId": "sess_018b4aa3-4877-4c81-867b-b6537b4b602f",
+        "timestamp": 1796318840969
+      }
+    ],
+    "25.13 Write property test for the Shadow_Figure in `test/radio-visual.properties.test.ts`": [
+      {
+        "executionId": "2ad1e5fe-3bb6-4fd0-b853-c5a8ea190542",
+        "chatSessionId": "sess_8bd858d0-411c-44f9-ab55-9262b9a7f350",
+        "timestamp": 1796318911602
+      },
+      {
+        "executionId": "2ad1e5fe-3bb6-4fd0-b853-c5a8ea190542",
+        "chatSessionId": "sess_8bd858d0-411c-44f9-ab55-9262b9a7f350",
+        "timestamp": 1796319150768
+      }
+    ],
+    "25.14 Write unit tests for the Haunted_Scenery drawing and helpers in `test/radio-visual.units.test.ts`": [
+      {
+        "executionId": "a074ba69-5e8a-47bf-9eae-fa5449e89f2d",
+        "chatSessionId": "sess_0cbe7e1f-065c-43b6-8018-e6810ffb8c14",
+        "timestamp": 1796319204450
+      },
+      {
+        "executionId": "a074ba69-5e8a-47bf-9eae-fa5449e89f2d",
+        "chatSessionId": "sess_0cbe7e1f-065c-43b6-8018-e6810ffb8c14",
+        "timestamp": 1796319732431
+      }
+    ],
+    "25.15 Wire the Haunted_Scenery into `src/player/main.ts`": [
+      {
+        "executionId": "9fbd195d-af4e-4895-8012-f8ff83003f92",
+        "chatSessionId": "sess_e2c8250c-f73d-4f4c-a8b9-f08914a58314",
+        "timestamp": 1796319784564
+      },
+      {
+        "executionId": "9fbd195d-af4e-4895-8012-f8ff83003f92",
+        "chatSessionId": "sess_e2c8250c-f73d-4f4c-a8b9-f08914a58314",
+        "timestamp": 1796320089125
+      }
+    ],
+    "26. Checkpoint: visual review of Haunted_Scenery": [
+      {
+        "executionId": "afe3fb76-dbc8-4493-8c58-bcd149cba47d",
+        "chatSessionId": "sess_5c8ab200-1c9d-4bb7-897d-8630a5d1d9a9",
+        "timestamp": 1796320260051
+      }
+    ],
+    "25. Haunted_Scenery (Requirement 20)": [
+      {
+        "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
+        "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
+        "timestamp": 1796322030056
       }
     ]
   }

@@ -38,8 +38,8 @@ baseline item it closes and which requirements it serves.
 
 | D15 | Room_Shell and Depth_Fog (Requirement 20.1, 20.2) | The First_Person_View draws a synthetic room: a floor (the Floor_Grid of 19.3), two side walls at `WALL_M` (1.8 m), a ceiling at `CEIL_M` (2.4 m above the floor plane), and a back wall at `BACK_WALL_M` (`DOOR_AHEAD_M` = 5 m). The Doorway_Frames of 19.5 are drawn as Doorway_Openings: the wall segments behind a frame are cut, so the opening is a hole in the wall rather than a free-standing outline. Depth_Fog multiplies every element's alpha by `fog(depth, level) = (1 − depth / GRID_FAR_M) ^ fogPow(level)`, clamped to [0, 1], so brightness never rises with depth. | 20.1, 20.2 |
 | D16 | Prop_Table in a new `src/player/props.ts` (Requirement 20.3, 20.4) | A pure player-side module maps a `soundRef` to a Prop_Kind. It covers every `soundRef` in the three story files (re-grepped, see the Prop_Table); an unknown `soundRef` gives the Fallback_Prop (the 19.8 Sound_Light). `amb/*` sources map to an environment effect; `amb/stairwell_breath` maps to the stairs kind (requirements "Resolved during analysis" item 24). `src/player/props.ts` is a new player logic module, engine-owner work; the team-boundaries grant of Requirement 1 already lets this spec edit `visualizer.ts`, `main.ts` and `public/*.svg`, and a new `src/player/*.ts` module is engine-owner work that needs no new permission. | 20.3, 20.4, 20.5 |
-| D17 | Fear_Params as a pure function of the Fear_Level (Requirement 20.8 to 20.10) | `fearParams(level)` in `visualizer.ts` clamps the level with `clampLevel` (1..3) and returns a frozen record: `fogPow`, `flickerDepth`, `flickerHz`, `grainStrength`, `staticStrength`, `swayPeriodMs` and `shadowChance`. Every field is bounded and monotone in the level (the fear table). `flickerHz` is 0, 1 and 2 at levels 1, 2 and 3, a margin below the 3-per-second Flash limit; `swayPeriodMs` rises (6000, 7000, 8000 ms) so the breathing slows; `shadowChance` is 0, 0 and a small value. Kept in `visualizer.ts` rather than a new module, to hold the new-file count at one (`props.ts`). | 20.8, 20.9, 20.10 |
-| D18 | Flash, Static_Burst, Camera_Shake and the Shadow_Figure (Requirement 20.11 to 20.17) | Pure, clock-as-argument helpers in `visualizer.ts`: `filmGrain`/`radioStatic` re-roll their frame at most every `GRAIN_FRAME_MS` (400 ms, ≤ 2.5/s); `staticBurst(elapsedMs)` is one rise-and-fall over `BURST_MS` (300 ms), gated in `main.ts` by a cooldown of `BURST_COOLDOWN_MS` (1000 ms); `cameraShake(elapsedMs, amp)` is a bounded one-shot that decays to 0 by `SHAKE_MS` (300 ms), amplitude ≤ `SHAKE_PX` (6 CSS px); `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returns a silhouette placement or null, decided by an FNV-1a hash of the state (no `Math.random`), only at level 3 with motion on, never over a Doorway_Opening, gone on the next `facingDeg` or `nodeId` change. A unit-test helper `shadowStates(world)` lists the states that show it, so checkpoint 26 is reproducible. Under Reduced_Motion `main.ts` passes no burst, no shake, no grain animation and no figure (20.17). | 20.11 to 20.17 |
+| D17 | Fear_Params as a pure function of the Fear_Level (Requirement 20.8 to 20.10) | `fearParams(level)` in `visualizer.ts` clamps the level with `clampLevel` (1..3) and returns a frozen record: `fogPow`, `flickerDepth`, `flickerHz`, `grainStrength`, `staticStrength`, `swayPeriodMs` and `shadowChance`. Every field is bounded and monotone in the level (the fear table). `flickerHz` is 0, 1 and 2 at levels 1, 2 and 3, a margin below the 3-per-second Flash limit; `swayPeriodMs` rises (6000, 7000, 8000 ms) so the breathing slows; `shadowChance` is 0, 0 and a small value. The fear flicker is the pure `fearDim(fp, tMs)` in `visualizer.ts`, a smooth cosine dimming in [1 − `flickerDepth`, 1] at `flickerHz`; `main.ts` multiplies the drawn Sound_Light and Prop alphas by it each motion frame, and `paintView` does not read `flickerDepth` or `flickerHz`. Kept in `visualizer.ts` rather than a new module, to hold the new-file count at one (`props.ts`). | 20.8, 20.9, 20.10 |
+| D18 | Flash, Static_Burst, Camera_Shake and the Shadow_Figure (Requirement 20.11 to 20.17) | Pure, clock-as-argument helpers in `visualizer.ts`: `filmGrain`/`radioStatic` re-roll their frame at most every `GRAIN_FRAME_MS` (500 ms: at most 3 distinct frames, so at most 2 changes, in any closed 1 s window); `staticBurst(elapsedMs)` is one rise-and-fall over `BURST_MS` (300 ms), gated in `main.ts` by a cooldown of `BURST_COOLDOWN_MS` (1000 ms); `cameraShake(elapsedMs, amp)` is a bounded one-shot that decays to 0 by `SHAKE_MS` (300 ms), amplitude ≤ `SHAKE_PX` (6 CSS px); `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returns a silhouette placement or null, decided by an FNV-1a hash of the state (no `Math.random`), only at level 3 with motion on, never over a Doorway_Opening, gone on the next `facingDeg` or `nodeId` change. A unit-test helper `shadowStates(world)` lists the states that show it, so checkpoint 26 is reproducible. Under Reduced_Motion `main.ts` passes no burst, no shake, no grain animation and no figure (20.17). | 20.11 to 20.17 |
 
 Open Questions 3 (credits shortcut) and 4 (Spanish credit line) of `requirements.md` stay untouched: this design adds no
 key and keeps the Credit_Line in English. Open Question 5 (blip elevation) is resolved by D11: the View_Projection
@@ -1100,11 +1100,11 @@ from `story/*.json`:
 | `sfx/slow_breath`, `sfx/heavy_breath` | `breath` | a low, wide dim haze (no solid object) | the haze swells and shrinks slowly (≥ 1.5 s) | a still haze | tower |
 | `amb/stairwell_breath` | `stairs` (structural) | a descending stairwell: receding step lines going down into black, with a faint breath haze | the haze breathes slowly | still steps and haze | tower |
 | `sfx/footsteps_stop`, `sfx/footsteps_walk`, `sfx/shuffle_behind` | `footsteps` | a short line of faint footfall marks on the floor | the marks fade in and out in sequence (≥ 1 s) | still marks | tower |
-| `amb/rain_street` | `rain` (environment) | thin diagonal rain streaks over the far part of the view | the streaks drift slowly (frame change ≥ 400 ms) | a still streak texture | tower |
+| `amb/rain_street` | `rain` (environment) | thin diagonal rain streaks over the far part of the view | the streaks drift slowly (frame change ≥ 500 ms) | a still streak texture | tower |
 | `sfx/music_box`, `sfx/carousel_bells` | `carousel` | a carousel: a ring with a few horse silhouettes under a striped canopy | the horses turn slowly around the ring (orbit ≥ 8 s) | a still carousel | maze |
 | `sfx/mirror_whisper` | `mirror` | tall mirror panels with a faint second light inside them | the second light drifts slowly | a still second light | maze |
 | `sfx/gate_chain` | `gate` | a gate of vertical bars with a hanging chain loop | the chain sways slightly (≥ 1.5 s) | a still gate | maze |
-| `amb/fair_wind` | `wind` (environment) | a slow drifting dark haze across the view | a slow horizontal drift (frame change ≥ 400 ms) | a still haze | maze |
+| `amb/fair_wind` | `wind` (environment) | a slow drifting dark haze across the view | a slow horizontal drift (frame change ≥ 500 ms) | a still haze | maze |
 | `sfx/phone_ring`, `sfx/phone_line` | `phone` | a desk phone shape (the ringing one shakes) | the ringing phone shakes in a bounded, decaying wobble; the line one is still | a still phone | booth |
 | `sfx/on_air_hum` | `onAir` (Danger_Accent) | the red ON AIR lamp, a boxed bar in the Danger_Accent | a slow brightness breathe, no flash | a still red lamp | booth |
 | `sfx/tape_reels` | `tape` | two turning tape reels | the reels turn slowly (≥ 1.5 s per revolution look) | still reels | booth |
@@ -1116,7 +1116,8 @@ Every Prop is drawn at its source's Listener_Space point (from `blipToListenerPo
 player is not drawn (20.5), and its alpha passes through Depth_Fog and the Flashlight_Cone. Props that look like exits
 (`stairs`, `elevator`, `door`) get no Exit_Button and are not Doorway_Openings, because they come from sound sources,
 not exits (requirements "Resolved during analysis" item 23; Open Question 11). Every Prop animation is a smooth cycle
-of 1 s or more, or a frame swap no faster than every 400 ms, so no Prop flashes (20.16). Only `onAir` uses the
+of 1 s or more, or a frame swap no faster than every 500 ms (at most 3 distinct frames, 2 changes, in any closed 1 s
+window), so no Prop flashes (20.16). Only `onAir` uses the
 Danger_Accent (20.6).
 
 **Fear_Params table (20.8, 20.9; D17).** `fearParams(level)` after `clampLevel`:
@@ -1133,12 +1134,13 @@ Danger_Accent (20.6).
 
 Every field is bounded and monotone in the level (no field falls as the level rises, and `swayPeriodMs` does not fall,
 a slower breathing). A non-integer, out-of-range or non-finite level is clamped to 1..3 by `clampLevel` (20.10). The
-record is frozen.
+record is frozen. The fear flicker is `fearDim(fp, tMs) = 1 − flickerDepth × (0.5 − 0.5·cos(2π·flickerHz·t))`, which
+`main.ts` applies to the drawn light alphas on motion frames only; `paintView` does not read the two flicker fields.
 
 **Film_Grain and Radio_Static (20.16; D18).** `filmGrain(frameIndex, strength)` and `radioStatic(strength)` draw a
 speckle wash and a flat noise tint at the given alpha. The grain frame index advances at most once per
-`GRAIN_FRAME_MS` (400 ms), so the grain changes no more than 2.5 times a second, below the 3-per-second Flash limit
-(20.16). Radio_Static is a steady tint whose strength changes only with the Fear_Level and the Static_Burst, never
+`GRAIN_FRAME_MS` (500 ms), so `grainFrame` takes at most 3 distinct values in any closed 1 s window and the grain
+changes at most 2 times a second, below the 3-per-second Flash limit (20.16). Radio_Static is a steady tint whose strength changes only with the Fear_Level and the Static_Burst, never
 per frame. Both are drawn over the whole view, through the Flashlight_Cone so the lit centre stays legible.
 
 **Static_Burst and Camera_Shake (20.13 to 20.15; D18).** `staticBurst(elapsedMs)` returns an extra static strength in
@@ -1173,7 +1175,8 @@ with `cue` `locked` or `gesture_fail`) and `isScare` (a `bulletin` event, or a `
 or to a node of higher `intensity` than the node before the step, compared with the `viewNodeId` the view held). When
 either is true and Reduced_Motion is off and `now − burstLastMs ≥ BURST_COOLDOWN_MS`, it sets `burstStartMs = now`,
 `burstLastMs = now` and `shakeStartMs = now`. Each frame with motion on reads `fp = fearParams(s.intensity)`, uses
-`fp.swayPeriodMs` for the Idle_Sway, `fp.flickerDepth`/`fp.flickerHz` for the fear flicker, `fp.fogPow` for the fog,
+`fp.swayPeriodMs` for the Idle_Sway, `fearDim(fp, now)` (from `fp.flickerDepth`/`fp.flickerHz`) for the fear flicker
+on the drawn light alphas, `fp.fogPow` for the fog,
 `fp.grainStrength`/`fp.staticStrength` for the grain and static (plus `staticBurst(now − burstStartMs)`),
 `cameraShake(now − shakeStartMs, SHAKE_PX × dpr)` added to the sway, and `shadowFigure(s.nodeId, s.visited.length,
 s.facingDeg, s.intensity, true)`. It still makes one `soundRadar` call per frame and reuses its Blips for the Props and
@@ -1695,7 +1698,7 @@ import { propFor, type PropKind } from './props.ts';
 
 export const CEIL_M = 2.4, BACK_WALL_M = 5;      // D15; WALL_M, DOOR_AHEAD_M, GRID_HALF_M already exported
 export const CONE_DEG = 70, CONE_AMBIENT = 0.08; // D17: Flashlight_Cone half-angle and ambient floor
-export const GRAIN_FRAME_MS = 400, BURST_MS = 300, BURST_COOLDOWN_MS = 1000, SHAKE_MS = 300, SHAKE_PX = 6;
+export const GRAIN_FRAME_MS = 500, BURST_MS = 300, BURST_COOLDOWN_MS = 1000, SHAKE_MS = 300, SHAKE_PX = 6;
 export const DANGER_ACCENT = '#7a1f14';          // the one dark red, danger only (20.6)
 
 export interface FearParams {
@@ -1705,13 +1708,17 @@ export interface FearParams {
 /** Pure function of the Fear_Level (20.8 to 20.10): clampLevel(level), then the frozen fear table. Bounded and
  *  monotone in the level; swayPeriodMs non-decreasing (slower breathing). A non-finite or out-of-range level clamps. */
 export function fearParams(level: number): Readonly<FearParams>;
+/** The fear flicker: 1 − flickerDepth × (0.5 − 0.5·cos(2π·flickerHz·t)), in [1 − flickerDepth, 1]; 1 when flickerHz is
+ *  not positive and for a non-finite input. main.ts multiplies the drawn light alphas by it (20.8, 20.16). */
+export function fearDim(fp: Readonly<FearParams>, tMs: number): number;
 
 /** Depth_Fog multiplier in [0, 1], never rising with depth (20.2). */
 export function fog(depthM: number, fogPow: number): number;
 /** Flashlight_Cone multiplier in [CONE_AMBIENT, 1] for a screen point, falling with its angle from the cone axis (20.7). */
 export function coneFactor(sx: number, sy: number, view: ViewParams): number;
 
-/** Film_Grain frame index for a time, advancing at most once per GRAIN_FRAME_MS, so the grain changes ≤ 2.5/s (20.16). */
+/** Film_Grain frame index for a time, advancing at most once per GRAIN_FRAME_MS (500 ms): at most 3 distinct values,
+ *  so at most 2 changes, in any closed 1 s window (20.16). */
 export function grainFrame(tMs: number): number;
 /** One rise-and-fall extra static strength in [0, 1] over BURST_MS; 0 outside [0, BURST_MS] and for a non-finite input (20.13). */
 export function staticBurst(elapsedMs: number): number;
@@ -1957,9 +1964,10 @@ non-decreasing, a slower breathing), and `flickerHz` is at most 2, below the Fla
 
 ### Property 17: The fear flicker and the Film_Grain never flash
 
-*For all* Fear_Levels and times, the fear flicker brightness, sampled every 10 ms over any 1 second window, changes
-direction at most as many times as `2 × flickerHz` (at most 4 at level 3, so at most two full cycles), and
-`grainFrame`, sampled over any 1 second window, takes at most three distinct values, so neither the flicker nor the
+*For all* Fear_Levels and times, the fear flicker `fearDim(fearParams(level), t)`, sampled every 10 ms over any closed
+1 second window, stays in [1 − `flickerDepth`, 1] and changes direction at most `2 × flickerHz` times (at most 4 at
+level 3, so at most two full cycles), and `grainFrame`, sampled every 10 ms over any closed 1 second window, takes at
+most three distinct values (at most 2 changes, with `GRAIN_FRAME_MS` = 500), so neither the flicker nor the
 Film_Grain changes luminance more than three times in any 1 second window.
 
 **Validates: Requirements 20.16**
@@ -2054,7 +2062,7 @@ each tagged with a comment:
 | 14 | Blips along one random direction with increasing distance, random gains; random `ViewScene`s (sometimes with `doorFade` and `oldDoorways`, D14) through a recording fake `RadarContext` | radius and `lightAlpha` non-increasing in distance, `lightAlpha` non-decreasing in gain; every alpha in [0,1]; same calls on a repeat |
 | 15 | Pan elapsed times from `fc.double` in [−100, PAN_MS + 100] plus any double, turns of ±90, random old and new doorway lists, `placeAlpha` in [0, 1]; view sizes in [50, 2000], yaw offsets in [−180, 180], sways within `SWAY_PX` | `panDoorFade` in [0,1] with sum 1; at most one change of direction per share over sorted times; drawn alphas in [0,1], frames ≤ `DOOR_ALPHA`; grid segments at `d` and `d ± 90` match within 1e-6 (relative) with equal alphas |
 | 16 | any `fc.double` as the level (fractions, out of range, `NaN`, `±Infinity`), and the pairs (1,2), (1,3), (2,3) | `fearParams` clamps the level; every field within its bound; no field falls as the level rises; `swayPeriodMs` non-decreasing; `flickerHz` ≤ 2 |
-| 17 | Fear_Levels from `fc.constantFrom(1, 2, 3)`, a random 1 s window start from `fc.double`, the fear flicker sampled every 10 ms; `grainFrame` over the window | flicker direction changes ≤ `2 × flickerHz`; `grainFrame` takes ≤ 3 distinct values in the window |
+| 17 | Fear_Levels from `fc.constantFrom(1, 2, 3)`, a random closed 1 s window start from `fc.double` (0 to 1e7 ms), `fearDim(fearParams(level), t)` and `grainFrame(t)` sampled every 10 ms over the window | `fearDim` in [1 − `flickerDepth`, 1] with direction changes ≤ `2 × flickerHz`; `grainFrame` takes ≤ 3 distinct values in the window |
 | 18 | elapsed times from `fc.double` including negative, `NaN`, `Infinity`; sequences of start times ≥ `BURST_COOLDOWN_MS` apart | `staticBurst` in [0, 1], 0 outside [0, `BURST_MS`], one peak inside; summed bursts change direction ≤ 2 per 1 s window |
 | 19 | `nodeId` (`fc.string`), `visitedCount` (`fc.nat`), `facingDeg` from `fc.constantFrom(0, 90, 180, 270)` plus any double, levels, motion flags | `null` unless level 3 and motion on; same args → same result; a different `facingDeg`/`nodeId` not also selected → `null`; selected share ≤ `shadowChance` + tolerance |
 | 20 | elapsed times from `fc.double` including negative, `NaN`, `Infinity`; amplitudes in [0, 12] | `|dx|, |dy| ≤ amp`; 0 at or past `SHAKE_MS` and for non-finite; magnitude does not grow after the first frames |

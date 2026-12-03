@@ -3,8 +3,10 @@
 // so the module imports in Node. No DOM lookups, no clock, no randomness. The frame loop lives in main.ts.
 // The First_Person_View pure functions (radio-visual-polish Requirement 19, D11, D12) follow the radar painter.
 import type { RadarBlip } from '../engine/radar.ts';
-import type { Node, Vec3 } from '../engine/types.ts';
+import type { Node, Vec3, World } from '../engine/types.ts';
 import { exitDirection, type ExitDir, type KnownExits } from './exits.ts';
+import { clampLevel } from './intensity.ts';
+import type { PropKind } from './props.ts';
 
 /** One drawn mark on the unit radar: centre (0,0), radius 1, +x right, +y down (screen axes). */
 export interface Mark { id: string; x: number; y: number; alpha: number }
@@ -480,6 +482,25 @@ export interface ViewScene {
    *  facing) at `fade` (panDoorFade's oldAlpha), so nothing vanishes at the first frame of a turn (design D14).
    *  Optional; missing means no old set. */
   oldDoorways?: { doorways: readonly Doorway[]; yawOffsetDeg: number; fade: number };
+  /** The Fear_Params of the Fear_Level (Requirement 20.8, design D17). When present, the painter draws the Room_Shell
+   *  with its Doorway_Openings, multiplies every depth-placed alpha by fog(meanDepth, fear.fogPow) (20.1, 20.2) and
+   *  every element's alpha by the Flashlight_Cone factor at its screen position (20.7).
+   *  Optional; omitted (or not an object) → the empty Requirement 19 room, drawn exactly as before. */
+  fear?: Readonly<FearParams>;
+  /** Light id (Blip id) → Prop_Kind, built in main.ts from propFor(blip.soundRef).kind (Requirement 20.3, D16). A
+   *  light whose id maps to a drawn kind is painted as that Prop at its projected point, animated at `flickerAt`
+   *  (null → the still Reduced_Motion form). Optional; omitted, a missing id or 'fallback' → the 19.8 Sound_Light. */
+  props?: ReadonlyMap<string, PropKind>;
+  /** Film_Grain frame index, from grainFrame(now) (20.16, D18). Drawn only with `fear`. Optional; omitted or
+   *  non-finite (Reduced_Motion) → the still frame 0. */
+  grainFrameIndex?: number;
+  /** Extra Radio_Static strength from staticBurst(now − burstStartMs), in [0, 1] (20.13). Drawn only with `fear`, as a
+   *  DANGER_ACCENT tint over the steady static. Optional; omitted or non-finite → 0, clamped to [0, 1]. */
+  staticBurstStrength?: number;
+  /** The Shadow_Figure placement from shadowFigure(…) (20.11, D18). Drawn only with `fear`, after the Radio_Static and
+   *  Film_Grain, and not at all when its side holds a Doorway_Opening of `doorways` or `oldDoorways` (shadowBlocked).
+   *  Optional; omitted, null or not a valid placement → no figure. */
+  shadow?: ShadowPlacement | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -508,12 +529,17 @@ const DOOR_GLOW_WIDTH = 4;
 const DOOR_GLOW_SHARE = 0.25;
 const ARROW_WIDTH = 1.5;
 
-/** Strokes one floor segment from (x0, z0) to (x1, z1) at an alpha that falls with its mean depth. */
-function gridSegment(g: ViewContext, view: ViewParams, x0: number, z0: number, x1: number, z1: number): void {
-  const a = projectPoint({ x: x0, y: -EYE_HEIGHT_M, z: z0 }, view);
-  const b = projectPoint({ x: x1, y: -EYE_HEIGHT_M, z: z1 }, view);
+/** Strokes one Listener_Space segment from p to q at base × fog(meanDepth, fogPow), clamped to [0, 1]. A segment with
+ *  an end that does not project (behind the player or closer than NEAR_M) is skipped, and so is a zero alpha. With
+ *  fogPow 1 this is the linear Floor_Grid falloff of 19.3: base × (1 − meanDepth / GRID_FAR_M). With `lit` (the
+ *  Haunted_Scenery) the alpha is also multiplied by the Flashlight_Cone factor at the segment's screen midpoint. */
+function fogSegment(g: ViewContext, view: ViewParams, p: Vec3, q: Vec3, base: number, fogPow: number, lit = false): void {
+  if (!(base > 0)) return;
+  const a = projectPoint(p, view);
+  const b = projectPoint(q, view);
   if (!a || !b) return;
-  const alpha = clamp01(GRID_ALPHA * (1 - (a.depth + b.depth) / 2 / GRID_FAR_M));
+  const cone = lit ? coneFactor((a.x + b.x) / 2, (a.y + b.y) / 2, view) : 1;
+  const alpha = clamp01(base * fog((a.depth + b.depth) / 2, fogPow) * cone);
   if (alpha === 0) return;
   g.globalAlpha = alpha;
   g.beginPath();
@@ -522,9 +548,111 @@ function gridSegment(g: ViewContext, view: ViewParams, x0: number, z0: number, x
   g.stroke();
 }
 
+/** Room_Shell alphas at depth 0 (20.1): the walls a little below the Floor_Grid, so the floor stays the main
+ *  reference, and the ceiling fainter still (design "Room_Shell geometry"). Depth_Fog and the Pan share multiply them. */
+export const WALL_ALPHA = 0.55;
+export const CEIL_ALPHA = 0.3;
+
+/** A rectangle in a wall's own (u, v) plane coordinates; a Doorway_Opening cut. */
+interface WallRect { u0: number; u1: number; v0: number; v1: number }
+
+/** The cut positions of [a, b] in GRID_M cells counted from a: a, a + 1, … (strictly below b), then b. */
+function cellCuts(a: number, b: number): number[] {
+  const out = [a];
+  for (let k = 1; a + k * GRID_M < b - 1e-9; k++) out.push(a + k * GRID_M);
+  out.push(b);
+  return out;
+}
+
+/** The cut positions of [a, b] at every whole multiple of GRID_M strictly inside, plus both ends (symmetric cells). */
+function gridCuts(a: number, b: number): number[] {
+  const out = [a];
+  for (let k = Math.floor(a / GRID_M) + 1; k * GRID_M < b - 1e-9; k++) if (k * GRID_M > a + 1e-9) out.push(k * GRID_M);
+  out.push(b);
+  return out;
+}
+
+/** The parts of [u0, u1] on the line v = `at` that lie outside every opening whose v span holds `at` (edges
+ *  included, so the frame stroke replaces the wall line on an opening edge). */
+function outsideOpenings(u0: number, u1: number, at: number, holes: readonly WallRect[], across: boolean): [number, number][] {
+  let parts: [number, number][] = [[u0, u1]];
+  for (const h of holes) {
+    const [lo, hi, vlo, vhi] = across ? [h.v0, h.v1, h.u0, h.u1] : [h.u0, h.u1, h.v0, h.v1];
+    if (!(at >= vlo && at <= vhi)) continue;
+    const next: [number, number][] = [];
+    for (const [a, b] of parts) {
+      if (b <= lo || a >= hi) {
+        next.push([a, b]);
+        continue;
+      }
+      if (lo > a) next.push([a, lo]);
+      if (hi < b) next.push([hi, b]);
+    }
+    parts = next;
+  }
+  return parts;
+}
+
+/** Strokes one flat wall as lines cut into cells: lines of constant v (along u) and lines of constant u (along v),
+ *  each piece projected end to end with its own Depth_Fog; the parts inside a Doorway_Opening are skipped. */
+function drawWall(
+  g: ViewContext, view: ViewParams, at: (u: number, v: number) => Vec3,
+  us: readonly number[], vs: readonly number[], holes: readonly WallRect[], base: number, fogPow: number,
+): void {
+  for (const v of vs) {
+    for (let i = 0; i + 1 < us.length; i++) {
+      for (const [a, b] of outsideOpenings(us[i] as number, us[i + 1] as number, v, holes, false)) {
+        fogSegment(g, view, at(a, v), at(b, v), base, fogPow, true);
+      }
+    }
+  }
+  for (const u of us) {
+    for (let i = 0; i + 1 < vs.length; i++) {
+      for (const [a, b] of outsideOpenings(vs[i] as number, vs[i + 1] as number, u, holes, true)) {
+        fogSegment(g, view, at(u, a), at(u, b), base, fogPow, true);
+      }
+    }
+  }
+}
+
+/** The back wall and the two side walls of the Room_Shell (20.1, D15) for one doorway set: the back wall at
+ *  z = −BACK_WALL_M between x = ±WALL_M, the side walls at x = ±WALL_M from z = 0 to z = −BACK_WALL_M, all from the
+ *  floor plane up to CEIL_M. An ahead Doorway_Frame cuts the back wall, a left or right one the matching side wall
+ *  (the opening is the frame's rectangle in that wall's plane, clipped to the wall). */
+function drawWalls(g: ViewContext, view: ViewParams, doors: readonly Doorway[], base: number, fogPow: number): void {
+  if (!(base > 0)) return;
+  const floor = -EYE_HEIGHT_M;
+  const ceil = floor + CEIL_M;
+  const back: WallRect[] = [];
+  const left: WallRect[] = [];
+  const right: WallRect[] = [];
+  for (const d of doors) {
+    if (typeof d !== 'object' || d === null) continue;
+    const quad = doorwayQuad(d);
+    if (!quad) continue;
+    const ys = quad.map((c) => c.y);
+    const v0 = Math.min(...ys);
+    const v1 = Math.max(...ys);
+    if (d.dir === 'ahead') {
+      const xs = quad.map((c) => c.x);
+      back.push({ u0: Math.max(-WALL_M, Math.min(...xs)), u1: Math.min(WALL_M, Math.max(...xs)), v0, v1 });
+    } else {
+      const zs = quad.map((c) => c.z);
+      const rect = { u0: Math.max(-BACK_WALL_M, Math.min(...zs)), u1: Math.min(0, Math.max(...zs)), v0, v1 };
+      (d.dir === 'left' ? left : right).push(rect);
+    }
+  }
+  const heights = cellCuts(floor, ceil);
+  drawWall(g, view, (x, y) => ({ x, y, z: -BACK_WALL_M }), gridCuts(-WALL_M, WALL_M), heights, back.filter((h) => h.u1 > h.u0), base, fogPow);
+  const depths = gridCuts(-BACK_WALL_M, 0);
+  drawWall(g, view, (z, y) => ({ x: -WALL_M, y, z }), depths, heights, left.filter((h) => h.u1 > h.u0), base, fogPow);
+  drawWall(g, view, (z, y) => ({ x: WALL_M, y, z }), depths, heights, right.filter((h) => h.u1 > h.u0), base, fogPow);
+}
+
 /** Strokes one doorway set (a faint wide glow line, then the frame) at `alpha`; a frame with a corner that does not
- *  project is skipped for this frame. Returns true when the set has a behind exit (for the Behind_Arrow). */
-function drawDoorSet(g: ViewContext, doors: readonly Doorway[], view: ViewParams, alpha: number, lw: number): boolean {
+ *  project is skipped for this frame. With a fogPow (the Haunted_Scenery), each frame's alpha is also multiplied by
+ *  fog(mean depth of its four corners, fogPow). Returns true when the set has a behind exit (for the Behind_Arrow). */
+function drawDoorSet(g: ViewContext, doors: readonly Doorway[], view: ViewParams, alpha: number, lw: number, fogPow: number | null = null): boolean {
   let behind = false;
   for (const d of doors) {
     if (typeof d !== 'object' || d === null) continue;
@@ -539,7 +667,17 @@ function drawDoorSet(g: ViewContext, doors: readonly Doorway[], view: ViewParams
     const p2 = projectPoint(quad[2], view);
     const p3 = projectPoint(quad[3], view);
     if (!p0 || !p1 || !p2 || !p3) continue;
-    for (const [w, a] of [[DOOR_GLOW_WIDTH, clamp01(alpha * DOOR_GLOW_SHARE)], [DOOR_WIDTH, alpha]] as const) {
+    // With the Haunted_Scenery the frame alpha also passes through Depth_Fog (mean corner depth) and the
+    // Flashlight_Cone (at the centroid of the four projected corners).
+    const fa = fogPow === null
+      ? alpha
+      : clamp01(
+        alpha
+          * fog((p0.depth + p1.depth + p2.depth + p3.depth) / 4, fogPow)
+          * coneFactor((p0.x + p1.x + p2.x + p3.x) / 4, (p0.y + p1.y + p2.y + p3.y) / 4, view),
+      );
+    if (fa === 0) continue;
+    for (const [w, a] of [[DOOR_GLOW_WIDTH, clamp01(fa * DOOR_GLOW_SHARE)], [DOOR_WIDTH, fa]] as const) {
       g.globalAlpha = a;
       g.lineWidth = w * lw;
       g.beginPath();
@@ -554,9 +692,13 @@ function drawDoorSet(g: ViewContext, doors: readonly Doorway[], view: ViewParams
   return behind;
 }
 
-/** Draws the First_Person_View: Floor_Grid, Horizon_Line, Doorway_Frames and one Behind_Arrow, Trail dots, then
- *  Sound_Lights (glow, then core); resets globalAlpha to 1. The canvas size passed here wins over scene.view's
- *  width and height. A canvas with no positive finite size is only cleared. A locked exit draws like any other. */
+/** Draws the First_Person_View: with scene.fear, the Room_Shell back wall and side walls (Doorway_Openings cut) and
+ *  the ceiling; then the Floor_Grid, Horizon_Line, Doorway_Frames and one Behind_Arrow, Trail dots, then Sound_Lights
+ *  (glow, then core); resets globalAlpha to 1. With scene.fear every depth-placed alpha is multiplied by
+ *  fog(meanDepth, fear.fogPow) (20.2), and every element's alpha by coneFactor at its screen position (the
+ *  Flashlight_Cone, 20.7); without it the output is the Requirement 19 room. The canvas size passed here
+ *  wins over scene.view's width and height. A canvas with no positive finite size is only cleared. A locked exit
+ *  draws like any other. */
 export function paintView(g: ViewContext, width: number, height: number, scene: ViewScene): void {
   g.clearRect(0, 0, width, height);
   if (!(finite(width, height) && width > 0 && height > 0)) {
@@ -581,47 +723,91 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   const flickerAt = finite(s.flickerAt) ? (s.flickerAt as number) : null;
   const side = Math.min(width, height);
   const lw = finite(s.lineScale) && (s.lineScale as number) > 0 ? (s.lineScale as number) : 1;
+  // Haunted_Scenery (20.1, 20.2, D15): with Fear_Params the Room_Shell is drawn and every depth-placed alpha passes
+  // through Depth_Fog at fear.fogPow. Without them `fogPow` is null and the Requirement 19 room is drawn unchanged
+  // (the Floor_Grid keeps its linear falloff, fog power 1).
+  const fear = typeof s.fear === 'object' && s.fear !== null ? s.fear : null;
+  const fogPow = fear === null ? null : fear.fogPow;
+  const gridPow = fogPow === null ? 1 : fogPow;
+  // Flashlight_Cone (20.7): with Fear_Params every element's alpha is also multiplied by coneFactor at its screen
+  // position; without them `cone` is 1 everywhere, so the Requirement 19 room is unchanged.
+  const lit = fogPow !== null;
+  const cone = (x: number, y: number): number => (lit ? coneFactor(x, y, view) : 1);
+  const newFade = finite(s.doorFade) ? clamp01(s.doorFade as number) : 1;
+  const old = s.oldDoorways;
+  const hasOld = typeof old === 'object' && old !== null && Array.isArray(old.doorways) && finite(old.yawOffsetDeg, old.fade);
 
-  // Floor_Grid (19.3, D14): the same in every direction, so a Pan shows no jump. Cross lines (constant z) move toward
-  // the player by gridShiftM during a Walk_Motion; segments that do not project are skipped, and alpha falls with depth.
   g.strokeStyle = MARK_COLOUR;
   g.lineWidth = GRID_WIDTH * lw;
-  for (let k = -GRID_HALF_M; k <= GRID_HALF_M; k += GRID_M) {
-    const z = k + shift;
-    for (let x = -GRID_HALF_M; x < GRID_HALF_M; x += GRID_M) gridSegment(g, view, x, z, x + GRID_M, z);
-  }
-  for (let x = -GRID_HALF_M; x <= GRID_HALF_M; x += GRID_M) {
-    for (let z = -GRID_HALF_M; z < GRID_HALF_M; z += GRID_M) gridSegment(g, view, x, z, x, z + GRID_M);
+
+  // Room_Shell back wall and side walls (20.1, D15), with the Doorway_Openings cut. The walls sit at the true facing,
+  // like the doorways, so during a Pan they cross-fade with the doorway sets (D14): the old shell (old openings, old
+  // yaw offset) at the old share, the new shell at the new share; at rest only the new shell, at full alpha.
+  if (fogPow !== null) {
+    drawWalls(g, view, doors, WALL_ALPHA * (hasOld ? newFade : 1), fogPow);
+    if (hasOld && old) drawWalls(g, { ...view, yawOffsetDeg: old.yawOffsetDeg }, old.doorways, WALL_ALPHA * clamp01(old.fade), fogPow);
   }
 
-  // Horizon_Line (19.4): the full width, at the horizon level plus the vertical sway.
+  // Ceiling (20.1, D15): the mirror of the Floor_Grid at CEIL_M above the floor plane, fainter, the same in every
+  // direction (so a Pan shows no jump) and shifted with the Walk_Motion like the floor.
+  if (fogPow !== null) {
+    const cy = -EYE_HEIGHT_M + CEIL_M;
+    for (let k = -GRID_HALF_M; k <= GRID_HALF_M; k += GRID_M) {
+      const z = k + shift;
+      for (let x = -GRID_HALF_M; x < GRID_HALF_M; x += GRID_M) fogSegment(g, view, { x, y: cy, z }, { x: x + GRID_M, y: cy, z }, CEIL_ALPHA, fogPow, true);
+    }
+    for (let x = -GRID_HALF_M; x <= GRID_HALF_M; x += GRID_M) {
+      for (let z = -GRID_HALF_M; z < GRID_HALF_M; z += GRID_M) fogSegment(g, view, { x, y: cy, z }, { x, y: cy, z: z + GRID_M }, CEIL_ALPHA, fogPow, true);
+    }
+  }
+
+  // Floor_Grid (19.3, D14), the floor of the Room_Shell: the same in every direction, so a Pan shows no jump. Cross
+  // lines (constant z) move toward the player by gridShiftM during a Walk_Motion; segments that do not project are
+  // skipped, and alpha falls with depth (Depth_Fog at the fear fog power, or linearly without Fear_Params).
+  const fy = -EYE_HEIGHT_M;
+  for (let k = -GRID_HALF_M; k <= GRID_HALF_M; k += GRID_M) {
+    const z = k + shift;
+    for (let x = -GRID_HALF_M; x < GRID_HALF_M; x += GRID_M) fogSegment(g, view, { x, y: fy, z }, { x: x + GRID_M, y: fy, z }, GRID_ALPHA, gridPow, lit);
+  }
+  for (let x = -GRID_HALF_M; x <= GRID_HALF_M; x += GRID_M) {
+    for (let z = -GRID_HALF_M; z < GRID_HALF_M; z += GRID_M) fogSegment(g, view, { x, y: fy, z }, { x, y: fy, z: z + GRID_M }, GRID_ALPHA, gridPow, lit);
+  }
+
+  // Horizon_Line (19.4): the full width, at the horizon level plus the vertical sway. With the Haunted_Scenery it is
+  // cut into HORIZON_PIECES equal pieces, each at HORIZON_ALPHA × the Flashlight_Cone factor of its midpoint, so it
+  // fades toward the edges with the rest of the room; without it, one stroke as before.
   const hy = height * HORIZON + view.swayY;
-  g.globalAlpha = HORIZON_ALPHA;
   g.lineWidth = HORIZON_WIDTH * lw;
-  g.beginPath();
-  g.moveTo(0, hy);
-  g.lineTo(width, hy);
-  g.stroke();
+  const pieces = lit ? HORIZON_PIECES : 1;
+  for (let i = 0; i < pieces; i++) {
+    const x0 = (width * i) / pieces;
+    const x1 = (width * (i + 1)) / pieces;
+    g.globalAlpha = lit ? clamp01(HORIZON_ALPHA * coneFactor((x0 + x1) / 2, hy, view)) : HORIZON_ALPHA;
+    g.beginPath();
+    g.moveTo(x0, hy);
+    g.lineTo(x1, hy);
+    g.stroke();
+  }
 
   // Doorway_Frames (19.5, D14): during a Pan the old set (rotated with the view by its own yaw offset) and the new set
   // cross-fade; at rest only the new set is drawn, at full alpha. The Behind_Arrow takes the share of the sets that
   // have a behind exit, at most 1, so it stays steady when both sets have one.
-  const newFade = finite(s.doorFade) ? clamp01(s.doorFade as number) : 1;
-  let behindShare = drawDoorSet(g, doors, view, clamp01(DOOR_ALPHA * place * newFade), lw) ? newFade : 0;
-  const old = s.oldDoorways;
-  if (typeof old === 'object' && old !== null && Array.isArray(old.doorways) && finite(old.yawOffsetDeg, old.fade)) {
+  // With Fear_Params each frame is a Doorway_Opening edge and its alpha also passes through Depth_Fog.
+  let behindShare = drawDoorSet(g, doors, view, clamp01(DOOR_ALPHA * place * newFade), lw, fogPow) ? newFade : 0;
+  if (hasOld && old) {
     const oldFade = clamp01(old.fade);
     const oldView: ViewParams = { ...view, yawOffsetDeg: old.yawOffsetDeg };
-    if (drawDoorSet(g, old.doorways, oldView, clamp01(DOOR_ALPHA * place * oldFade), lw)) behindShare += oldFade;
+    if (drawDoorSet(g, old.doorways, oldView, clamp01(DOOR_ALPHA * place * oldFade), lw, fogPow)) behindShare += oldFade;
   }
   const behind = behindShare > 0;
 
   // Behind_Arrow (19.6): one faint chevron pointing down at the bottom centre, for all behind exits together.
-  const arrowAlpha = clamp01(ARROW_ALPHA * place * Math.min(1, behindShare));
+  const h = ARROW_SCALE * side;
+  const arrowX = width / 2 + view.swayX;
+  const tip = height - h + view.swayY;
+  const arrowAlpha = clamp01(ARROW_ALPHA * place * Math.min(1, behindShare) * cone(arrowX, tip - h / 2));
   if (behind && arrowAlpha > 0) {
-    const h = ARROW_SCALE * side;
-    const cx = width / 2 + view.swayX;
-    const tip = height - h + view.swayY;
+    const cx = arrowX;
     g.globalAlpha = arrowAlpha;
     g.lineWidth = ARROW_WIDTH * lw;
     g.beginPath();
@@ -631,13 +817,48 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
     g.stroke();
   }
 
+  // The shown alpha and projected point of one Sound_Light (19.8, 19.9): its faded alpha × Light_Flicker × placeAlpha,
+  // and with Fear_Params × Depth_Fog × Flashlight_Cone (20.2, 20.7). null when it does not project (behind the player
+  // or closer than NEAR_M, 19.10, 20.5) or its alpha is 0, so it draws nothing.
+  const shown = (l: Light): { pr: Projected; a: number } | null => {
+    const fl = flickerAt === null ? 1 : flicker(l.id, flickerAt);
+    const a0 = clamp01((typeof l.alpha === 'number' ? clamp01(l.alpha) : 0) * fl * place);
+    const pr = a0 > 0 ? projectPoint(l.p, view) : null;
+    if (!pr) return null;
+    const a = fogPow === null ? a0 : clamp01(a0 * fog(pr.depth, fogPow) * cone(pr.x, pr.y));
+    return a > 0 ? { pr, a } : null;
+  };
+
+  // Props (20.3 to 20.6, D16): a light whose id the scene `props` map names with a drawn Prop_Kind is painted as that
+  // Prop at its projected point, far to near, instead of the Sound_Light; its alpha is the light's shown alpha (Depth_Fog
+  // and Flashlight_Cone included). A Prop light that does not project draws nothing. Animated at flickerAt; under
+  // Reduced_Motion (flickerAt null) every Prop takes its still form.
+  const propMap = typeof s.props === 'object' && s.props !== null && typeof s.props.get === 'function' ? s.props : null;
+  const asProp = new Set<Light>();
+  if (propMap !== null) {
+    const drawn: { kind: DrawnKind; id: string; pr: Projected; a: number }[] = [];
+    for (const l of lights) {
+      if (typeof l !== 'object' || l === null || typeof l.id !== 'string' || !validPoint(l.p)) continue;
+      const kind = propMap.get(l.id);
+      if (!isDrawnKind(kind)) continue;
+      asProp.add(l);
+      const sh = shown(l);
+      if (sh) drawn.push({ kind, id: l.id, pr: sh.pr, a: sh.a });
+    }
+    drawn.sort((p, q) => q.pr.depth - p.pr.depth);
+    for (const d of drawn) drawProp(g, d.kind, d.id, d.pr.x, d.pr.y, propScale(d.pr.size, width, height), d.a, lw, flickerAt);
+    g.strokeStyle = MARK_COLOUR;
+  }
+
   // Trail dots (19.11): no glow, radius TRAIL_DOT × the light radius at that depth.
   g.fillStyle = MARK_COLOUR;
   for (const q of trail) {
     if (typeof q !== 'object' || q === null || !validPoint(q.p)) continue;
-    const a = clamp01(trailAlpha(q) * place);
-    const pr = a > 0 ? projectPoint(q.p, view) : null;
+    const a0 = clamp01(trailAlpha(q) * place);
+    const pr = a0 > 0 ? projectPoint(q.p, view) : null;
     if (!pr) continue;
+    const a = fogPow === null ? a0 : clamp01(a0 * fog(pr.depth, fogPow) * cone(pr.x, pr.y));
+    if (a === 0) continue;
     g.globalAlpha = a;
     g.beginPath();
     g.arc(pr.x, pr.y, TRAIL_DOT * lightRadius(pr.size, width, height), 0, FULL);
@@ -645,12 +866,13 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   }
 
   // Sound_Lights (19.8, 19.9): glow at GLOW_SCALE × r in amber, then the core in the highlight colour.
+  // A light drawn as a Prop above is skipped here; every other light (no map, no entry, 'fallback') is the
+  // Fallback_Prop of 20.4, the 19.8 Sound_Light.
   for (const l of lights) {
-    if (typeof l !== 'object' || l === null || !validPoint(l.p)) continue;
-    const fl = flickerAt === null ? 1 : flicker(l.id, flickerAt);
-    const a = clamp01((typeof l.alpha === 'number' ? clamp01(l.alpha) : 0) * fl * place);
-    const pr = a > 0 ? projectPoint(l.p, view) : null;
-    if (!pr) continue;
+    if (typeof l !== 'object' || l === null || !validPoint(l.p) || asProp.has(l)) continue;
+    const sh = shown(l);
+    if (!sh) continue;
+    const { pr, a } = sh;
     const r = lightRadius(pr.size, width, height);
     g.fillStyle = MARK_COLOUR;
     g.globalAlpha = clamp01(a * GLOW_SHARE);
@@ -663,5 +885,741 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
     g.arc(pr.x, pr.y, r, 0, FULL);
     g.fill();
   }
+
+  // Radio_Static (steady, plus any Static_Burst in DANGER_ACCENT) and Film_Grain (20.13, 20.16, D18), over the whole
+  // view and through the Flashlight_Cone veil. Haunted_Scenery only: without Fear_Params the Requirement 19 room is
+  // unchanged.
+  if (fear !== null) {
+    const burst = finite(s.staticBurstStrength) ? clamp01(s.staticBurstStrength as number) : 0;
+    drawRadioStatic(g, view, fear.staticStrength, burst);
+    drawFilmGrain(g, view, finite(s.grainFrameIndex) ? (s.grainFrameIndex as number) : 0, fear.grainStrength, lw);
+    // Shadow_Figure (20.11, 20.12, D18): at the cone edge, last, and never on a side that holds a Doorway_Opening of
+    // the current set or of the set still fading out during a Pan.
+    const shade = s.shadow;
+    if (isPlacement(shade) && !shadowBlocked(shade, doors) && !(hasOld && old && shadowBlocked(shade, old.doorways))) {
+      drawShadowFigure(g, view, shade, place, fear.fogPow, lw);
+    }
+  }
   g.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Haunted_Scenery (radio-visual-polish Requirement 20; design D15, D17, D18): constants, the Fear_Params and the
+// Depth_Fog. Pure: no DOM, no clock, no randomness; level and depth are arguments and nothing throws.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Room_Shell ceiling height above the floor plane, in metres (D15): y = −EYE_HEIGHT_M + CEIL_M = 0.8 m above the ear. */
+export const CEIL_M = 2.4;
+/** Room_Shell back wall at z = −BACK_WALL_M (D15), the same plane as an ahead Doorway_Frame. */
+export const BACK_WALL_M = DOOR_AHEAD_M;
+/** Flashlight_Cone full angle in degrees and the ambient floor outside it (20.7). */
+export const CONE_DEG = 70;
+export const CONE_AMBIENT = 0.08;
+/** Film_Grain frame swap interval: at most 3 distinct frames in any closed 1 s window, so at most 2 changes a
+ *  second, below the Flash limit of 3 (20.16). */
+export const GRAIN_FRAME_MS = 500;
+/** Static_Burst length and the minimum gap between two bursts (20.13, 20.14). */
+export const BURST_MS = 300;
+export const BURST_COOLDOWN_MS = 1000;
+/** Camera_Shake settle time and amplitude cap in CSS px (20.15). */
+export const SHAKE_MS = 300;
+export const SHAKE_PX = 6;
+/** The one dark red, for danger only: the ON AIR lamp Prop, the Static_Burst tint and the Shadow_Figure edge (20.6). */
+export const DANGER_ACCENT = '#7a1f14';
+
+/** The scenery parameters for one Fear_Level (20.8). Bounds: fogPow in [1, 3], flickerDepth in [0, 0.2],
+ *  flickerHz in [0, 2], grainStrength and staticStrength in [0, 0.2], swayPeriodMs in [6000, 8000],
+ *  shadowChance in [0, 0.2]. */
+export interface FearParams {
+  fogPow: number;
+  flickerDepth: number;
+  flickerHz: number;
+  grainStrength: number;
+  staticStrength: number;
+  swayPeriodMs: number;
+  shadowChance: number;
+}
+
+/** The fear table of design D17, one frozen row per level 1, 2, 3. Every field is non-decreasing in the level
+ *  (swayPeriodMs too: a slower breathing), and flickerHz stays at most 2, a margin below the Flash limit. */
+const FEAR_TABLE: readonly Readonly<FearParams>[] = Object.freeze([
+  Object.freeze({ fogPow: 1.4, flickerDepth: 0, flickerHz: 0, grainStrength: 0.04, staticStrength: 0.03, swayPeriodMs: 6000, shadowChance: 0 }),
+  Object.freeze({ fogPow: 1.8, flickerDepth: 0.08, flickerHz: 1, grainStrength: 0.09, staticStrength: 0.07, swayPeriodMs: 7000, shadowChance: 0 }),
+  Object.freeze({ fogPow: 2.4, flickerDepth: 0.16, flickerHz: 2, grainStrength: 0.16, staticStrength: 0.12, swayPeriodMs: 8000, shadowChance: 0.14 }),
+]);
+
+/** Fear_Params of a Fear_Level (20.8 to 20.10): the level is clamped with clampLevel (NaN → 1, fractions round,
+ *  out of range to 1 or 3), then the frozen row of the fear table is returned. */
+export function fearParams(level: number): Readonly<FearParams> {
+  return FEAR_TABLE[clampLevel(typeof level === 'number' ? level : Number.NaN) - 1]!;
+}
+
+/** The fear flicker (20.8, 20.16, D17): the shared dimming factor main.ts applies to every drawn Sound_Light and Prop,
+ *  1 − flickerDepth × (0.5 − 0.5·cos(2π·flickerHz·t)), in [1 − flickerDepth, 1]. One smooth cosine cycle per
+ *  1 / flickerHz s, so with flickerHz ≤ 2 it turns at most 2 × flickerHz times in any 1 s window, below the Flash
+ *  limit of 3 cycles. 1 (no dimming) when flickerHz is not positive (level 1), for a non-finite time, a non-finite
+ *  flickerHz or a flickerDepth outside [0, 1]. Pure: time is an argument. */
+export function fearDim(fp: Readonly<FearParams>, tMs: number): number {
+  if (typeof fp !== 'object' || fp === null) return 1;
+  const { flickerHz, flickerDepth } = fp;
+  if (!finite(tMs, flickerHz, flickerDepth) || !(flickerHz > 0) || !(flickerDepth >= 0 && flickerDepth <= 1)) return 1;
+  const periodMs = 1000 / flickerHz;
+  return 1 - flickerDepth * (0.5 - 0.5 * Math.cos((2 * Math.PI * (tMs % periodMs)) / periodMs));
+}
+
+/** Width in degrees of the Flashlight_Cone's soft edge: from the half-angle CONE_DEG / 2 the factor eases from 1 down
+ *  to CONE_AMBIENT over this many degrees, so the cone has no hard rim (20.7; a tuning value, Open Question 12). */
+export const CONE_SOFT_DEG = 15;
+/** The Horizon_Line is cut into this many pieces under the Haunted_Scenery, each with its own cone factor. */
+export const HORIZON_PIECES = 24;
+
+/** Flashlight_Cone multiplier (20.7, D17) for the screen point (sx, sy): the cone axis is the view centre
+ *  (width / 2 + swayX, height × HORIZON + swayY), so the cone sways with the Idle_Sway, and the room is drawn at the
+ *  Shown_Facing, so a Pan sweeps the lit part across it. The point's angle from the axis is atan(r / f), with r its
+ *  pixel distance from the centre and f the focal length of projectPoint. Up to CONE_DEG / 2 the factor is 1; over
+ *  the next CONE_SOFT_DEG it eases (smoothstep) down to CONE_AMBIENT, and stays there beyond. In [CONE_AMBIENT, 1],
+ *  non-increasing in the angle, no clock. A non-finite input or a view with no positive size gives CONE_AMBIENT. */
+export function coneFactor(sx: number, sy: number, view: ViewParams): number {
+  if (typeof view !== 'object' || view === null) return CONE_AMBIENT;
+  const { width, height, swayX, swayY } = view;
+  if (!finite(sx, sy, width, height, swayX, swayY) || !(width > 0 && height > 0)) return CONE_AMBIENT;
+  const fov = finite(view.fovDeg) && view.fovDeg > 0 && view.fovDeg < 180 ? view.fovDeg : FOV_DEG;
+  const f = width / 2 / Math.tan((fov * DEG) / 2);
+  const r = Math.hypot(sx - (width / 2 + swayX), sy - (height * HORIZON + swayY));
+  const angleDeg = Math.atan(r / f) / DEG;
+  if (Number.isNaN(angleDeg)) return CONE_AMBIENT;
+  const t = (angleDeg - CONE_DEG / 2) / CONE_SOFT_DEG;
+  return Math.min(1, Math.max(CONE_AMBIENT, 1 - (1 - CONE_AMBIENT) * ease(t)));
+}
+
+/** Depth_Fog multiplier in [0, 1] (20.2, D15): clamp01(1 − depth / GRID_FAR_M) ** fogPow. Never rises with depth.
+ *  A depth at or before the eye gives 1, at or past GRID_FAR_M gives 0, NaN gives 0 (nothing drawn). A non-finite
+ *  or negative fogPow counts as 1, the linear falloff of the Requirement 19 Floor_Grid. */
+export function fog(depthM: number, fogPow: number): number {
+  if (typeof depthM !== 'number' || Number.isNaN(depthM)) return 0;
+  const pow = typeof fogPow === 'number' && Number.isFinite(fogPow) && fogPow >= 0 ? fogPow : 1;
+  const base = clamp01(1 - depthM / GRID_FAR_M);
+  return clamp01(base ** pow);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Film_Grain, Radio_Static, Static_Burst and Camera_Shake (radio-visual-polish Requirement 20.13 to 20.16; design
+// "Haunted_Scenery", D18). Pure: time is an argument, no clock, no Math.random; a non-finite input gives the rest
+// value and nothing throws. main.ts gates the burst with BURST_COOLDOWN_MS and turns all of it off under
+// Reduced_Motion (task 25.15).
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Film_Grain frame index for a time (20.16): floor(tMs / GRAIN_FRAME_MS). It advances at most once per
+ *  GRAIN_FRAME_MS (500 ms), so it takes at most 3 distinct values in any closed 1 s window and the drawn grain
+ *  changes at most 2 times a second, below the Flash limit. A non-finite time gives the still frame 0. */
+export function grainFrame(tMs: number): number {
+  if (!finite(tMs)) return 0;
+  return Math.floor(tMs / GRAIN_FRAME_MS) || 0;
+}
+
+/** Static_Burst extra strength in [0, 1] (20.13): one smooth rise-and-fall, 0.5 − 0.5·cos(2π·e / BURST_MS), 0 at the
+ *  start, peak 1 at BURST_MS / 2, back to 0 at BURST_MS. 0 before 0, after BURST_MS and for a non-finite input. */
+export function staticBurst(elapsedMs: number): number {
+  if (!finite(elapsedMs) || elapsedMs <= 0 || elapsedMs >= BURST_MS) return 0;
+  return clamp01(0.5 - 0.5 * Math.cos((2 * Math.PI * elapsedMs) / BURST_MS));
+}
+
+/** Camera_Shake attack: the offset grows from 0 over this many ms (about two frames), then only decays (20.15). */
+export const SHAKE_ATTACK_MS = 30;
+/** One turn of the Camera_Shake direction, in ms: two slow swings over SHAKE_MS. */
+const SHAKE_TURN_MS = 150;
+
+/** Camera_Shake offset (20.15): a one-shot whose magnitude is amp × min(1, e / SHAKE_ATTACK_MS) × (1 − e / SHAKE_MS)²
+ *  along a direction turning once per SHAKE_TURN_MS, so hypot(dx, dy) ≤ amp, |dx|, |dy| ≤ amp, the magnitude never
+ *  grows after SHAKE_ATTACK_MS, and the offset is 0 at and past SHAKE_MS. A negative amplitude counts as 0; a
+ *  negative or non-finite elapsed time, or a non-finite amplitude, gives the rest offset { dx: 0, dy: 0 }. */
+export function cameraShake(elapsedMs: number, amplitudePx: number): { dx: number; dy: number } {
+  if (!finite(elapsedMs, amplitudePx) || elapsedMs < 0 || elapsedMs >= SHAKE_MS) return { dx: 0, dy: 0 };
+  const amp = Math.max(0, amplitudePx);
+  const decay = 1 - elapsedMs / SHAKE_MS;
+  const m = amp * Math.min(1, elapsedMs / SHAKE_ATTACK_MS) * decay * decay;
+  const turn = (2 * Math.PI * elapsedMs) / SHAKE_TURN_MS;
+  const bound = (v: number): number => Math.min(amp, Math.max(-amp, v)) || 0;
+  return { dx: bound(m * Math.cos(turn)), dy: bound(m * Math.sin(turn)) };
+}
+
+/** Radio_Static: a flat tint in STATIC_COLS columns of square cells over the whole view (20.16). Its strength changes
+ *  only with the Fear_Level and the Static_Burst, never per frame. 48 columns (about 13 CSS px cells in the 615 px
+ *  view) keep the veil steps between neighbouring cells too small to read as a mosaic; 12 showed hard 50 px tiles at
+ *  Fear_Level 3 (checkpoint 26). */
+export const STATIC_COLS = 48;
+/** Static_Burst tint alpha at the burst peak, drawn in DANGER_ACCENT over the steady static (20.6, 20.13). */
+export const BURST_ALPHA = 0.18;
+/** Film_Grain speckles per frame; their places come from a hash of (frame index, speckle index). */
+export const GRAIN_SPECKS = 160;
+/** Film_Grain speckle side as a share of min(width, height), at least 1 CSS px. */
+const GRAIN_SPECK_SCALE = 0.004;
+/** The Flashlight_Cone veil on the grain and static: their alpha share in the lit centre (1 at the dark edges), so the
+ *  lit centre stays legible (design "Film_Grain and Radio_Static"). */
+export const VEIL_CENTRE = 0.4;
+
+/** Grain and static alpha share at a screen point: VEIL_CENTRE inside the Flashlight_Cone, rising to 1 where the cone
+ *  falls to CONE_AMBIENT. In [VEIL_CENTRE, 1]. */
+function veil(x: number, y: number, view: ViewParams): number {
+  const lit = (coneFactor(x, y, view) - CONE_AMBIENT) / (1 - CONE_AMBIENT);
+  return 1 - (1 - VEIL_CENTRE) * clamp01(lit);
+}
+
+/** A 32-bit integer hash of two integers (a murmur3-style finaliser): the deterministic Film_Grain speckle source. */
+function hash2(a: number, b: number): number {
+  let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul((b | 0) + 0x7f4a7c15, 0x85ebca77)) >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7feb352d) >>> 0;
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x846ca68b) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/** Paints the Radio_Static over the whole view (20.13, 20.16): per cell, the steady amber tint at
+ *  staticStrength × veil, then, during a Static_Burst, the DANGER_ACCENT tint at BURST_ALPHA × burst × veil. */
+function drawRadioStatic(g: ViewContext, view: ViewParams, staticStrength: number, burst: number): void {
+  const base = finite(staticStrength) ? clamp01(staticStrength) : 0;
+  const extra = clamp01(BURST_ALPHA * burst);
+  if (base === 0 && extra === 0) return;
+  const cell = view.width / STATIC_COLS;
+  if (!(cell > 0)) return;
+  const rows = Math.ceil(view.height / cell);
+  for (const [colour, strength] of [[MARK_COLOUR, base], [DANGER_ACCENT, extra]] as const) {
+    if (strength === 0) continue;
+    ink(g, colour);
+    for (let r = 0; r < rows; r++) {
+      const y = r * cell;
+      const h = Math.min(cell, view.height - y);
+      for (let c = 0; c < STATIC_COLS; c++) {
+        const x = c * cell;
+        pRect(g, x, y, cell, h, strength * veil(x + cell / 2, y + h / 2, view), 'fill');
+      }
+    }
+  }
+  ink(g, MARK_COLOUR);
+}
+
+/** Paints one Film_Grain frame (20.16): GRAIN_SPECKS small amber squares placed by hash2(frame, …), each at
+ *  grainStrength × veil. The same frame index always draws the same speckles, so the grain changes only when
+ *  grainFrame changes, at most once per GRAIN_FRAME_MS. */
+function drawFilmGrain(g: ViewContext, view: ViewParams, frame: number, grainStrength: number, lw: number): void {
+  const strength = finite(grainStrength) ? clamp01(grainStrength) : 0;
+  if (strength === 0) return;
+  const f = Math.trunc(frame);
+  const speck = Math.max(lw, GRAIN_SPECK_SCALE * Math.min(view.width, view.height));
+  ink(g, MARK_COLOUR);
+  for (let i = 0; i < GRAIN_SPECKS; i++) {
+    const x = (hash2(f, 2 * i) / 0x100000000) * view.width;
+    const y = (hash2(f, 2 * i + 1) / 0x100000000) * view.height;
+    pRect(g, x, y, speck, speck, strength * veil(x, y, view), 'fill');
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Props (radio-visual-polish Requirement 20.3 to 20.6, 20.16; design "Haunted_Scenery" Prop_Table, D16). paintView
+// draws one Prop per light whose id the scene `props` map names with a drawn Prop_Kind, centred on that light's
+// projected point and sized in metres at its depth. Canvas 2D paths and arcs only; amber palette, and DANGER_ACCENT
+// for the ON AIR lamp only. No clock and no randomness: time is an argument, and the same arguments issue the same calls.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The Prop_Kinds with a drawn shape; 'fallback' draws the 19.8 Sound_Light instead. */
+type DrawnKind = Exclude<PropKind, 'fallback'>;
+
+const DRAWN_KINDS: ReadonlySet<string> = new Set<DrawnKind>([
+  'drip', 'tv', 'elevator', 'chime', 'speaker', 'voice', 'door', 'lampBuzz', 'breath', 'stairs', 'footsteps', 'rain',
+  'carousel', 'mirror', 'gate', 'wind', 'phone', 'onAir', 'tape', 'heartbeat', 'dawn',
+]);
+
+function isDrawnKind(k: unknown): k is DrawnKind {
+  return typeof k === 'string' && DRAWN_KINDS.has(k);
+}
+
+/** Shortest Prop animation cycle (20.16; visual-design steering: a breathing cycle lasts 2 s or longer). */
+export const PROP_MIN_CYCLE_MS = 2000;
+/** Animation cycle of each animated Prop_Kind, in ms (20.16). Every value is at least PROP_MIN_CYCLE_MS. Within one
+ *  cycle a brightness change has one smooth rise and fall (the heartbeat two), and a moving part passes a given pixel
+ *  once (carousel: 4 horses in 12 s; tape: 3 spokes in 4.5 s; rain: one streak spacing per cycle), so no Prop changes
+ *  luminance more than about once a second, under the Flash limit of 3. lampBuzz has no cycle of its own: it takes
+ *  the Light_Flicker only. */
+export const PROP_CYCLE_MS: Readonly<Record<Exclude<DrawnKind, 'lampBuzz'>, number>> = Object.freeze({
+  drip: 2000, tv: 2500, elevator: 3000, chime: 2000, speaker: 2500, voice: 3000, door: 2200, breath: 4000,
+  stairs: 4000, footsteps: 3000, rain: 2000, carousel: 12000, mirror: 6000, gate: 3000, wind: 9000, phone: 2400,
+  onAir: 3000, tape: 4500, heartbeat: 2000, dawn: 10000,
+});
+const CYCLE: ReadonlyMap<string, number> = new Map(Object.entries(PROP_CYCLE_MS));
+
+/** Prop pixels per metre: the projected size, at least PROP_MIN_SCALE_PX and at most PROP_MAX_SCALE × min(w, h), so a
+ *  near Prop never fills the view and a far one stays a mark. */
+export const PROP_MAX_SCALE = 0.25;
+export const PROP_MIN_SCALE_PX = 4;
+const PROP_LINE_WIDTH = 1.25;
+
+function propScale(size: number, width: number, height: number): number {
+  const s = finite(size) ? Math.max(0, size) : 0;
+  return Math.min(PROP_MAX_SCALE * Math.min(width, height), Math.max(PROP_MIN_SCALE_PX, s));
+}
+
+/** Phase in [0, 1) of a Prop's animation at time tMs (20.16): the kind's PROP_CYCLE_MS period, offset per light id by
+ *  an FNV-1a hash so two Props do not pulse in step. null (the still Reduced_Motion form) for a null or non-finite
+ *  time, a kind with no cycle (lampBuzz, fallback) or an unknown kind. Pure; never throws. */
+export function propPhase(kind: PropKind, id: string, tMs: number | null): number | null {
+  if (typeof tMs !== 'number' || !Number.isFinite(tMs)) return null;
+  const period = CYCLE.get(kind);
+  if (period === undefined) return null;
+  const t = (((tMs + (hashId(typeof id === 'string' ? id : '') % period)) % period) + period) % period;
+  return t / period;
+}
+
+/** Smooth 0 → 1 → 0 over one phase cycle (0 at phase 0); the still form (null) sits at 0.5. */
+function wave(phase: number | null): number {
+  return phase === null ? 0.5 : 0.5 - 0.5 * Math.cos(2 * Math.PI * phase);
+}
+
+type Pt = readonly [number, number];
+
+function pPoly(g: ViewContext, pts: readonly Pt[], alpha: number, mode: 'stroke' | 'fill', close = true): void {
+  const a = clamp01(alpha);
+  if (a === 0 || pts.length < 2 || !pts.every(([x, y]) => finite(x, y))) return;
+  g.globalAlpha = a;
+  g.beginPath();
+  g.moveTo(pts[0]![0], pts[0]![1]);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i]![0], pts[i]![1]);
+  if (close) g.closePath();
+  if (mode === 'fill') g.fill();
+  else g.stroke();
+}
+
+function pSeg(g: ViewContext, x0: number, y0: number, x1: number, y1: number, alpha: number): void {
+  pPoly(g, [[x0, y0], [x1, y1]], alpha, 'stroke', false);
+}
+
+function pRect(g: ViewContext, x: number, y: number, w: number, h: number, alpha: number, mode: 'stroke' | 'fill'): void {
+  pPoly(g, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], alpha, mode);
+}
+
+/** An axis-aligned ellipse as a 24-sided polygon (the context has no ellipse method). */
+function pEllipse(g: ViewContext, cx: number, cy: number, rx: number, ry: number, alpha: number, mode: 'stroke' | 'fill'): void {
+  if (!(rx > 0 && ry > 0)) return;
+  const pts: Pt[] = [];
+  for (let i = 0; i < 24; i++) {
+    const t = (i / 24) * FULL;
+    pts.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]);
+  }
+  pPoly(g, pts, alpha, mode);
+}
+
+function pArc(g: ViewContext, x: number, y: number, r: number, a0: number, a1: number, alpha: number, mode: 'stroke' | 'fill'): void {
+  const a = clamp01(alpha);
+  if (a === 0 || !(r > 0) || !finite(x, y, r)) return;
+  g.globalAlpha = a;
+  g.beginPath();
+  g.arc(x, y, r, a0, a1);
+  if (mode === 'fill') g.fill();
+  else g.stroke();
+}
+
+function pDisc(g: ViewContext, x: number, y: number, r: number, alpha: number): void {
+  pArc(g, x, y, r, 0, FULL, alpha, 'fill');
+}
+
+function ink(g: ViewContext, colour: string): void {
+  g.strokeStyle = colour;
+  g.fillStyle = colour;
+}
+
+/** A smooth bell of half-width w around c on the phase circle, in [0, 1]; 0 away from it. */
+function bell(phase: number, c: number, w: number): number {
+  const d = Math.abs(phase - c);
+  return d < w ? 0.5 + 0.5 * Math.cos((Math.PI * d) / w) : 0;
+}
+
+/** A carousel horse silhouette facing right, centred on (x, y), s pixels long. */
+function horse(g: ViewContext, x: number, y: number, s: number, alpha: number): void {
+  const shape: Pt[] = [
+    [-0.5, -0.05], [0.3, -0.05], [0.5, -0.4], [0.7, -0.35], [0.5, 0.05], [0.4, 0.2], [0.35, 0.45], [0.28, 0.45],
+    [0.25, 0.2], [-0.3, 0.2], [-0.35, 0.45], [-0.42, 0.45], [-0.45, 0.2], [-0.6, 0.1],
+  ];
+  pPoly(g, shape.map(([u, v]) => [x + u * s, y + v * s] as const), alpha, 'fill');
+}
+
+/** Draws one Prop of the design Prop_Table (20.3) centred on (x, y), k pixels per metre, at alpha a (already through
+ *  Depth_Fog and the Flashlight_Cone), lines lw × PROP_LINE_WIDTH wide, animated at tMs (null → still form). */
+function drawProp(g: ViewContext, kind: DrawnKind, id: string, x: number, y: number, k: number, a: number, lw: number, tMs: number | null): void {
+  if (!(a > 0) || !finite(x, y, k) || !(k > 0)) return;
+  const p = propPhase(kind, id, tMs);
+  const w = wave(p);
+  g.lineWidth = PROP_LINE_WIDTH * lw;
+  ink(g, MARK_COLOUR);
+  switch (kind) {
+    case 'drip': {
+      // A thin line, a drop that falls (first 60 % of the cycle) and a ripple ring that grows and fades on the floor.
+      const lip = y - 0.5 * k;
+      const floor = y + 0.5 * k;
+      pSeg(g, x, y - 0.8 * k, x, lip, a * 0.6);
+      const fall = p === null ? 0.5 : Math.min(1, p / 0.6);
+      const rip = p === null ? 0.5 : Math.max(0, (p - 0.6) / 0.4);
+      if (p === null || fall < 1) {
+        ink(g, HIGHLIGHT_COLOUR);
+        pDisc(g, x, lip + (floor - lip) * fall * fall, Math.max(1, 0.03 * k), a);
+        ink(g, MARK_COLOUR);
+      }
+      if (rip > 0) pEllipse(g, x, floor, 0.35 * k * rip, 0.1 * k * rip, a * (1 - rip), 'stroke');
+      return;
+    }
+    case 'tv': {
+      // A closed door with a cold glow spilling from its base; the glow breathes.
+      const hw = 0.45 * k;
+      const hh = k;
+      const b = 1 - 0.35 * w;
+      pRect(g, x - hw, y - hh, 2 * hw, 2 * hh, a * 0.7, 'stroke');
+      pDisc(g, x + hw * 0.7, y, Math.max(1, 0.025 * k), a * 0.6);
+      pEllipse(g, x, y + hh, hw * 1.3, 0.08 * k, a * 0.3 * b, 'fill');
+      ink(g, HIGHLIGHT_COLOUR);
+      pSeg(g, x - hw, y + hh, x + hw, y + hh, a * b);
+      return;
+    }
+    case 'elevator': {
+      // Two half-open sliding doors with a thin bright gap that breathes.
+      const hw = 0.6 * k;
+      const hh = 1.05 * k;
+      const gap = 0.04 * k;
+      const b = 1 - 0.4 * w;
+      pRect(g, x - hw - 0.08 * k, y - hh - 0.08 * k, 2 * hw + 0.16 * k, 2 * hh + 0.08 * k, a * 0.5, 'stroke');
+      pRect(g, x - hw, y - hh, hw - gap, 2 * hh, a * 0.75, 'stroke');
+      pRect(g, x + gap, y - hh, hw - gap, 2 * hh, a * 0.75, 'stroke');
+      pRect(g, x - 2 * gap, y - hh, 4 * gap, 2 * hh, a * 0.25 * b, 'fill');
+      ink(g, HIGHLIGHT_COLOUR);
+      pSeg(g, x, y - hh, x, y + hh, a * b);
+      return;
+    }
+    case 'chime': {
+      // A small call-button plate with a round indicator light that pulses slowly.
+      const r = Math.max(1.5, 0.05 * k);
+      const b = 1 - 0.5 * w;
+      pRect(g, x - 0.08 * k, y - 0.15 * k, 0.16 * k, 0.3 * k, a * 0.5, 'stroke');
+      pDisc(g, x, y, r * 2.5, a * 0.2 * b);
+      ink(g, HIGHLIGHT_COLOUR);
+      pDisc(g, x, y, r, a * b);
+      return;
+    }
+    case 'speaker': {
+      // A lit speaker grille of short horizontal lines; the brightness breathes.
+      const hw = 0.22 * k;
+      const hh = 0.16 * k;
+      const b = 1 - 0.3 * w;
+      pRect(g, x - hw, y - hh, 2 * hw, 2 * hh, a * 0.7 * b, 'stroke');
+      for (let i = 1; i <= 5; i++) {
+        const yy = y - hh + (i * 2 * hh) / 6;
+        pSeg(g, x - hw * 0.8, yy, x + hw * 0.8, yy, a * b);
+      }
+      return;
+    }
+    case 'voice': {
+      // A soft vertical mouth-shaped glow at a door gap; it breathes.
+      const b = 1 - 0.4 * w;
+      pSeg(g, x, y - k, x, y + k, a * 0.35);
+      pEllipse(g, x, y, 0.09 * k, 0.26 * k, a * 0.3 * b, 'fill');
+      ink(g, HIGHLIGHT_COLOUR);
+      pEllipse(g, x, y, 0.035 * k, 0.15 * k, a * 0.6 * b, 'fill');
+      return;
+    }
+    case 'door': {
+      // A closed door panel whose free edge shivers faintly (±1.2 cm, one smooth cycle per 2.2 s).
+      const hw = 0.45 * k;
+      const hh = k;
+      const dx = p === null ? 0 : 0.012 * k * Math.sin(2 * Math.PI * p);
+      pPoly(g, [[x - hw, y - hh], [x + hw + dx, y - hh], [x + hw + dx, y + hh], [x - hw, y + hh]], a * 0.8, 'stroke');
+      pRect(g, x - hw * 0.7, y - hh * 0.85, hw * 1.4, hh * 0.7, a * 0.4, 'stroke');
+      pRect(g, x - hw * 0.7, y + hh * 0.1, hw * 1.4, hh * 0.7, a * 0.4, 'stroke');
+      pDisc(g, x + hw * 0.75, y + 0.05 * k, Math.max(1, 0.03 * k), a * 0.7);
+      return;
+    }
+    case 'lampBuzz': {
+      // A small ceiling lamp; its only motion is the Light_Flicker already in `a`.
+      pSeg(g, x, y - 0.6 * k, x, y - 0.15 * k, a * 0.5);
+      pPoly(g, [[x - 0.08 * k, y - 0.15 * k], [x + 0.08 * k, y - 0.15 * k], [x + 0.2 * k, y], [x - 0.2 * k, y]], a * 0.8, 'stroke');
+      pSeg(g, x - 0.2 * k, y, x - 0.5 * k, y + 0.8 * k, a * 0.15);
+      pSeg(g, x + 0.2 * k, y, x + 0.5 * k, y + 0.8 * k, a * 0.15);
+      ink(g, HIGHLIGHT_COLOUR);
+      pDisc(g, x, y + 0.02 * k, Math.max(1.5, 0.05 * k), a);
+      return;
+    }
+    case 'breath': {
+      // A low, wide dim haze with no solid body; it swells and shrinks slowly.
+      const s = 0.85 + 0.15 * w;
+      for (const f of [1, 0.7, 0.45]) pEllipse(g, x, y, 0.9 * k * s * f, 0.25 * k * s * f, a * (0.06 + 0.05 * w), 'fill');
+      return;
+    }
+    case 'stairs': {
+      // A descending stairwell: receding step lines going down into black, with a faint breath haze below.
+      const n = 6;
+      const top = y - 0.2 * k;
+      for (let i = 0; i < n; i++) {
+        const hw = 0.6 * k * (1 - i * 0.12);
+        const yy = top + i * 0.13 * k;
+        pSeg(g, x - hw, yy, x + hw, yy, a * 0.8 * (1 - i / n));
+      }
+      const lowHw = 0.6 * k * (1 - (n - 1) * 0.12);
+      const lowY = top + (n - 1) * 0.13 * k;
+      pSeg(g, x - 0.6 * k, top, x - lowHw, lowY, a * 0.4);
+      pSeg(g, x + 0.6 * k, top, x + lowHw, lowY, a * 0.4);
+      pEllipse(g, x, y + 0.55 * k, 0.4 * k, 0.12 * k, a * (0.06 + 0.06 * w), 'fill');
+      return;
+    }
+    case 'footsteps': {
+      // A short line of faint footfall marks that fade in and out in sequence (each mark one cycle per 3 s).
+      const n = 4;
+      for (let i = 0; i < n; i++) {
+        const m = p === null ? 0.5 : wave((((p - i / n) % 1) + 1) % 1);
+        pEllipse(g, x + (-0.45 + 0.3 * i) * k, y + (i % 2 === 0 ? -0.05 : 0.05) * k, 0.05 * k, 0.025 * k, a * 0.7 * m, 'fill');
+      }
+      return;
+    }
+    case 'rain': {
+      // Thin diagonal streaks in a 3 m × 2 m patch that fall one streak spacing per cycle (each pixel sees one streak
+      // pass every 2 s); a streak that would cross the patch bottom waits for its wrap.
+      const pw = 3 * k;
+      const ph = 2 * k;
+      const spacing = 0.5 * k;
+      const len = 0.25 * k;
+      const off = (p ?? 0) * spacing;
+      const cols = 10;
+      for (let j = 0; j < cols; j++) {
+        const cx = x - pw / 2 + ((j + 0.5) * pw) / cols;
+        const stagger = (j % 2) * (spacing / 2);
+        for (let m = 0; m < 4; m++) {
+          const y0 = y - ph / 2 + ((m * spacing + off + stagger) % ph);
+          if (y0 + len > y + ph / 2) continue;
+          pSeg(g, cx, y0, cx - 0.06 * k, y0 + len, a * 0.35);
+        }
+      }
+      return;
+    }
+    case 'carousel': {
+      // A ring platform, a striped canopy and four horse silhouettes that turn slowly around it (one orbit in 12 s).
+      const rx = k;
+      const ry = 0.22 * k;
+      const plat = y + 0.4 * k;
+      const apex = y - 0.95 * k;
+      const eave = y - 0.5 * k;
+      pEllipse(g, x, plat, rx, ry, a * 0.7, 'stroke');
+      pPoly(g, [[x - rx, eave], [x, apex], [x + rx, eave]], a * 0.7, 'stroke');
+      for (let i = 1; i <= 5; i++) pSeg(g, x, apex, x - rx + (i * 2 * rx) / 6, eave, a * 0.35);
+      pSeg(g, x, apex, x, plat, a * 0.5);
+      const base = p ?? 0;
+      for (let i = 0; i < 4; i++) {
+        const th = 2 * Math.PI * (base + i / 4);
+        const front = 0.5 + 0.5 * Math.cos(th);
+        const hx = x + rx * 0.85 * Math.sin(th);
+        const hy = plat + ry * 0.85 * Math.cos(th) - 0.3 * k;
+        pSeg(g, hx, eave, hx, hy, a * 0.3 * (0.4 + 0.6 * front));
+        horse(g, hx, hy, 0.28 * k * (0.8 + 0.2 * front), a * (0.35 + 0.5 * front));
+      }
+      return;
+    }
+    case 'mirror': {
+      // Two tall mirror panels with a faint second light that drifts slowly inside the right one.
+      const pw = 0.55 * k;
+      const hh = 0.9 * k;
+      const gap = 0.1 * k;
+      for (const x0 of [x - gap / 2 - pw, x + gap / 2]) {
+        pRect(g, x0, y - hh, pw, 2 * hh, a * 0.65, 'stroke');
+        pSeg(g, x0 + 0.2 * pw, y - 0.5 * hh, x0 + 0.6 * pw, y - 0.9 * hh, a * 0.2);
+      }
+      const lx = x + gap / 2 + pw / 2 + 0.15 * k * Math.sin(2 * Math.PI * (p ?? 0));
+      pDisc(g, lx, y - 0.1 * k, 0.12 * k, a * 0.15);
+      ink(g, HIGHLIGHT_COLOUR);
+      pDisc(g, lx, y - 0.1 * k, Math.max(1, 0.035 * k), a * 0.4);
+      return;
+    }
+    case 'gate': {
+      // A gate of vertical bars with a hanging chain loop and padlock that sway slightly.
+      const hw = 0.8 * k;
+      const hh = k;
+      pSeg(g, x - hw, y - hh, x + hw, y - hh, a * 0.7);
+      pSeg(g, x - hw, y + hh, x + hw, y + hh, a * 0.7);
+      for (let i = 0; i <= 6; i++) {
+        const bx = x - hw + (i * 2 * hw) / 6;
+        pSeg(g, bx, y - hh - 0.08 * k, bx, y + hh, a * 0.75);
+      }
+      const sway = p === null ? 0 : 0.04 * k * Math.sin(2 * Math.PI * p);
+      pArc(g, x + sway, y - 0.1 * k, 0.22 * k, 0.15 * Math.PI, 0.85 * Math.PI, a * 0.8, 'stroke');
+      pArc(g, x + sway, y - 0.1 * k, 0.24 * k, 0.15 * Math.PI, 0.85 * Math.PI, a * 0.4, 'stroke');
+      pRect(g, x + sway - 0.05 * k, y + 0.12 * k, 0.1 * k, 0.1 * k, a * 0.7, 'stroke');
+      return;
+    }
+    case 'wind': {
+      // A slow drifting haze across the view (one smooth back-and-forth in 9 s).
+      const drift = p === null ? 0 : 0.4 * k * Math.sin(2 * Math.PI * p);
+      for (let i = 0; i < 3; i++) {
+        pEllipse(g, x + drift * (1 - i * 0.3), y - 0.3 * k + i * 0.3 * k, 1.6 * k * (1 - i * 0.15), 0.12 * k, a * 0.07, 'fill');
+      }
+      return;
+    }
+    case 'phone': {
+      // A desk phone that gives one decaying wobble (±2 cm) in the first half of each 2.4 s cycle, then rests.
+      const u = p === null ? 1 : p / 0.5;
+      const cx = x + (u < 1 ? 0.02 * k * Math.sin(2 * Math.PI * u) * (1 - u) : 0);
+      pPoly(g, [[cx - 0.16 * k, y + 0.08 * k], [cx + 0.16 * k, y + 0.08 * k], [cx + 0.12 * k, y - 0.04 * k], [cx - 0.12 * k, y - 0.04 * k]], a * 0.8, 'stroke');
+      pPoly(g, [[cx - 0.17 * k, y - 0.06 * k], [cx - 0.14 * k, y - 0.12 * k], [cx + 0.14 * k, y - 0.12 * k], [cx + 0.17 * k, y - 0.06 * k]], a * 0.9, 'stroke', false);
+      pArc(g, cx, y + 0.02 * k, 0.04 * k, 0, FULL, a * 0.6, 'stroke');
+      return;
+    }
+    case 'onAir': {
+      // The red ON AIR lamp (20.6: the one Prop in the Danger_Accent): a boxed bar whose brightness breathes, no flash.
+      const b = 1 - 0.3 * w;
+      ink(g, DANGER_ACCENT);
+      pRect(g, x - 0.42 * k, y - 0.2 * k, 0.84 * k, 0.4 * k, a * 0.15 * b, 'fill');
+      pRect(g, x - 0.35 * k, y - 0.125 * k, 0.7 * k, 0.25 * k, a * b, 'stroke');
+      pRect(g, x - 0.27 * k, y - 0.06 * k, 0.54 * k, 0.12 * k, a * 0.7 * b, 'fill');
+      return;
+    }
+    case 'tape': {
+      // Two tape reels whose three spokes turn slowly (one revolution in 4.5 s).
+      const turn = 2 * Math.PI * (p ?? 0);
+      for (const side of [-1, 1]) {
+        const rx = x + side * 0.25 * k;
+        pArc(g, rx, y, 0.18 * k, 0, FULL, a * 0.8, 'stroke');
+        pDisc(g, rx, y, Math.max(1, 0.03 * k), a * 0.7);
+        for (let j = 0; j < 3; j++) {
+          const th = turn + (j * 2 * Math.PI) / 3;
+          pSeg(g, rx + 0.04 * k * Math.cos(th), y + 0.04 * k * Math.sin(th), rx + 0.16 * k * Math.cos(th), y + 0.16 * k * Math.sin(th), a * 0.6);
+        }
+      }
+      pSeg(g, x - 0.25 * k, y + 0.18 * k, x + 0.25 * k, y + 0.18 * k, a * 0.5);
+      return;
+    }
+    case 'heartbeat': {
+      // A soft round light with a slow double pulse (two smooth bells per 2 s cycle).
+      const pulse = p === null ? 0.6 : Math.max(bell(p, 0.1, 0.08), 0.7 * bell(p, 0.3, 0.08));
+      const amp = 0.5 + 0.5 * pulse;
+      const r = Math.max(1.5, 0.07 * k);
+      pDisc(g, x, y, r * 3, a * 0.25 * amp);
+      ink(g, HIGHLIGHT_COLOUR);
+      pDisc(g, x, y, r, a * amp);
+      return;
+    }
+    case 'dawn': {
+      // A pale horizontal dawn band low on the back wall, breathing very slowly (10 s).
+      const b = 1 - 0.15 * w;
+      pRect(g, x - 2.2 * k, y - 0.2 * k, 4.4 * k, 0.4 * k, a * 0.08 * b, 'fill');
+      pSeg(g, x - 2 * k, y - 0.075 * k, x + 2 * k, y - 0.075 * k, a * 0.4 * b);
+      ink(g, HIGHLIGHT_COLOUR);
+      pRect(g, x - 2 * k, y - 0.075 * k, 4 * k, 0.15 * k, a * 0.25 * b, 'fill');
+      return;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Shadow_Figure (radio-visual-polish Requirement 20.11, 20.12, 20.6; design "Haunted_Scenery" Shadow_Figure, D18).
+// A rare, decorative silhouette at the edge of the Flashlight_Cone, only at Fear_Level 3 with motion on. Decided by an
+// FNV-1a hash of the state (nodeId, visitedCount, facingDeg), never Math.random, so the same state always gives the
+// same answer and a turn or a step clears it. Never over a Doorway_Opening: the painter suppresses a placement whose
+// side holds one (shadowBlocked). Pure; nothing throws.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Where the Shadow_Figure stands: on the left or right edge of the Flashlight_Cone; xFrac in [0, 1] places it across
+ *  the inner half of the cone's soft edge, from the half-angle CONE_DEG / 2 (0) to CONE_DEG / 2 + CONE_SOFT_DEG / 2 (1). */
+export interface ShadowPlacement { side: 'left' | 'right'; xFrac: number }
+
+/** One state that shows the Shadow_Figure at level 3 (from shadowStates). */
+export interface ShadowState { nodeId: string; facingDeg: number; visitedCount: number }
+
+/** A state shows the figure when its hash mod SHADOW_MOD is 0: about 1 in 7 (≈ 14 %, fearParams(3).shadowChance). */
+export const SHADOW_MOD = 7;
+/** The figure stands this far in front of the side wall, in metres. */
+export const SHADOW_WALL_INSET_M = 0.3;
+/** Its neck height relative to the ear (Listener_Space y), in metres: a figure about 1.75 m tall. */
+export const SHADOW_NECK_Y = -0.1;
+/** Base alphas before placeAlpha, Depth_Fog and the Flashlight_Cone: the dark body fill and the Danger_Accent rim. */
+export const SHADOW_FILL_ALPHA = 0.85;
+export const SHADOW_RIM_ALPHA = 0.6;
+/** Largest figure scale in pixels per metre, as a share of min(width, height), so a near figure never fills the view. */
+export const SHADOW_MAX_SCALE = 0.3;
+const SHADOW_RIM_WIDTH = 1;
+const QUARTER_FACINGS = [0, 90, 180, 270] as const;
+
+/** The Shadow_Figure placement or null (20.11). null unless `level === 3` and `motionOn === true`, and for a
+ *  non-string nodeId or a non-finite visitedCount or facingDeg. Otherwise h = FNV-1a of "nodeId|visitedCount|facing"
+ *  (facing reduced mod 360, so 360 and 0 are the same facing) shows the figure when h mod SHADOW_MOD is 0, on the side
+ *  bit 16 of h picks, at xFrac = bits 8 to 15 of h / 255. It depends on nothing else, so it stays put within a node and
+ *  facing and is gone (or moves) on the next facingDeg or nodeId change. Deterministic: no Math.random, no clock. */
+export function shadowFigure(nodeId: string, visitedCount: number, facingDeg: number, level: number, motionOn: boolean): ShadowPlacement | null {
+  if (level !== 3 || motionOn !== true) return null;
+  if (typeof nodeId !== 'string' || !finite(visitedCount, facingDeg)) return null;
+  const facing = (((facingDeg % 360) + 360) % 360) + 0; // + 0 turns −0 into 0
+  const h = hashId(`${nodeId}|${visitedCount + 0}|${facing}`);
+  if (h % SHADOW_MOD !== 0) return null;
+  return { side: (h >>> 16) & 1 ? 'right' : 'left', xFrac: ((h >>> 8) & 0xff) / 255 };
+}
+
+function isPlacement(p: unknown): p is ShadowPlacement {
+  if (typeof p !== 'object' || p === null) return false;
+  const { side, xFrac } = p as ShadowPlacement;
+  return (side === 'left' || side === 'right') && finite(xFrac);
+}
+
+/** True when the placement's side holds a Doorway_Opening of `doors` (a left or right doorway on that side wall), so the
+ *  figure is suppressed for that state (20.11, design Error Handling). An invalid placement counts as blocked. */
+export function shadowBlocked(p: ShadowPlacement, doors: readonly Doorway[]): boolean {
+  if (!isPlacement(p)) return true;
+  if (!Array.isArray(doors)) return false;
+  return doors.some((d) => typeof d === 'object' && d !== null && d.dir === p.side);
+}
+
+/** Test helper (checkpoint 26): every (nodeId, facingDeg, visitedCount) of `world`, for the four quarter facings and
+ *  visitedCount 1 to the node count, that shows the Shadow_Figure at level 3 with motion on. A state is listed only
+ *  when no exit of the node, all of them treated as known, opens on the figure's side, so a listed state shows the
+ *  figure whatever the Known_Exit set holds. Order: world node order, then visitedCount, then facing. Pure; bad input → []. */
+export function shadowStates(world: World): ShadowState[] {
+  if (typeof world !== 'object' || world === null || typeof world.nodes !== 'object' || world.nodes === null) return [];
+  const nodes = Object.values(world.nodes).filter(
+    (n): n is Node => typeof n === 'object' && n !== null && typeof n.id === 'string' && Array.isArray(n.exits),
+  );
+  const out: ShadowState[] = [];
+  for (const node of nodes) {
+    const ids = node.exits.filter((e) => typeof e === 'object' && e !== null && typeof e.id === 'string').map((e) => e.id);
+    const known: KnownExits = { worldId: typeof world.id === 'string' ? world.id : '', nodeId: node.id, ids };
+    for (let visitedCount = 1; visitedCount <= nodes.length; visitedCount++) {
+      for (const facingDeg of QUARTER_FACINGS) {
+        const p = shadowFigure(node.id, visitedCount, facingDeg, 3, true);
+        if (p && !shadowBlocked(p, doorways(node, known, facingDeg))) out.push({ nodeId: node.id, facingDeg, visitedCount });
+      }
+    }
+  }
+  return out;
+}
+
+/** Draws the Shadow_Figure (20.12, 20.6): a plain head-and-shoulders silhouette standing SHADOW_WALL_INSET_M in front
+ *  of the side wall at the cone-edge angle of its placement, projected like the room (so it sits at the true facing and
+ *  sways with the view). The body is filled in the dark --line colour, then a thin DANGER_ACCENT rim is stroked round
+ *  the head and shoulders (not the cut-off bottom). Both alphas are base × placeAlpha × Depth_Fog × Flashlight_Cone.
+ *  A figure that does not project, or has zero alpha, draws nothing. No gore, no real person, no game information. */
+function drawShadowFigure(g: ViewContext, view: ViewParams, p: ShadowPlacement, place: number, fogPow: number, lw: number): void {
+  const angle = (CONE_DEG / 2 + clamp01(p.xFrac) * (CONE_SOFT_DEG / 2)) * DEG;
+  const xw = WALL_M - SHADOW_WALL_INSET_M;
+  const sign = p.side === 'left' ? -1 : 1;
+  const pr = projectPoint({ x: sign * xw, y: SHADOW_NECK_Y, z: -xw / Math.tan(angle) }, view);
+  if (!pr) return;
+  const a = clamp01(place * fog(pr.depth, fogPow) * coneFactor(pr.x, pr.y, view));
+  if (!(a > 0)) return;
+  const k = Math.min(SHADOW_MAX_SCALE * Math.min(view.width, view.height), pr.size);
+  if (!(k > 0)) return;
+  const at = (u: number, v: number): Pt => [pr.x + u * k, pr.y + v * k];
+  // Head (an ellipse above the neck) and shoulders (a bust cut off at the chest), in metres, +v down.
+  const head = { cx: pr.x, cy: pr.y - 0.13 * k, rx: 0.085 * k, ry: 0.11 * k };
+  const outline: Pt[] = [
+    at(-0.26, 0.62), at(-0.25, 0.14), at(-0.22, 0.07), at(-0.09, 0.03), at(-0.05, -0.02),
+    at(0.05, -0.02), at(0.09, 0.03), at(0.22, 0.07), at(0.25, 0.14), at(0.26, 0.62),
+  ];
+  ink(g, RING_COLOUR);
+  pPoly(g, outline, a * SHADOW_FILL_ALPHA, 'fill');
+  pEllipse(g, head.cx, head.cy, head.rx, head.ry, a * SHADOW_FILL_ALPHA, 'fill');
+  ink(g, DANGER_ACCENT);
+  g.lineWidth = SHADOW_RIM_WIDTH * lw;
+  pPoly(g, outline, a * SHADOW_RIM_ALPHA, 'stroke', false);
+  pEllipse(g, head.cx, head.cy, head.rx, head.ry, a * SHADOW_RIM_ALPHA, 'stroke');
+  ink(g, MARK_COLOUR);
 }

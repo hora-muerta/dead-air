@@ -1022,8 +1022,8 @@ task" above apply. Task 25 edits `src/player/props.ts` (new), `src/player/visual
 `test/radio-visual.units.test.ts` and `test/radio-visual.properties.test.ts` only; it edits no file in `src/engine/`
 or `story/`. No new SVG file is added (design "Resolved during analysis" item 25).
 
-- [ ] 25. Haunted_Scenery (Requirement 20)
-  - [ ] 25.1 Add the Prop_Table module `src/player/props.ts`
+- [x] 25. Haunted_Scenery (Requirement 20)
+  - [x] 25.1 Add the Prop_Table module `src/player/props.ts`
     - Add `propFor(soundRef)`, `knownSoundRefs()`, and the `PropKind` and `PropSpec` types of design "Data Models"
       (`src/player/props.ts` block). Pure: no DOM, no clock, no randomness; never throws.
     - Cover every `soundRef` of the three story files, one Prop_Kind each (several refs may share a kind), as the
@@ -1034,7 +1034,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - _Requirements: 20.3, 20.4, 20.5_
     - _Design: Haunted_Scenery (Prop_Table), `src/player/props.ts`, D16_
 
-  - [ ] 25.2 Write the Prop_Table coverage unit test in `test/radio-visual.units.test.ts`
+  - [x] 25.2 Write the Prop_Table coverage unit test in `test/radio-visual.units.test.ts`
     - For every `soundRef` read from `story/tower.json`, `story/maze.json` and `story/booth.json`, assert
       `propFor(soundRef).kind !== 'fallback'`; an invented `soundRef` gives `fallback`; `knownSoundRefs()` holds no
       duplicate; only `onAir` has `danger` true; `amb/stairwell_breath` maps to `stairs`.
@@ -1043,7 +1043,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - _Requirements: 2.10, 20.4_
     - _Design: Testing Strategy (Unit tests, Prop_Table coverage)_
 
-  - [ ] 25.3 Add `fearParams`, `fog` and the Haunted_Scenery constants to `src/player/visualizer.ts`
+  - [x] 25.3 Add `fearParams`, `fog` and the Haunted_Scenery constants to `src/player/visualizer.ts`
     - Add `CEIL_M`, `BACK_WALL_M`, `CONE_DEG`, `CONE_AMBIENT`, `GRAIN_FRAME_MS`, `BURST_MS`, `BURST_COOLDOWN_MS`,
       `SHAKE_MS`, `SHAKE_PX`, `DANGER_ACCENT`, the `FearParams` type, `fearParams(level)` and `fog(depthM, fogPow)`
       from design "Data Models" (Haunted_Scenery block) and the fear table of D17.
@@ -1054,7 +1054,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - _Requirements: 20.2, 20.8, 20.9, 20.10_
     - _Design: Haunted_Scenery (Depth_Fog, Fear_Params table), D15, D17_
 
-  - [ ] 25.4 Write property test for the Fear_Params in `test/radio-visual.properties.test.ts`
+  - [x] 25.4 Write property test for the Fear_Params in `test/radio-visual.properties.test.ts`
     - **Property 16: Fear_Params are bounded and monotone in the Fear_Level**
     - **Validates: Requirements 20.8, 20.9, 20.10**
     - Generators and oracle as in design "Testing Strategy", row 16: any double as the level clamps; every field in
@@ -1062,7 +1062,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 16: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 25.5 Add the Room_Shell, Doorway_Openings and Depth_Fog to `paintView` in `src/player/visualizer.ts`
+  - [x] 25.5 Add the Room_Shell, Doorway_Openings and Depth_Fog to `paintView` in `src/player/visualizer.ts`
     - Draw the Room_Shell: the floor (the existing Floor_Grid), two side walls at `WALL_M`, a ceiling at `CEIL_M` and
       a back wall at `BACK_WALL_M`, all in cut cells. Draw each Doorway_Frame of 19.5 as a Doorway_Opening: skip the
       wall lines inside the frame rectangle and stroke the frame edges (an ahead opening cuts the back wall, a left or
@@ -1077,7 +1077,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - _Requirements: 20.1, 20.2, 20.19_
     - _Design: Haunted_Scenery (Room_Shell geometry, Depth_Fog, Painter draw order), D15_
 
-  - [ ] 25.6 Add the Flashlight_Cone to `src/player/visualizer.ts` and apply it in `paintView`
+  - [x] 25.6 Add the Flashlight_Cone to `src/player/visualizer.ts` and apply it in `paintView`
     - Add `coneFactor(sx, sy, view)` returning a multiplier in `[CONE_AMBIENT, 1]` that falls with the screen angle
       from the cone axis (the view centre, which carries `swayX`/`swayY`, so the cone sways and pans). Multiply every
       element's alpha by `coneFactor` of its screen position, so outside the cone the room stays at the ambient floor
@@ -1087,7 +1087,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - _Requirements: 20.7_
     - _Design: Haunted_Scenery (Flashlight_Cone), D17_
 
-  - [ ] 25.7 Paint the Props from the Prop_Table in `paintView` (`src/player/visualizer.ts`)
+  - [x] 25.7 Paint the Props from the Prop_Table in `paintView` (`src/player/visualizer.ts`)
     - For each Sound_Light, look up its Prop_Kind through the scene `props` map (built in `main.ts` from
       `propFor(blip.soundRef).kind`) and draw the Prop shape of the design Prop_Table at the light's position; an id
       with no entry, or a `fallback` kind, draws the 19.8 Sound_Light. A source behind the player or closer than
@@ -1100,7 +1100,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - _Requirements: 20.3, 20.4, 20.5, 20.6, 20.16_
     - _Design: Haunted_Scenery (Prop_Table, Painter draw order), D16_
 
-  - [ ] 25.8 Add the Film_Grain, Radio_Static, Static_Burst and Camera_Shake to `src/player/visualizer.ts`
+  - [x] 25.8 Add the Film_Grain, Radio_Static, Static_Burst and Camera_Shake to `src/player/visualizer.ts`
     - Add `grainFrame(tMs)` (advances at most once per `GRAIN_FRAME_MS`), `staticBurst(elapsedMs)` (one rise-and-fall
       over `BURST_MS`, 0 outside it and for a non-finite input), `cameraShake(elapsedMs, amplitudePx)` (a bounded
       one-shot decaying to 0 by `SHAKE_MS`, `|dx|, |dy| ≤ amp`), and the Film_Grain and Radio_Static drawing in
@@ -1108,20 +1108,25 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
       tints with `DANGER_ACCENT`.
     - Pure helpers: time is an argument; a non-finite input returns the rest value. The grain and static change their
       drawn frame no more than three times in any 1 second window (20.16).
+    - `GRAIN_FRAME_MS` is 500 ms: `grainFrame` takes at most 3 distinct values (2 changes) in any closed 1 s window
+      (400 ms gave 4, found by Property 17 in task 25.9).
     - Journal line.
     - _Requirements: 20.13, 20.14, 20.15, 20.16_
     - _Design: Haunted_Scenery (Film_Grain and Radio_Static, Static_Burst and Camera_Shake), D18_
 
-  - [ ] 25.9 Write property test for the fear flicker and Film_Grain Flash limit in `test/radio-visual.properties.test.ts`
+  - [x] 25.9 Write property test for the fear flicker and Film_Grain Flash limit in `test/radio-visual.properties.test.ts`
     - **Property 17: The fear flicker and the Film_Grain never flash**
     - **Validates: Requirements 20.16**
     - Generators and oracle as in design "Testing Strategy", row 17: the flicker sampled every 10 ms over any 1 s
       window changes direction at most `2 × flickerHz` times; `grainFrame` takes at most three distinct values in any
       1 s window.
+    - `GRAIN_FRAME_MS` is 500 ms (at most 3 distinct grain frames in any closed 1 s window). The fear flicker is the
+      pure exported `fearDim(fp, tMs)` in `src/player/visualizer.ts` (moved out of `main.ts`), so both halves of
+      Property 17 are tested; no `it.todo` remains.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 17: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 25.10 Write property test for the Static_Burst in `test/radio-visual.properties.test.ts`
+  - [x] 25.10 Write property test for the Static_Burst in `test/radio-visual.properties.test.ts`
     - **Property 18: The Static_Burst rises and falls once and respects the cooldown**
     - **Validates: Requirements 20.13, 20.14, 20.16**
     - Generators and oracle as in design "Testing Strategy", row 18: `staticBurst` in [0, 1], 0 outside
@@ -1130,7 +1135,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 18: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 25.11 Write property test for the Camera_Shake in `test/radio-visual.properties.test.ts`
+  - [x] 25.11 Write property test for the Camera_Shake in `test/radio-visual.properties.test.ts`
     - **Property 20: The Camera_Shake is bounded and settles**
     - **Validates: Requirements 20.15**
     - Generators and oracle as in design "Testing Strategy", row 20: `|dx|, |dy| ≤ amp`; 0 at or past `SHAKE_MS` and
@@ -1138,7 +1143,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 20: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 25.12 Add the Shadow_Figure to `src/player/visualizer.ts` and draw it in `paintView`
+  - [x] 25.12 Add the Shadow_Figure to `src/player/visualizer.ts` and draw it in `paintView`
     - Add `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returning a placement or `null`, and the
       test helper `shadowStates(world)`. Decide with an FNV-1a hash of the state, no `Math.random`; `null` unless the
       level is 3 and motion is on; never over a Doorway_Opening (suppress that state). Draw a plain dark silhouette
@@ -1148,7 +1153,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - _Requirements: 20.11, 20.12, 20.6_
     - _Design: Haunted_Scenery (Shadow_Figure, Painter draw order), D18_
 
-  - [ ] 25.13 Write property test for the Shadow_Figure in `test/radio-visual.properties.test.ts`
+  - [x] 25.13 Write property test for the Shadow_Figure in `test/radio-visual.properties.test.ts`
     - **Property 19: The Shadow_Figure appears only at level 3, is deterministic, and clears on a turn or step**
     - **Validates: Requirements 20.11, 20.12**
     - Generators and oracle as in design "Testing Strategy", row 19: `null` unless level 3 and motion on; same
@@ -1157,7 +1162,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 19: …`. Required by Requirement 2.10.
     - Journal line.
 
-  - [ ] 25.14 Write unit tests for the Haunted_Scenery drawing and helpers in `test/radio-visual.units.test.ts`
+  - [x] 25.14 Write unit tests for the Haunted_Scenery drawing and helpers in `test/radio-visual.units.test.ts`
     - `fearParams` at the three levels and for a fraction, an out-of-range and a `NaN` level (clamped, frozen);
       `staticBurst`, `cameraShake` and `grainFrame` examples; `shadowFigure` null at levels 1 and 2 and with motion
       off, a known level-3 state returning a placement, and `shadowStates` listing at least one Tower state.
@@ -1170,7 +1175,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
     - _Requirements: 2.10, 20.1, 20.4, 20.11, 20.13, 20.15, 20.21_
     - _Design: Testing Strategy (Unit tests)_
 
-  - [ ] 25.15 Wire the Haunted_Scenery into `src/player/main.ts`
+  - [x] 25.15 Wire the Haunted_Scenery into `src/player/main.ts`
     - Read the Fear_Level from `s.intensity` each frame and pass `fearParams(s.intensity)` to `paintView`; build the
       scene `props` map from the frame's Blips (`propFor(blip.soundRef).kind`), reusing the single `soundRadar` call
       (20.20).
@@ -1179,7 +1184,7 @@ or `story/`. No new SVG file is added (design "Resolved during analysis" item 25
       higher `intensity` than the node held before the step. On either, with motion on and the burst cooldown elapsed
       (`BURST_COOLDOWN_MS`), start a Static_Burst and a Camera_Shake (20.13, 20.14).
     - Each motion frame uses `fp.swayPeriodMs` for the Idle_Sway, `fp.flickerDepth`/`fp.flickerHz` for the fear
-      flicker, `fp.fogPow`, `fp.grainStrength`/`fp.staticStrength` (plus `staticBurst`), `cameraShake(…)` added to the
+      flicker (through `fearDim(fp, now)` from `visualizer.ts`, applied to the drawn light alphas), `fp.fogPow`, `fp.grainStrength`/`fp.staticStrength` (plus `staticBurst`), `cameraShake(…)` added to the
       sway, `grainFrame(now)` and `shadowFigure(s.nodeId, s.visited.length, s.facingDeg, s.intensity, true)`.
     - Under Reduced_Motion the still snapshot keeps the still fog and a still grain frame, with no sway, flicker,
       burst, shake or Shadow_Figure (20.17), keeping the Requirement 19.16 behaviour.

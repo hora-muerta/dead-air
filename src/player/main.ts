@@ -28,10 +28,12 @@ import { CREDITS } from './credits.generated.ts';
 import { clearInert, CREDITS_BACKGROUND_IDS, setInertExcept } from './inert.ts';
 import { soundRadar, type RadarBlip } from '../engine/radar.ts';
 import {
-  blipToListenerPoint, doorways, fadeLights, FOV_DEG, idleSway, lightAlpha, movingIds, paintView, panDoorFade, panStep, shortestDelta,
-  stillTrail, STILL_TRAIL_SAMPLES, SWAY_PX, TRAIL_SPACING_MS, trailStep, walkStep, type Doorway, type Light, type Pan, type TrailPoint,
-  type ViewScene, type Walk,
+  blipToListenerPoint, BURST_COOLDOWN_MS, cameraShake, doorways, fadeLights, fearDim, fearParams, FOV_DEG, grainFrame, idleSway, lightAlpha,
+  movingIds, paintView, panDoorFade, panStep, shadowFigure, SHAKE_PX, shortestDelta, staticBurst, stillTrail, STILL_TRAIL_SAMPLES,
+  SWAY_PERIOD_MS, SWAY_PX, TRAIL_SPACING_MS, trailStep, walkStep, type Doorway, type Light, type Pan,
+  type ShadowPlacement, type TrailPoint, type ViewScene, type Walk,
 } from './visualizer.ts';
+import { propFor, type PropKind } from './props.ts';
 import { initialPhase, phaseOf, phaseStep, type PhaseInput, type PhaseModel } from './phase.ts';
 import { exitButtons, knownExitsStep, noKnownExits, type KnownExits } from './exits.ts';
 
@@ -556,6 +558,7 @@ function run(events: readonly EngineEvent[]): boolean {
   const knownBefore = known; // the doorway set shown before a turn is drawn from it during the Pan (design D14)
   known = knownExitsStep(known, world.id, s.nodeId, events); // Engine_Events only (D6, R7.1, R7.3)
   renderExits();
+  scareStep(events); // before viewStep, which moves viewNodeId to the new node (20.13, 20.14)
   viewStep(knownBefore); // a turn starts a Pan, a walk a Walk_Motion (19.12, 19.13)
   const effects = routeEvents(events, routeCtx());
   const { groups, menuFocused } = interpret(effects);
@@ -670,6 +673,46 @@ let trail: TrailPoint[] = [];
 /** The `nodeId` and `facingDeg` the view last took in; run() compares the new state with them. */
 let viewNodeId: string | null = null;
 let viewFacingDeg = 0;
+/** Static_Burst and Camera_Shake starts, and the last burst for the cooldown (20.13 to 20.15, design "Frame loop
+ *  changes"). -Infinity means none: staticBurst and cameraShake give their rest value for a non-finite elapsed time. */
+let burstStartMs = -Infinity;
+let burstLastMs = -Infinity;
+let shakeStartMs = -Infinity;
+/** The Idle_Sway clock in ms, in [0, SWAY_PERIOD_MS): advanced each motion frame at the Fear_Level's rate. */
+let swayClockMs = 0;
+
+/** True when the step's Engine_Events hold a Lock_Fail (a `play_cue` of `locked` or `gesture_fail`) or a Scare (a
+ *  `bulletin`, or a `set_scene` to a node of intensity 3 or of higher intensity than the node the view held before
+ *  the step). Reads `s.events`-derived events, `world` and `viewNodeId` only (20.13, 20.20). */
+function isScareOrLockFail(events: readonly EngineEvent[]): boolean {
+  const before = viewNodeId === null ? undefined : world.nodes[viewNodeId];
+  return events.some((e) => {
+    if (e.kind === 'play_cue') return e.cue === 'locked' || e.cue === 'gesture_fail';
+    if (e.kind === 'bulletin') return true;
+    if (e.kind !== 'set_scene') return false;
+    const to = world.nodes[e.nodeId];
+    if (!to) return false;
+    return to.intensity === 3 || (before !== undefined && to.intensity > before.intensity);
+  });
+}
+
+/** Called by run() before viewStep: on a Scare or Lock_Fail, with motion on and at least BURST_COOLDOWN_MS since the
+ *  last burst, starts one Static_Burst and one Camera_Shake (20.13, 20.14). Under Reduced_Motion none starts (20.17). */
+function scareStep(events: readonly EngineEvent[]): void {
+  if (!s || reducedMotion || !isScareOrLockFail(events)) return;
+  const now = performance.now();
+  if (now - burstLastMs < BURST_COOLDOWN_MS) return;
+  burstStartMs = now;
+  burstLastMs = now;
+  shakeStartMs = now;
+}
+
+/** Blip id → Prop_Kind from the Prop_Table, built from the frame's one soundRadar result (20.3, 20.20). */
+function blipProps(blips: readonly RadarBlip[]): Map<string, PropKind> {
+  const out = new Map<string, PropKind>();
+  for (const b of blips) out.set(b.id, propFor(b.soundRef).kind);
+  return out;
+}
 
 /** Puts the view at rest on the current state: no Pan, no Walk_Motion, no light and no Trail. */
 function resetView(): void {
@@ -680,6 +723,8 @@ function resetView(): void {
   pan = { fromDeg: viewFacingDeg, toDeg: viewFacingDeg, startMs: -Infinity };
   walk = { startT: 0, startMs: -Infinity };
   panOld = { nodeId: null, facingDeg: viewFacingDeg, doors: [] };
+  burstStartMs = -Infinity; // burstLastMs is kept, so the cooldown still holds (20.14)
+  shakeStartMs = -Infinity;
 }
 
 /** Called by run() after each step: a new `facingDeg` starts a Pan from the current Shown_Facing and empties the Trail
@@ -784,9 +829,14 @@ function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
   const moving = movingIds(blips);
   const node = world.nodes[s.nodeId];
   const doors = node ? doorways(node, known, s.facingDeg) : [];
+  const fear = fearParams(s.intensity); // the Fear_Level, read each frame (20.8)
+  const props = blipProps(blips); // the same Blips feed the Props and the Sound_Lights (20.3, 20.20)
   let yawOffsetDeg = 0, swayX = 0, swayY = 0, gridShiftM = 0, placeAlpha = 1, doorFade = 1;
   let oldDoorways: ViewScene['oldDoorways'];
   let flickerAt: number | null = null;
+  // Reduced_Motion: the still grain frame 0, no burst and no figure (20.17). Motion on: set below.
+  let grainFrameIndex = 0, staticBurstStrength = 0, dim = 1;
+  let shadow: ShadowPlacement | null = null;
   if (still) {
     lights = blipLights(blips);
     const samples: Light[][] = [];
@@ -805,13 +855,26 @@ function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
     ({ gridShiftM, placeAlpha } = walkStep(walk, nowMs - walk.startMs));
     lights = fadeLights(lights, blipLights(blips), dtMs, false);
     trail = trailStep(trail, lights, moving, dtMs);
-    ({ dx: swayX, dy: swayY } = idleSway(nowMs, SWAY_PX * dpr));
+    // Idle_Sway at the Fear_Level's period: idleSway's fixed SWAY_PERIOD_MS cycle on a clock that advances by
+    // dtMs × SWAY_PERIOD_MS / swayPeriodMs, so a level change slows the breathing without a jump.
+    swayClockMs = (swayClockMs + (dtMs * SWAY_PERIOD_MS) / fear.swayPeriodMs) % SWAY_PERIOD_MS;
+    ({ dx: swayX, dy: swayY } = idleSway(swayClockMs, SWAY_PX * dpr));
+    const shake = cameraShake(nowMs - shakeStartMs, SHAKE_PX * dpr); // a bounded one-shot on the sway (20.15)
+    swayX += shake.dx;
+    swayY += shake.dy;
     flickerAt = nowMs;
+    dim = fearDim(fear, nowMs);
+    grainFrameIndex = grainFrame(nowMs); // at most one new grain frame per GRAIN_FRAME_MS (20.16)
+    staticBurstStrength = staticBurst(nowMs - burstStartMs);
+    shadow = shadowFigure(s.nodeId, s.visited.length, s.facingDeg, s.intensity, true);
   }
+  // The fear flicker dims the drawn copy only; `lights` keeps the faded alpha that fadeLights and trailStep read.
+  const shownLights = dim === 1 ? lights : lights.map((l) => ({ ...l, alpha: l.alpha * dim }));
   paintView(gfx.g, width, height, {
     view: { width, height, fovDeg: FOV_DEG, yawOffsetDeg, swayX, swayY },
-    gridShiftM, placeAlpha, doorways: doors, lights, trail, flickerAt, lineScale: dpr, doorFade,
+    gridShiftM, placeAlpha, doorways: doors, lights: shownLights, trail, flickerAt, lineScale: dpr, doorFade,
     ...(oldDoorways ? { oldDoorways } : {}),
+    fear, props, grainFrameIndex, staticBurstStrength, shadow,
   });
   return true;
 }
@@ -866,6 +929,8 @@ function resetMotion(): void {
   pan = { fromDeg: viewFacingDeg, toDeg: viewFacingDeg, startMs: -Infinity };
   walk = { startT: 0, startMs: -Infinity };
   panOld = { nodeId: null, facingDeg: viewFacingDeg, doors: [] };
+  burstStartMs = -Infinity; // no burst or shake left pending for when motion comes back (20.17)
+  shakeStartMs = -Infinity;
 }
 
 /** Reduced_Motion from the browser and its changes during play, applied at once with no reload (R7.2, R7.3). The
