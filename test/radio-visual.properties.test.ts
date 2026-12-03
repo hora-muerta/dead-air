@@ -21,6 +21,7 @@ import {
   BURST_COOLDOWN_MS,
   BURST_MS,
   DOOR_ALPHA,
+  EDGE_BEHIND_EPS_M,
   EDGE_FRAC,
   EDGE_W_FRAC,
   FLICKER_DEPTH,
@@ -1787,9 +1788,19 @@ describe("Property 21: Every Prop is placed on screen or as an Edge_Silhouette o
         const expectedIds = drawn.filter((l) => !(room && props.get(l.id) === 'carousel')).map((l) => l.id);
         if (room && carousels[0]) expectedIds.push(carousels[0].id);
         const ids = placements.map((p) => p.id);
-        expect([...ids].sort()).toEqual([...expectedIds].sort());
+        // One anchor per expected id; a source straight behind (does not project, rotated |x| < 0.05) has no placement.
+        expect([...anchors.map((a) => a.id)].sort()).toEqual([...expectedIds].sort());
+        const straightBehind = (a: PropAnchor): boolean => {
+          const dd = a.fixedYaw ? 0 : v.yawOffsetDeg;
+          if (projectPoint(a.p, { ...v, yawOffsetDeg: dd }) !== null) return false;
+          const rr = (dd * Math.PI) / 180;
+          // The room carousel is a fixture of the room and keeps its Edge_Silhouette.
+          return a.rule !== 'room' && !(Math.abs(a.p.x * Math.cos(rr) + a.p.z * Math.sin(rr)) >= EDGE_BEHIND_EPS_M);
+        };
+        const placedIds = anchors.filter((a) => !straightBehind(a)).map((a) => a.id);
+        expect([...ids].sort()).toEqual([...placedIds].sort());
         expect(ids).not.toContain('ghost');
-        if (room) expect(placements.filter((p) => p.kind === 'carousel')).toHaveLength(1);
+        if (room && placements.some((p) => p.kind === 'carousel')) expect(placements.filter((p) => p.kind === 'carousel')).toHaveLength(1);
 
         const byId = new Map<string, PropAnchor>(anchors.map((a) => [a.id, a]));
         for (const pl of placements) {
@@ -1820,7 +1831,10 @@ describe("Property 21: Every Prop is placed on screen or as an Edge_Silhouette o
             expect(pl.mode, pl.id).toBe('edge');
             const r = (d * Math.PI) / 180;
             const xr = a.p.x * Math.cos(r) + a.p.z * Math.sin(r);
+            // A non-room source behind the player has |xr| ≥ 0.05, so 'right' means xr > 0 (20.22 amended).
+            if (pr === null && a.rule !== 'room') expect(Math.abs(xr), `${pl.id} straight behind`).toBeGreaterThanOrEqual(EDGE_BEHIND_EPS_M);
             expect(pl.side, `${pl.id} xr ${xr}`).toBe(xr < 0 ? 'left' : 'right');
+            if (pl.side === 'right' && pr === null && a.rule !== 'room') expect(xr).toBeGreaterThan(0);
             expect(pl.box).toEqual(propBox(a.kind, false));
             const boxH = (up + down) * k;
             const fullH = EDGE_FRAC * v.height;
@@ -1841,7 +1855,7 @@ describe("Property 21: Every Prop is placed on screen or as an Edge_Silhouette o
 describe('Property 22: The fog depth is clamped and Structural_Props and the ON AIR lamp keep the alpha floor', () => {
   /** The oracle's own list (design D19 and Requirement 20.26): the Structural_Props plus the ON AIR lamp. */
   const FLOORED: ReadonlySet<PropKind> = new Set<PropKind>([
-    'carousel', 'phone', 'tv', 'elevator', 'door', 'mirror', 'gate', 'tape', 'stairs', 'onAir',
+    'carousel', 'phone', 'tv', 'elevator', 'door', 'mirror', 'gate', 'tape', 'stairs', 'onAir', 'lampBuzz',
   ]);
   const DRAWN_KINDS = ALL_KINDS.filter(isDrawn);
   /** Requirement 20.25 and 20.26 in plain numbers, so the oracle does not read the module's constants. */
@@ -2061,6 +2075,8 @@ describe('Property 24: A near Prop is at least 14 % of the canvas height, and no
         expect(Number.isFinite(px) && px > 0, tag).toBe(true);
         expect(px, tag).toBeLessThanOrEqual(MAX_FRAC * p.height + tol(p.height));
         if (d <= REF_DEPTH) expect(px, tag).toBeGreaterThanOrEqual(MIN_FRAC * p.height - tol(p.height));
+        // The ON AIR lamp keeps 0.10 × height at every depth up to 12 m (20.27).
+        if (p.kind === 'onAir' && d <= 12) expect(px, tag).toBeGreaterThanOrEqual(0.1 * p.height - tol(p.height));
       }),
       RUNS,
     );

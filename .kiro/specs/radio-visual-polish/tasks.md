@@ -12,7 +12,7 @@ the order of impact for the demo video:
 | 2 | 7 to 9 | The Control_Pad and the Exit_Buttons. | Checkpoint 2 (task 9) |
 | 3 | 24, 12, 13 (10 and 11 not needed) | The First_Person_View with the CRT overlay in the current `#surface` box, the Station_Silhouettes. | Checkpoint 3 (task 13) |
 | 4 | 14 to 23 | State looks, Intensity_Knob, Visited_Map, Notice card, Credits overlay, favicon, first-paint phase, 200 % zoom, front contract, the gated Display_Font. | Checkpoint 4 (task 22) and the full-suite checkpoint (task 23) |
-| 5 | 25 (25.1 to 25.27), 26 | Haunted_Scenery: the Prop_Table, the Room_Shell and Depth_Fog, the Flashlight_Cone, the Props, the Fear_Params, the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure (Requirement 20). Then 25.16 to 25.27, "Props always visible" (Requirement 20.22 to 20.35, design D19): Edge_Silhouettes, floor-standing Props, the Self_Source and carousel anchors, steps going down, the 8 m fog depth, the 0.35 alpha floor and the 14 % minimum height. Scheduled right after group 3 (graph waves 19 to 36), before group 4, so the scenery is ready for the demo video. | Checkpoint 26, then checkpoint 26b |
+| 5 | 25 (25.1 to 25.31), 26 | Haunted_Scenery: the Prop_Table, the Room_Shell and Depth_Fog, the Flashlight_Cone, the Props, the Fear_Params, the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure (Requirement 20). Then 25.16 to 25.27, "Props always visible" (Requirement 20.22 to 20.35, design D19): Edge_Silhouettes, floor-standing Props, the Self_Source and carousel anchors, steps going down, the 8 m fog depth, the 0.35 alpha floor and the 14 % minimum height. Then 25.28 to 25.31, the checkpoint 26b fixes (Requirement 11.7, 20.22, 20.27, 20.36): the Station_Silhouettes visible beside the Cabinet, no false exit at the edge, the ON AIR lamp minimum size and the black fill under each Prop. Scheduled right after group 3 (graph waves 19 to 39), before group 4, so the scenery is ready for the demo video. | Checkpoint 26, then checkpoint 26b, then checkpoint 26c |
 
 Each group builds on the groups before it and can ship and be reviewed on its own. The code is TypeScript (strict),
 tested with Vitest and fast-check, as in `design.md`.
@@ -1014,7 +1014,7 @@ and the `known` set in `src/player/main.ts` (task 8.6), so it starts only after 
 ### Group 5: Haunted_Scenery (Requirement 20)
 
 This group makes the First_Person_View scary and alive (design "Haunted_Scenery (Requirement 20)", D15 to D18). In the
-Task Dependency Graph it is scheduled right after group 3 (waves 19 to 28, and waves 29 to 36 for 25.16 to 25.27), so the scenery is ready before the demo
+Task Dependency Graph it is scheduled right after group 3 (waves 19 to 28, and waves 29 to 36 for 25.16 to 25.27, and waves 37 to 39 for 25.28 to 25.31), so the scenery is ready before the demo
 video is recorded; group 4 and the final checkpoint (task 23) then run after it and cover it. Task 25 needs the
 First_Person_View of task 24 (done). Every sub-task is required (no `*`): Requirement 20.21 and 2.10 ask for the
 Prop_Table coverage test, the Fear_Params and Flash property tests and the Shadow_Figure test. The "Rules for every
@@ -1027,6 +1027,13 @@ checkpoint 26 found no Prop in the starting view of `f6_landing`, `f3_landing`, 
 the same five files as task 25 and nothing in `src/engine/` or `story/`, and they do not change `GRID_FAR_M`. Every one
 is required (no `*`): Requirement 20.35 asks for their property and unit tests. They run in graph waves 29 to 36, and
 checkpoint 26b (a re-run of task 26) follows them.
+Sub-tasks 25.28 to 25.31 come from the checkpoint 26b findings (the faint drip is skipped and stays as specified):
+25.28 moves the Station_Silhouettes (Requirement 11.7), 25.29 draws no Edge_Silhouette for a source straight behind
+(Requirement 20.22, 20.34), 25.30 gives the ON AIR lamp a minimum size (Requirement 20.27) and 25.31 fills each Prop
+box with black before its strokes (Requirement 20.36). 25.28 edits `index.html`, `src/player/style.css` and
+`public/silhouette-*.svg` only (granted by team-boundaries); 25.29 to 25.31 edit `src/player/visualizer.ts` and the two
+test files. None edits `src/engine/` or `story/`, and none changes `GRID_FAR_M`. Every one is required (no `*`).
+Checkpoint 26c (a re-run of task 26) follows them.
 
 - [x] 25. Haunted_Scenery (Requirement 20)
   - [x] 25.1 Add the Prop_Table module `src/player/props.ts`
@@ -1250,7 +1257,7 @@ checkpoint 26b (a re-run of task 26) follows them.
     - Journal line.
 
   - [x] 25.20 Write property test for the fog clamp and the alpha floor in `test/radio-visual.properties.test.ts`
-    - **Property 22: The fog depth is clamped and Structural_Props and the ON AIR lamp keep the alpha floor**
+    - **Property 22: The fog depth is clamped and Structural_Props, the ON AIR lamp and the lampBuzz Prop keep the alpha floor**
     - **Validates: Requirements 20.2, 20.25, 20.26**
     - Generators and oracle as in design "Testing Strategy", row 22.
     - At least 100 runs, tagged `// Feature: radio-visual-polish, Property 22: …`. Required by Requirement 20.35.
@@ -1328,7 +1335,58 @@ checkpoint 26b (a re-run of task 26) follows them.
     - _Requirements: 20.20, 20.30, 20.31, 20.32, 20.34_
     - _Design: Prop placement and visibility (Frame loop), D19, Data Models (`main.ts` view state)_
 
-- [-] 26. Checkpoint: visual review of Haunted_Scenery
+  - [x] 25.28 Move the Station_Silhouettes out from behind the Cabinet (`index.html`, `src/player/style.css`, `public/silhouette-*.svg`)
+    - Checkpoint 26b found the Cabinet hides the silhouettes at 1280×900. Measure the Cabinet box at 1280×900, then
+      place the `.silhouette` layers (the `.sil` rules and, if needed, the `viewBox` or composition of the three
+      SVG files) in the visible bottom band or the side gutters, so the Tower lit window and the Booth ON AIR sign show
+      (design "Station_Silhouettes", placement note). Keep the layer `aria-hidden`, behind the Cabinet, with no
+      focusable element, the same opacity and hold, and the 390×844 layout working.
+    - Edit only `index.html`, `src/player/style.css` and `public/silhouette-*.svg` (granted to this spec by
+      team-boundaries). Add no font, no external URL and no dependency. Keep the caption above the fold at 1280×900.
+    - Tests: add a hygiene check in `test/radio-ui.hygiene.test.ts` only if it is cheap (for example that the
+      `.sil` rule no longer centres the layer behind the Cabinet only); run the existing hygiene test of the
+      silhouettes and `npm test`. The proof is the checkpoint 26c capture.
+    - Journal line.
+    - _Requirements: 11.2, 11.4, 11.7, 19.23_
+    - _Design: Station_Silhouettes (Requirement 11), including its placement note_
+  - [x] 25.29 No false exit Edge_Silhouette for a source straight behind (`src/player/visualizer.ts`, tests)
+    - Add `EDGE_BEHIND_EPS_M = 0.05` and make `propPlacements` return no placement for an anchor that does not project
+      (behind the player or closer than `NEAR_M`) with a rotated `|x|` below it (design D19, Step 2). A behind anchor
+      with x above it keeps its Edge_Silhouette on its side. `f3_landing` keeps the `lampBuzz` Prop on screen.
+    - Update the Property 21 test in `test/radio-visual.properties.test.ts` (no placement for a straight-behind
+      source; `'right'` only for x > 0). Update the `propPlacements` examples and the four checkpoint-node test of
+      `test/radio-visual.units.test.ts`: a door at (0, −1.6, 2) gives no placement, one at (0.2, −1.6, 2) gives a right
+      Edge_Silhouette, and `f3_landing` gives the `lampBuzz` placement with alpha ≥ 0.35 and no `door` placement, at
+      t = 0, 2 and 5 s and both view sizes; the facings 90, 180 and 270 still give at least one placement each.
+    - Run `npm test`. Edit no file in `src/engine/` or `story/`; leave `GRID_FAR_M` alone.
+    - Journal line.
+    - _Requirements: 20.5, 20.22, 20.34, 20.35_
+    - _Design: Prop placement and visibility (Step 2), D19 table (`f3_landing` rows), Property 21, Testing Strategy (Unit tests)_
+  - [x] 25.30 Give the ON AIR lamp a minimum size (`src/player/visualizer.ts`, tests)
+    - Add `ONAIR_MIN_FRAC = 0.1` and apply it in `propScale` (and so in the box `propBox` feeds) for kind `onAir`
+      only: the box is at least `0.10 × height` at every depth, at most 60 %, and still non-increasing in depth
+      (design D19, Scale).
+    - Update the Property 24 test in `test/radio-visual.properties.test.ts` for the `onAir` floor at depths up to
+      12 m, and add unit examples to `test/radio-visual.units.test.ts`: an `onAir` lamp at 12 m on a 580×414 view is at
+      least 10 % of the canvas height; at 3 m it is at least 14 %; other kinds are unchanged.
+    - Run `npm test`. Edit no file in `src/engine/` or `story/`; leave `GRID_FAR_M` alone.
+    - Journal line.
+    - _Requirements: 20.27, 20.35_
+    - _Design: Prop placement and visibility (Scale), Property 24, Testing Strategy (Unit tests)_
+  - [x] 25.31 Fill each Prop box with black before its strokes (`src/player/visualizer.ts`, tests)
+    - In `paintView`, with `placement`, fill the placement's box with opaque black at the Prop's shown alpha factor
+      before the Prop's strokes (design D19, Step 3). Canvas 2D only; black is the background colour, so the palette
+      gains no entry. Without `placement` the calls stay those of task 25.7.
+    - Implemented note: the black fill is a closed-path fill (`beginPath`, `moveTo`/`lineTo`, `closePath`, `fill`), not
+      `fillRect`.
+    - Add a unit test to `test/radio-visual.units.test.ts` on the recording fake context: for each Prop placement a
+      `fillRect` (or `fill`) with black precedes that Prop's stroke calls and carries the same alpha; the other
+      `paintView` checks of task 25.26 still pass.
+    - Run `npm test`. Edit no file in `src/engine/` or `story/`; leave `GRID_FAR_M` alone.
+    - Journal line.
+    - _Requirements: 20.36, 20.6, 20.35_
+    - _Design: Prop placement and visibility (Step 3), Testing Strategy (Unit tests, `paintView` bullet)_
+- [ ] 26. Checkpoint: visual review of Haunted_Scenery
   - Run `npm test` and make sure every test passes.
   - Run the existing e2e suite with `CHROME=/usr/bin/google-chrome-stable npm run e2e`. Every check that passes today
     must still pass (Requirement 2.9).
@@ -1345,12 +1403,17 @@ checkpoint 26b (a re-run of task 26) follows them.
   - Never commit captures. Check with `git status --short` that nothing from `.playwright-mcp/` and no image is left.
   - Ask the owner to confirm the review points: the Scare definition (requirements Open Question 10), the Props that
     look like exits (Open Question 11), and the Room_Shell and fear tuning values (Open Question 12).
-  - Checkpoint 26b, the re-run after tasks 25.16 to 25.27: take the same captures again, and check that each of
+  - Checkpoint 26b, the re-run after tasks 25.16 to 25.27 (its findings became tasks 25.28 to 25.31): take the same captures again, and check that each of
     `f6_landing`, `f3_landing`, `m_carousel` and `b_lobby` shows at least one Prop at its Arrival_Facing (the stairwell
     steps going down and the `tv` at the right edge; the `door` at the right edge; one carousel standing ahead; the ON
     AIR lamp and the `phone` at the right edge). Add one capture at `m_carousel` after one turn, which shows the
     carousel moved with the room. Ask the owner to confirm the Edge_Silhouette reading (Open Question 11) and the
     music box reading (requirements "Resolved during analysis" item 32).
+  - Checkpoint 26c, the re-run after tasks 25.28 to 25.31: take the same 7 captures as checkpoint 26b, plus one
+    silhouette capture each for the Maze and the Booth at 1280×900. Check that the Tower lit window and the Booth ON AIR
+    sign are not covered by the Cabinet (11.7), that `f3_landing` shows the `lampBuzz` Prop and no door at the right
+    edge (20.22), that the ON AIR lamp at `b_lobby` reads at 1280×900 (20.27), and that no Floor_Grid line shows through
+    a Prop (20.36).
   - Fix every item of the returned list, then run `npm test` again.
   - Ensure all tests pass, ask the user if questions arise.
   - Journal line.
@@ -1369,7 +1432,7 @@ checkpoint 26b (a re-run of task 26) follows them.
   properties for the ones whose behavior varies with input, Requirement 9.8 requires the Trail property, Requirement
   19.24 requires the First_Person_View tests, and Requirement 20.21 requires the Prop_Table coverage, Fear_Params,
   Flash and Shadow_Figure tests, and Requirement 20.35 requires the Prop placement tests. So 3.2, 3.3, 8.2 to 8.5,
-  24.3 to 24.9, 24.13, 16.2 to 16.4, all of 25.1 to 25.15 and all of 25.16 to 25.27 have no `*`. The contrast rows (Requirement 2.8) and the hygiene fixture-anchor moves (3.4, 19.2) sit inside
+  24.3 to 24.9, 24.13, 16.2 to 16.4, all of 25.1 to 25.15 and all of 25.16 to 25.31 have no `*`. The contrast rows (Requirement 2.8) and the hygiene fixture-anchor moves (3.4, 19.2) sit inside
   implementation tasks, because without them the existing suite fails. `paintRadar` stays unchanged (design D11), so
   its examples in `test/player-units.test.ts` need no update.
 - **The e2e script.** The engine owner approved editing `tools/e2e/play-all.mjs` for the e2e sub-tasks (3.6, 4.3,
@@ -1400,19 +1463,18 @@ checkpoint 26b (a re-run of task 26) follows them.
   visual-review skill still deletes that folder after each run.
 - **Checkpoints and the graph.** Checkpoints are not in the graph. Checkpoint 1 (task 6) runs after wave 6,
   checkpoint 2 (task 9) after wave 11, checkpoint 3 (task 13) after wave 18, checkpoint 26 after wave 28, checkpoint
-  26b (the re-run of task 26) after wave 36, and tasks 22 and 23 after wave 46. Task 24 starts in wave 12, after task 8.1 (`exitDirection`, wave 7) and task 8.6 (`known` in
+  26b (the re-run of task 26) after wave 36, checkpoint 26c after wave 39, and tasks 22 and 23 after wave 49. Task 24 starts in wave 12, after task 8.1 (`exitDirection`, wave 7) and task 8.6 (`known` in
   `main.ts`, wave 10). Task 25 (Haunted_Scenery) runs in waves 19 to 28, after task 24 (done by wave 18), so the
   scenery lands before group 4 and the demo video; the former waves 19 to 28 (group 4 and the tails of task 12 and
   16 to 21) moved to waves 29 to 38. Tasks 25.16 to 25.27 (D19) then took waves 29 to 36, and group 4 moved again,
-  to waves 37 to 46. The five Prop placement property tests share `test/radio-visual.properties.test.ts`, and the two
+  to waves 37 to 46. Tasks 25.28 to 25.31 (checkpoint 26b fixes) then took waves 37 to 39 (25.28 shares wave 37 with 25.29 because it edits only `index.html`, `style.css` and the SVG files), and group 4 moved a last time, to waves 40 to 49. The five Prop placement property tests share `test/radio-visual.properties.test.ts`, and the two
   unit-test tasks share `test/radio-visual.units.test.ts`, so each sits in its own wave.
 - **Shared journal file.** Every task adds a journal line, so the graph does not count `docs/kiro-journal.md` as a
   shared-file conflict. When two parallel tasks both add a line, keep both, newest first (team-boundaries).
 - **Caption above the fold (owner decision, checkpoint 1).** At 1280×900, with the page scrolled to the top, the whole
   `#caption` box is inside the viewport on the first scene of each Station (Tower, Maze, Booth). Checkpoint 1 (task 6)
   met the rule by tightening the Cabinet and Dial spacing in `src/player/style.css`. Every task that adds or sizes
-  anything in the Cabinet keeps the rule: at least 7.2, 8.6, 24.10, 24.11, 15.1, 16.5, 20.1, 25.5, 25.15, 25.25 and
-  25.27. The rule
+  anything in the Cabinet keeps the rule: at least 7.2, 8.6, 24.10, 24.11, 15.1, 16.5, 20.1, 25.5, 25.15, 25.25, 25.27 and 25.28. The rule
   wins over a size in `design.md`. `#surface` keeps its current box (Requirement 19.21); the round `min(100%, 28rem, 70vh)` scope of
   the old task 11.1 is not built. Never shrink text below its current size, or a control below 44 × 44 px, to
   meet the rule. The checkpoint tasks 9, 13 and 22 check it, and task 23 too if it runs the visual-review skill.
@@ -1459,16 +1521,19 @@ checkpoint 26b (a re-run of task 26) follows them.
     { "id": 34, "tasks": ["25.21", "25.26", "25.27"] },
     { "id": 35, "tasks": ["25.22"] },
     { "id": 36, "tasks": ["25.23"] },
-    { "id": 37, "tasks": ["14.1", "16.1", "19.1"] },
-    { "id": 38, "tasks": ["14.2", "16.2", "16.4"] },
-    { "id": 39, "tasks": ["15.1", "16.3", "14.3"] },
-    { "id": 40, "tasks": ["16.5", "15.2", "15.3"] },
-    { "id": 41, "tasks": ["17.1", "16.6"] },
-    { "id": 42, "tasks": ["18.1", "17.2", "17.3"] },
-    { "id": 43, "tasks": ["19.2", "18.3"] },
-    { "id": 44, "tasks": ["18.2", "20.1", "20.3"] },
-    { "id": 45, "tasks": ["19.3", "20.2", "21.2"] },
-    { "id": 46, "tasks": ["21.1", "14.4"] }
+    { "id": 37, "tasks": ["25.28", "25.29"] },
+    { "id": 38, "tasks": ["25.30"] },
+    { "id": 39, "tasks": ["25.31"] },
+    { "id": 40, "tasks": ["14.1", "16.1", "19.1"] },
+    { "id": 41, "tasks": ["14.2", "16.2", "16.4"] },
+    { "id": 42, "tasks": ["15.1", "16.3", "14.3"] },
+    { "id": 43, "tasks": ["16.5", "15.2", "15.3"] },
+    { "id": 44, "tasks": ["17.1", "16.6"] },
+    { "id": 45, "tasks": ["18.1", "17.2", "17.3"] },
+    { "id": 46, "tasks": ["19.2", "18.3"] },
+    { "id": 47, "tasks": ["18.2", "20.1", "20.3"] },
+    { "id": 48, "tasks": ["19.3", "20.2", "21.2"] },
+    { "id": 49, "tasks": ["21.1", "14.4"] }
   ]
 }
 ```

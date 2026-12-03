@@ -393,6 +393,7 @@ New terms for the "Props always visible" change (Requirement 20.22 to 20.35):
 4. WHILE `body[data-station]` is `booth`, THE Station_Silhouette SHALL show an "ON AIR" sign (product steering).
 5. THE Station_Silhouette SHALL contain no focusable element and SHALL never be the only way to know which Station is selected, which the Dial radio inputs already report (`haunted-radio-ui` Requirement 2.2, 4.4).
 6. WHILE Reduced_Motion is on, THE Station_Silhouette SHALL show in its final form with no animation and no transition, and SHALL produce no Flash in any state (`haunted-radio-ui` Requirement 7.1, 7.4).
+7. WHILE the viewport is 1280×900, THE Station_Silhouette SHALL be placed in the visible bottom band or in the side gutters, so that the lit window of the `tower` silhouette (criterion 2) and the "ON AIR" sign of the `booth` silhouette (criterion 4) are not covered by the Cabinet (the checkpoint 26b finding; criteria 2, 4).
 
 ### Requirement 12: Notice screen as a broadcast card
 
@@ -510,7 +511,7 @@ This requirement replaces the radar presentation of Requirement 9 (see the note 
 20. IF `soundRadar` returns an empty list, or the current node has no Known_Exit (an ending node included), THEN THE First_Person_View SHALL draw the Floor_Grid and the Horizon_Line with no Sound_Light or no Doorway_Frame respectively, and SHALL show no error.
 21. THE Game_Surface SHALL keep its current box from `src/player/style.css` at every viewport size, with no round scope and no change of height rule, so that at 1280×900 the whole `#caption` box stays inside the viewport with the page scrolled to the top on the first scene of each Station, and at 390×844 the view keeps the same box as before this requirement (Requirement 15; "Caption above the fold" in `tasks.md`).
 22. THE Visualizer SHALL lay the Phosphor_Screen of Requirement 9.1 (scanlines, vignette and glass tint) over the First_Person_View, inside the Game_Surface's current box.
-23. THE Station_Silhouettes of Requirement 11 SHALL stay unchanged as a faint backdrop behind the Cabinet, and THE First_Person_View SHALL draw no Station_Silhouette of its own.
+23. THE Station_Silhouettes of Requirement 11 SHALL stay a faint backdrop behind the Cabinet, changed only in their placement by Requirement 11.7, and THE First_Person_View SHALL draw no Station_Silhouette of its own.
 24. THE spec SHALL add fast-check property tests in `test/radio-visual.properties.test.ts` for the View_Projection, for the Doorway_Frame placement, for the bounds and rates of the Pan, Walk_Motion, Idle_Sway and Light_Flicker functions, and for the Trail fade, and Vitest unit tests in `test/radio-visual.units.test.ts` for the Doorway_Frame placement at all 16 pairs of exit `headingDeg` and `facingDeg` (Requirement 2.10).
 
 **Note: Requirement 20 (Haunted_Scenery) builds on this requirement.** The Floor_Grid of 19.3 becomes the floor of the
@@ -553,20 +554,24 @@ This requirement builds on Requirement 19 and keeps every rule Requirement 19 ke
 Criteria 22 to 35 come from the "Props always visible" change. Every rule of criteria 1 to 21 still holds, with 20.5
 amended and 20.3 refined as noted above.
 
-22. IF a drawn-kind Prop's Prop_Anchor is behind the player, closer than `NEAR_M`, or projects outside the canvas width, THEN THE First_Person_View SHALL draw that Prop as an Edge_Silhouette at the left canvas edge when the Prop_Anchor's Listener_Space x at the Shown_Facing is negative, and at the right canvas edge when that x is positive or 0 (criterion 5; "Resolved during analysis" item 29).
+22. IF a drawn-kind Prop's Prop_Anchor is behind the player, closer than `NEAR_M`, or projects outside the canvas width, THEN THE First_Person_View SHALL draw that Prop as an Edge_Silhouette at the left canvas edge when the Prop_Anchor's Listener_Space x at the Shown_Facing is negative, and at the right canvas edge when that x is positive, and SHALL draw no Edge_Silhouette when the Prop_Anchor is behind the player and that x has an absolute value below `EDGE_BEHIND_EPS_M` (0.05 m), except that the room carousel (anchor rule `room`) keeps its right-edge Edge_Silhouette even then, so `m_carousel` at a facing of 180 still shows a Prop, because a source straight behind the player would read as a false exit at the right edge (criterion 5; "Resolved during analysis" item 29; the checkpoint 26b finding).
 23. THE First_Person_View SHALL draw every Edge_Silhouette with its own Prop shape at a fixed height of 20 % of the canvas height (smaller only when that would make the shape wider than 25 % of the canvas width), with its base at 80 % of the canvas height, fully inside the canvas, and with no Flashlight_Cone factor on its alpha, so its size and place say the side and nothing about distance or exits (criterion 18).
 24. WHEN a source of the current node is a Self_Source, THE First_Person_View SHALL draw its Prop standing on the floor plane 1.5 m straight ahead of the player at the view centre, at a yaw offset of 0 so the Prop stays ahead during a Pan.
 25. THE First_Person_View SHALL compute the Depth_Fog of every Prop from its depth clamped to at most 8 m (the projected depth on screen, the horizontal distance for an Edge_Silhouette), so a Prop beyond 8 m keeps the fog of 8 m (criterion 2).
-26. THE First_Person_View SHALL draw every Structural_Prop and the ON AIR lamp Prop at an alpha of at least 0.35 times the Walk_Motion fade (`placeAlpha`), after Depth_Fog and the Flashlight_Cone, so at rest such a Prop never goes below alpha 0.35 (criteria 2, 7).
-27. WHEN a Prop is drawn on screen at a depth of 3 m or less, THE First_Person_View SHALL draw it at least 14 % of the canvas height tall, and THE First_Person_View SHALL draw every Prop at most 60 % of the canvas height tall and no taller than the same Prop at a smaller depth.
+26. THE First_Person_View SHALL draw every Structural_Prop, the ON AIR lamp Prop and the `lampBuzz` Prop at an alpha of at least 0.35 times the Walk_Motion fade (`placeAlpha`), after Depth_Fog and the Flashlight_Cone, so at rest such a Prop never goes below alpha 0.35 (criteria 2, 7). The `lampBuzz` Prop joins the floored kinds with the owner's approval (task 25.29) because the buzz source at `f3_landing` has a source alpha of 0.031, which Depth_Fog alone would hide.
+27. WHEN a Prop is drawn on screen at a depth of 3 m or less, THE First_Person_View SHALL draw it at least 14 % of the canvas height tall, and THE First_Person_View SHALL draw every Prop at most 60 % of the canvas height tall and no taller than the same Prop at a smaller depth, except that the ON AIR lamp Prop SHALL be drawn at least `ONAIR_MIN_FRAC` (0.10) of the canvas height tall at every depth, a constant floor that keeps the lamp readable at 1280×900 and does not raise the height as the depth grows (the checkpoint 26b finding).
 28. IF an on-screen Prop's drawn box crosses the top or the bottom canvas edge, THEN THE First_Person_View SHALL shift that Prop vertically by the smallest amount that puts its whole drawn box inside the canvas.
 29. THE First_Person_View SHALL draw every Structural_Prop standing with its base on the floor plane (y = −`EYE_HEIGHT_M` in Listener_Space) at its source's Listener_Space x and z.
 30. WHEN a carousel-kind source of the current node is a Self_Source, THE First_Person_View SHALL draw exactly one carousel Prop for all carousel-kind sources of that node, standing on the floor plane 4 m ahead of the player along the Arrival_Facing, at a place that does not depend on time or on the position of the orbiting bells source.
 31. WHEN the state `nodeId` changes, the selected Station changes or the game restarts, THE Radio_UI SHALL store the state `facingDeg` as the Arrival_Facing in the `main.ts` view state, reading no data other than `facingDeg` and `nodeId` (criterion 20).
 32. WHEN the player turns, THE First_Person_View SHALL keep the carousel Prop of criterion 30 at the same place in the room, so it turns with the room during the Pan and may leave the view and become an Edge_Silhouette (criteria 22, 30; Requirement 19.12).
 33. IF a source's Listener_Space point is below the floor plane, THEN THE First_Person_View SHALL place its Prop_Anchor on the floor plane at the source's x and z and SHALL draw steps going down from the floor line at the Prop's base, with the Prop's own shape at the foot of the steps when its Prop_Kind is not `stairs`.
-34. WHEN the First_Person_View draws the first frame at `f6_landing`, `f3_landing`, `m_carousel` or `b_lobby` at the Arrival_Facing, THE First_Person_View SHALL draw at least one Prop, on screen or as an Edge_Silhouette, at an alpha of at least 0.35 (the checkpoint 26 finding).
+34. WHEN the First_Person_View draws the first frame at `f6_landing`, `f3_landing`, `m_carousel` or `b_lobby` at the Arrival_Facing, THE First_Person_View SHALL draw at least one Prop, on screen or as an Edge_Silhouette, at an alpha of at least 0.35, where the Prop at `f3_landing` is the `lampBuzz` Prop on screen (criterion 22; the checkpoint 26 finding).
 35. THE spec SHALL add fast-check property tests in `test/radio-visual.properties.test.ts` for the Prop placement (on screen or an Edge_Silhouette on the source's side), the alpha floor and fog clamp, the floor-plane base, the minimum Prop height and the carousel anchor, and Vitest unit tests in `test/radio-visual.units.test.ts` for the Structural_Prop list, the Prop_Anchor rules and the four nodes of criterion 34 at their Arrival_Facing (Requirement 2.10).
+
+Criterion 36 comes from the checkpoint 26b findings (the faint drip stays as specified).
+
+36. THE First_Person_View SHALL fill the box of every drawn Prop placement with opaque black (the background colour, so the palette gains no entry) at the Prop's shown alpha factor with canvas 2D, before it strokes that Prop's shape, so the Floor_Grid and the Doorway_Frame lines do not show through an outline-only Prop.
 
 ## Resolved during analysis
 
@@ -674,17 +679,21 @@ These items were resolved while writing the "Props always visible" change (Requi
     size and place, with no distance and no direction inside the side. It is drawn from a sound source, never from an
     exit: it gets no Exit_Button, it is not a Doorway_Opening, and the Doorway_Frames, the Behind_Arrow and the
     Known_Exit set do not change. A Fallback_Prop behind the player still draws nothing (Requirement 19.10). A source
-    with x = 0 (straight behind) goes to the right edge, the same choice as item 20 (±180 degrees is +180, to the
-    right). This links to Open Question 11: a door, stairs or elevator shape at the edge may still read as a way to
+    straight behind the player (rotated x with an absolute value below `EDGE_BEHIND_EPS_M`, 0.05 m) draws no
+    Edge_Silhouette: checkpoint 26b showed `f3_landing` drawing a door at the right edge where there is no exit. This
+    replaces the earlier rule that sent x = 0 to the right edge by the choice of item 20, which now concerns the Pan
+    only (±180 degrees is +180). This links to Open Question 11: a door, stairs or elevator shape at the edge may still read as a way to
     go, and the owner re-checks it at checkpoint 26b.
 30. **The Structural_Prop list.** `src/player/props.ts` marks 14 kinds as `structural`. The owner's list has 9:
     `carousel`, `phone`, `tv`, `elevator`, `door`, `mirror`, `gate`, `tape`, `stairs`. So `drip`, `chime`,
     `speaker`, `lampBuzz` and `onAir` change to `structural: false`. They are small things on a wall or the ceiling,
     so they stay at their source point and do not stand on the floor. This is a code change for a later task.
+    `lampBuzz` still gets the alpha floor of criterion 26 (item 31), an owner-approved amendment made in task 25.29.
 31. **The ON AIR lamp needs the alpha floor too.** At `b_lobby` the lamp is 12 m away. With the 8 m fog clamp alone,
     its alpha is about 0.04 at Fear_Level 1 (`lightAlpha(0.3, 12)` ≈ 0.17 times `fog(8, 1.4)` ≈ 0.21), which does
     not show. So criterion 26 gives the 0.35 floor to every Structural_Prop and to the ON AIR lamp, the one Prop whose
-    `danger` flag is true. No new flag is needed.
+    `danger` flag is true. No new flag is needed. Task 25.29 adds the `lampBuzz` Prop to the floored kinds, with the
+    owner's approval, because the buzz source at `f3_landing` has an alpha of 0.031.
 32. **The music box and the carousel.** `sfx/music_box` maps to the `carousel` kind, because it is the carousel's
     music heard from afar in `m_entrance`, `m_hall` and `m_right`. In `m_carousel` both the bells and the music box
     are carousel-kind sources, and the music box is a Self_Source. Drawing it 1.5 m ahead and the bells' carousel 4 m

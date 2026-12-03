@@ -730,6 +730,11 @@
         "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
         "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
         "timestamp": 1796325538479
+      },
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796326989826
       }
     ],
     "25. Haunted_Scenery (Requirement 20)": [
@@ -982,6 +987,54 @@
         "executionId": "219749cd-756c-416d-b98c-6832e85b98e4",
         "chatSessionId": "sess_872a0927-9b73-44bd-8db0-8923be696033",
         "timestamp": 1796323619997
+      }
+    ],
+    "25.28 Move the Station_Silhouettes out from behind the Cabinet (`index.html`, `src/player/style.css`, `public/silhouette-*.svg`)": [
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796326989907
+      },
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796327303400
+      }
+    ],
+    "25.29 No false exit Edge_Silhouette for a source straight behind (`src/player/visualizer.ts`, tests)": [
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796326990051
+      },
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796327303516
+      }
+    ],
+    "25.30 Give the ON AIR lamp a minimum size (`src/player/visualizer.ts`, tests)": [
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796327307520
+      },
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796327378579
+      }
+    ],
+    "25.31 Fill each Prop box with black before its strokes (`src/player/visualizer.ts`, tests)": [
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796327381586
+      },
+      {
+        "executionId": "8d2d5212-746f-4aea-a572-ba8fbfb525f9",
+        "chatSessionId": "sess_3b5ac43f-fdcd-4df9-b588-19410685c2b3",
+        "timestamp": 1796327539728
       }
     ]
   }

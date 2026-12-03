@@ -15,6 +15,7 @@ import {
   ARROW_ALPHA,
   CAROUSEL_AHEAD_M,
   EDGE_BASE,
+  EDGE_BEHIND_EPS_M,
   EDGE_FRAC,
   EDGE_INSET_FRAC,
   EDGE_STEP_FRAC,
@@ -24,6 +25,9 @@ import {
   PROP_MAX_SCALE,
   PROP_MIN_FRAC,
   PROP_MIN_SCALE_PX,
+  ONAIR_MIN_FRAC,
+  propBox,
+  propScale,
   SELF_AHEAD_M,
   blipToListenerPoint,
   lightAlpha,
@@ -62,6 +66,7 @@ import {
   HIGHLIGHT_COLOUR,
   HORIZON,
   MARK_COLOUR,
+  BACKGROUND_COLOUR,
   SWAY_PERIOD_MS,
   TRAIL_MS,
   TRAIL_SHARE,
@@ -600,7 +605,7 @@ describe('paintView on a recording fake context (R19.2 to R19.6, R19.9, R19.20)'
   });
   describe('with the Haunted_Scenery fields (R20.1, R20.4, R20.6, R20.11, R20.13, R20.21; design D15 to D18)', () => {
     /** The Cabinet palette of the view, plus the one Danger_Accent. */
-    const PALETTE: ReadonlySet<unknown> = new Set([MARK_COLOUR, HIGHLIGHT_COLOUR, RING_COLOUR, DANGER_ACCENT]);
+    const PALETTE: ReadonlySet<unknown> = new Set([MARK_COLOUR, HIGHLIGHT_COLOUR, RING_COLOUR, DANGER_ACCENT, BACKGROUND_COLOUR]); // black: the Prop box fill (R20.36), the background, no palette entry
     interface Inked { colour: unknown; end: 'stroke' | 'fill'; ops: Call[] }
     /** Like `paths`, with the colour each path was drawn in: the fillStyle for a fill, the strokeStyle for a stroke.
      *  Both start at the fake's '#000000', so a path drawn before any style is set shows as a non-palette colour. */
@@ -891,7 +896,7 @@ describe('paintView on a recording fake context (R19.2 to R19.6, R19.9, R19.20)'
       });
       it.each([
         ['left', { x: -3, y: 0.5, z: 0 }],
-        ['right', { x: 0, y: 0.5, z: 2 }],
+        ['right', { x: 0.2, y: 0.5, z: 2 }],
         ['right', { x: 3, y: 1, z: 0 }],
       ] as const)('an Edge_Silhouette is drawn inside the canvas on its %s side, 20 %% of the height, base at 80 %% (R20.22, R20.23)', (side, p) => {
         const lights = [lightAt('d', p, 0.6)];
@@ -931,6 +936,42 @@ describe('paintView on a recording fake context (R19.2 to R19.6, R19.9, R19.20)'
           for (const c of g.calls) if (c[0] === 'fillStyle' || c[0] === 'strokeStyle') expect(PALETTE.has(c[1]), kind).toBe(true);
         }
       });
+      it('fills each Prop box with opaque black at the Prop alpha before that Prop strokes (R20.36)', () => {
+        const where: [string, Vec3][] = [
+          ['screen', { x: 0.5, y: 0, z: -4 }],
+          ['edge', { x: -3, y: 0.5, z: 0 }],
+          ['below', { x: 1, y: -3, z: -4 }],
+        ];
+        const lights = where.map(([id, p]) => lightAt(id, p, 0.8));
+        for (const kind of ['door', 'stairs', 'onAir'] as const) {
+          const props = new Map<string, PropKind>(where.map(([id]) => [id, kind]));
+          const scene: ViewScene = { ...empty, lights, props, placement: AT0 }; // no fear: nothing is drawn after the Props
+          const pls = propPlacements(propAnchors(lights, props, 0, 0), VIEW, 1, 1);
+          expect(pls.length, kind).toBe(3);
+          const base = paths(paint({ ...scene, lights: [], props: new Map() }));
+          const all = paths(paint(scene));
+          expect(all.slice(0, base.length), kind).toEqual(base);
+          const ps = all.slice(base.length);
+          // Each placement draws one black fill of its box, then strokes; the next fill starts the next Prop.
+          const blacks = ps.filter((p) => p.end === 'fill' && p.fillStyle === BACKGROUND_COLOUR && p.ops.length === 5);
+          expect(blacks, kind).toHaveLength(pls.length);
+          pls.forEach((pl, i) => {
+            const f = blacks[i];
+            if (!f) throw new Error('missing fill');
+            const e = extentOf([f]);
+            expect(e.x0, kind).toBeCloseTo(pl.x - pl.box.hw * pl.k, 6);
+            expect(e.x1, kind).toBeCloseTo(pl.x + pl.box.hw * pl.k, 6);
+            expect(e.y0, kind).toBeCloseTo(pl.centreY - pl.box.up * pl.k, 6);
+            expect(e.y1, kind).toBeCloseTo(pl.centreY + pl.box.down * pl.k, 6);
+            expect(f.alpha, kind).toBeCloseTo(Math.min(1, Math.max(0, pl.alpha)), 12);
+            const at = ps.indexOf(f);
+            const nextFill = blacks[i + 1];
+            const end = nextFill ? ps.indexOf(nextFill) : ps.length;
+            expect(end - at, kind).toBeGreaterThan(1); // strokes of this Prop follow its fill
+          });
+          expect(ps[0], kind).toBe(blacks[0]); // nothing of the first Prop precedes its fill
+        }
+      });
       it('sets every globalAlpha to a finite value in [0, 1] and ends at 1, for a busy scene and the checkpoint nodes', () => {
         const scenes: [ViewScene, number, number][] = [
           [busy(1234.5), W, H],
@@ -961,7 +1002,7 @@ describe('paintView on a recording fake context (R19.2 to R19.6, R19.9, R19.20)'
       });
       it('without placement draws the Props as task 25.7 did: at the source point, legacy scale, nothing behind', () => {
         const knock = lightAt('k', { x: 0, y: 0, z: -4 }, 0.9);
-        const back = lightAt('b', { x: 0, y: 0, z: 2 }, 0.9);
+        const back = lightAt('b', { x: 0.2, y: 0, z: 2 }, 0.9);
         const props = new Map<string, PropKind>([['k', 'door'], ['b', 'door']]);
         const legacyScene: ViewScene = { ...empty, fear: fearParams(1), lights: [knock, back], props };
         const legacy = paint(legacyScene);
@@ -1370,8 +1411,12 @@ describe('propPlacements examples (R20.22, R20.23, R20.27, R20.28; D19 Step 2)',
     if (!p) throw new Error('no placement');
     return p;
   };
-  it('puts a door at (0, −1.6, 2), straight behind, as an Edge_Silhouette on the right', () => {
-    const p = one([floorDoor('d', 0, 2)]);
+  it('gives no placement for a door at (0, −1.6, 2), straight behind (R20.22)', () => {
+    expect(propPlacements([floorDoor('d', 0, 2)], view, fogPow, 1)).toEqual([]);
+    expect(EDGE_BEHIND_EPS_M).toBe(0.05);
+  });
+  it('puts a door at (0.2, −1.6, 2), behind and to the right, as an Edge_Silhouette on the right', () => {
+    const p = one([floorDoor('d', 0.2, 2)]);
     expect(p).toMatchObject({ mode: 'edge', side: 'right', below: false });
     expect(p.x + p.box.hw * p.k).toBeLessThanOrEqual(W);
     expect(p.centreY + p.box.down * p.k).toBeCloseTo(EDGE_BASE * H, 9);
@@ -1458,11 +1503,13 @@ describe('the four checkpoint nodes show a Prop at their Arrival_Facing (R20.34,
       expect(tv.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
     }
   });
-  it.each(SIZES)('f3_landing on %i×%i: the door is at the right edge with alpha ≥ 0.35', (w, h) => {
+  it.each(SIZES)('f3_landing on %i×%i: the lampBuzz Prop is shown with alpha ≥ 0.35 and no door placement', (w, h) => {
     for (const t of TIMES) {
-      const door = find(placementsAt(towerWorld, 'f3_landing', 0, t, w, h), 'door');
-      expect(door).toMatchObject({ mode: 'edge', side: 'right' });
-      expect(door.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
+      const out = placementsAt(towerWorld, 'f3_landing', 0, t, w, h);
+      expect(out.some((p) => p.kind === 'door')).toBe(false);
+      const lamp = find(out, 'lampBuzz');
+      expect(lamp.mode).toBe('screen');
+      expect(lamp.alpha).toBeGreaterThanOrEqual(PROP_ALPHA_FLOOR);
     }
   });
   it.each(SIZES)('m_carousel on %i×%i: exactly one carousel, on screen near the centre line, still over time', (w, h) => {
@@ -1494,9 +1541,34 @@ describe('the four checkpoint nodes show a Prop at their Arrival_Facing (R20.34,
     for (const [world, nodeId] of NODES) {
       for (const f of [90, 180, 270] as Heading[]) {
         for (const [w, h] of SIZES) {
-          for (const t of TIMES) expect(placementsAt(world, nodeId, f, t, w, h).length).toBeGreaterThan(0);
+          for (const t of TIMES) expect(placementsAt(world, nodeId, f, t, w, h).length, `${nodeId} f ${f} t ${t} ${w}x${h}`).toBeGreaterThan(0);
         }
       }
     }
+  });
+});
+
+describe('ON AIR lamp minimum size (20.27)', () => {
+  const W = 580;
+  const Hh = 414;
+  const f = W / 2 / Math.tan((FOV_DEG * Math.PI) / 360);
+  const boxPx = (kind: 'onAir' | 'phone' | 'tv', d: number): number => {
+    const { up, down } = propBox(kind, false);
+    return propScale(kind, false, f / d, d, W, Hh) * (up + down);
+  };
+
+  it('is at least 10 % of the canvas height at 12 m', () => {
+    expect(ONAIR_MIN_FRAC).toBe(0.1);
+    expect(boxPx('onAir', 12)).toBeGreaterThanOrEqual(0.1 * Hh - 1e-9);
+  });
+
+  it('is at least 14 % of the canvas height at 3 m', () => {
+    expect(boxPx('onAir', 3)).toBeGreaterThanOrEqual(0.14 * Hh - 1e-9);
+  });
+
+  it('leaves other kinds unchanged: no 10 % floor at 12 m', () => {
+    // The generic minimum at 12 m is 0.14 × 3 / 12 = 3.5 % of the height.
+    expect(boxPx('phone', 12)).toBeLessThan(0.1 * Hh);
+    expect(boxPx('tv', 12)).toBeLessThan(0.1 * Hh);
   });
 });

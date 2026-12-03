@@ -1,12 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" width="1600" height="700">
-  <rect x="0" y="660" width="1600" height="40" fill="#120c08"/>
-  <path d="M140 170h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm420 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm-1200 120h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm420 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm-1200 120h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm420 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm-1200 120h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm420 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120zm130 0h120v110h-120z" fill="#1a120b"/>
-  <rect x="690" y="320" width="220" height="340" fill="#2a1c10"/>
-  <rect x="706" y="336" width="188" height="324" fill="#120c08"/>
-  <rect x="760" y="380" width="80" height="80" fill="#1a120b"/>
-  <path d="M800 380V460M760 420H840" fill="none" stroke="#120c08" stroke-width="4"/>
-  <circle cx="870" cy="520" r="7" fill="#2a1c10"/>
-  <path d="M670 160V0M930 160V0" fill="none" stroke="#2a1c10" stroke-width="3"/>
-  <rect x="630" y="160" width="340" height="110" rx="10" fill="#24110b" stroke="#6b2414" stroke-width="5"/>
-  <path d="M695 180a22 22 0 0 1 22 22v26a22 22 0 0 1-44 0v-26a22 22 0 0 1 22-22zM733 250V180L777 250V180M807 250L829 180L851 250M815 225H843M867 180V250M883 250V180H905a17 17 0 0 1 0 34H883M903 214L927 250" fill="none" stroke="#6b2414" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 700" width="160" height="700" preserveAspectRatio="xMaxYMax meet">
+  <rect x="0" y="672" width="160" height="28" fill="#120c08"/>
+  <path d="M90 0V300H160V0Z" fill="#1a120b"/>
+  <rect x="104" y="300" width="56" height="372" fill="#2a1c10"/>
+  <rect x="112" y="308" width="48" height="364" fill="#120c08"/>
+  <path d="M126 170V0M152 170V0" fill="none" stroke="#2a1c10" stroke-width="1.5"/>
+  <rect x="118" y="170" width="40" height="52" rx="3" fill="#24110b" stroke="#6b2414" stroke-width="2"/>
+  <path d="M130 180a5 5 0 0 1 5 5v6a5 5 0 0 1-10 0v-6a5 5 0 0 1 5-5zM140 196V180L150 196V180M126 214L131 200L136 214M128.500 210H133.500M140 200V214M144 214V200H148a4 4 0 0 1 0 8H144M148 208L153 214" fill="none" stroke="#6b2414" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

@@ -82,6 +82,8 @@ export type ViewContext = Required<RadarContext>;
 /** Fixed, warm and dim colours (style.css --line and --amber). Nothing here changes over time. */
 export const RING_COLOUR = '#3a2f22';
 export const MARK_COLOUR = '#e8a33d';
+/** The Game_Surface background. Only the Prop box fill (20.36) uses it; it is not a palette entry. */
+export const BACKGROUND_COLOUR = '#000000';
 const RING_ALPHA = 0.6;
 const RING_WIDTH = 1;
 /** Tube glow: a soft halo around each mark, at a fixed fraction of that mark's alpha. */
@@ -856,6 +858,10 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
     const anchors = propAnchors(anchorLights, propMap, placement.facingDeg, placement.arrivalFacingDeg);
     for (const pl of propPlacements(anchors, view, fogPow === null ? 1 : fogPow, place)) {
       const a = clamp01(pl.alpha);
+      // Opaque black over the Prop's box at its shown alpha, before its strokes (20.36): the Floor_Grid and the
+      // Doorway_Frame lines do not show through an outline-only Prop. Black is the background, not a palette entry.
+      g.fillStyle = BACKGROUND_COLOUR;
+      pRect(g, pl.x - pl.box.hw * pl.k, pl.centreY - pl.box.up * pl.k, 2 * pl.box.hw * pl.k, (pl.box.up + pl.box.down) * pl.k, a, 'fill');
       if (pl.below) {
         // The descending steps, top step on the floor line at the base, then the kind's own shape at their foot.
         drawProp(g, 'stairs', pl.id, pl.x, pl.centreY, pl.k, a, lw, flickerAt);
@@ -1177,6 +1183,8 @@ export function propShownAlpha(a0: number, fogF: number, coneF: number, floored:
 /** An on-screen Prop at a depth of PROP_REF_DEPTH_M or less is at least this share of the canvas height (20.27). */
 export const PROP_MIN_FRAC = 0.14;
 export const PROP_REF_DEPTH_M = 3;
+/** The ON AIR lamp is at least this share of the canvas height at every depth (20.27). */
+export const ONAIR_MIN_FRAC = 0.1;
 /** No Prop box is taller than this share of the canvas height (20.27). */
 export const PROP_MAX_FRAC = 0.6;
 /** An Edge_Silhouette box is this share of the canvas height tall (20.23)… */
@@ -1191,6 +1199,8 @@ export const EDGE_INSET_FRAC = 0.02;
 export const EDGE_STEP_FRAC = 0.08;
 /** Slots past this one share it, so every Edge_Silhouette box stays inside the canvas. */
 export const EDGE_MAX_SLOT = 5;
+/** A source that does not project and whose rotated |x| is below this (metres) is straight behind: no Edge_Silhouette (20.22). */
+export const EDGE_BEHIND_EPS_M = 0.05;
 /** A `below` placement draws its own shape at this scale at the foot of the steps (20.33). */
 export const BELOW_FOOT_SCALE = 0.5;
 
@@ -1255,7 +1265,8 @@ export function propBox(kind: Exclude<PropKind, 'fallback'>, below: boolean): Pr
 }
 
 /** Pixels per metre for an on-screen Prop (20.27): with hM = up + down of propBox(kind, below),
- *  minPx = height × min(PROP_MAX_FRAC, PROP_MIN_FRAC × PROP_REF_DEPTH_M / max(depth, NEAR_M)),
+ *  minPx = height × min(PROP_MAX_FRAC, PROP_MIN_FRAC × PROP_REF_DEPTH_M / max(depth, NEAR_M)), raised to at least
+ *  ONAIR_MIN_FRAC × height for kind `onAir` only,
  *  px = min(PROP_MAX_FRAC × height, max(hM × size, minPx, PROP_MIN_SCALE_PX × hM)), k = px / hM. So the box is at
  *  least PROP_MIN_FRAC × height at a depth ≤ PROP_REF_DEPTH_M, at most PROP_MAX_FRAC × height always, and
  *  non-increasing in depth when size = f / depth. A non-finite size or depth counts as the far limit (size 0, depth
@@ -1266,7 +1277,8 @@ export function propScale(kind: Exclude<PropKind, 'fallback'>, below: boolean, s
   const hM = b.up + b.down;
   const s = finite(size) ? Math.max(0, size) : 0;
   const d = finite(depth) ? Math.max(depth, NEAR_M) : Infinity;
-  const minPx = height * Math.min(PROP_MAX_FRAC, (PROP_MIN_FRAC * PROP_REF_DEPTH_M) / d);
+  let minPx = height * Math.min(PROP_MAX_FRAC, (PROP_MIN_FRAC * PROP_REF_DEPTH_M) / d);
+  if (kind === 'onAir') minPx = Math.max(minPx, ONAIR_MIN_FRAC * height);
   const px = Math.min(PROP_MAX_FRAC * height, Math.max(hM * s, minPx, PROP_MIN_SCALE_PX * hM));
   return px / hM;
 }
@@ -1303,8 +1315,9 @@ function validAnchor(a: unknown): a is PropAnchor {
  *  ('left' when negative, else 'right'), its own shape (no steps) at k = min(EDGE_FRAC × height / (up + down),
  *  EDGE_W_FRAC × width / (2 × hw)), base at EDGE_BASE × height, in a side slot (nearest by horizontal distance, then
  *  id, at the edge; slots past EDGE_MAX_SLOT share it), with no Idle_Sway, Camera_Shake or Flashlight_Cone factor and
- *  the fog of propFogDepth(h). Every alpha goes through propShownAlpha, floored for a Structural_Prop or the ON AIR
- *  lamp. Output: on-screen far to near, then the edge ones in anchor order. A non-finite yaw offset or sway counts
+ *  the fog of propFogDepth(h). A non-projecting anchor with rotated |x| < EDGE_BEHIND_EPS_M (straight behind) gets
+ *  no placement, except a `room` carousel, which stays at the right edge. Every alpha goes through propShownAlpha,
+ *  floored for a Structural_Prop, the ON AIR lamp or the `lampBuzz` lamp. Output: on-screen far to near, then the edge ones in anchor order. A non-finite yaw offset or sway counts
  *  as 0; an invalid anchor is skipped; a view with no positive size gives []. Pure; never throws. */
 export function propPlacements(anchors: readonly PropAnchor[], view: ViewParams, fogPow: number, placeAlpha: number): PropPlacement[] {
   if (!Array.isArray(anchors) || typeof view !== 'object' || view === null) return [];
@@ -1325,7 +1338,8 @@ export function propPlacements(anchors: readonly PropAnchor[], view: ViewParams,
   for (const a of anchors) {
     if (!validAnchor(a)) continue;
     const spec = kindSpec(a.kind);
-    const floored = spec.structural || spec.danger;
+    // The alpha floor: a Structural_Prop, the ON AIR lamp, or the `lampBuzz` lamp (the f3_landing Prop, 20.34).
+    const floored = spec.structural || spec.danger || a.kind === 'lampBuzz';
     const d = a.fixedYaw === true ? 0 : yaw;
     const v: ViewParams = { ...base, yawOffsetDeg: d };
     const pr = projectPoint(a.p, v);
@@ -1347,6 +1361,9 @@ export function propPlacements(anchors: readonly PropAnchor[], view: ViewParams,
 
     const r = d * DEG;
     const xr = a.p.x * Math.cos(r) + a.p.z * Math.sin(r);
+    // A source straight behind (no projection, rotated |x| below EDGE_BEHIND_EPS_M) has no side: no Edge_Silhouette,
+    // so it reads as no false exit. The room carousel is a fixture of the room, so it keeps its right-edge one.
+    if (pr === null && a.rule !== 'room' && !(Math.abs(xr) >= EDGE_BEHIND_EPS_M)) continue;
     const side: 'left' | 'right' = xr < 0 ? 'left' : 'right';
     const b = propBox(a.kind, false);
     const k = Math.min((EDGE_FRAC * height) / (b.up + b.down), (EDGE_W_FRAC * width) / (2 * b.hw));

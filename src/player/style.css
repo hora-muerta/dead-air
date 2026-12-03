@@ -78,13 +78,19 @@ summary { cursor: pointer; color: var(--ink); }
 #radio { position: relative; isolation: isolate; width: min(100%, 64rem); display: flex; flex-direction: column; gap: .5rem; }
 /* Station_Silhouettes (R11; design D4): one faint same-origin backdrop per Station, chosen by body[data-station]
    through CSS only. Decorative and aria-hidden, nothing focusable inside; the Dial radios report the Station (R11.5).
-   position: fixed fills the window behind the Cabinet and adds no layout height or scroll width. The transition sits
+   position: fixed fills the window behind the Cabinet and adds no layout height or scroll width; the layers sit in its right gutter. The transition sits
    on the base rule only (the hold: 350 ms delay), so a fast run through the Dial changes each layer at most three
    times a second (R2.6); under Reduced_Motion the global block zeroes the duration and each swap is one step (R11.6).
    The black #surface hides the backdrop inside the view (R19.23). */
 .silhouette { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+/* Placement (R11.7, checkpoint 26b): the Cabinet is opaque and spans min(100%, 64rem), so a backdrop centred behind it
+   was never seen. Each layer is now a strip in the right gutter, (100vw - 64rem) / 2 wide (64 px at 1280x900), full
+   height, with the SVG pinned to the bottom right edge at the strip's height. The lit window, the carousel horse and the
+   ON AIR sign sit in the right 40 units of each 160 x 700 viewBox, which is what the gutter shows. Under 64rem the strip
+   has no width and the backdrop is hidden, as the Cabinet covered it before. */
 .sil {
-  position: absolute; inset: auto 0 0 0; height: min(70vh, 40rem); background: no-repeat 50% 100% / contain;
+  position: absolute; top: 0; right: 0; bottom: 0; width: max(0px, calc((100vw - 64rem) / 2));
+  background: no-repeat 100% 100% / auto 100%;
   opacity: 0; transition: opacity 900ms ease 350ms;
 }
 .sil-tower { background-image: url(/silhouette-tower.svg); }
