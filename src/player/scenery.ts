@@ -3,7 +3,7 @@
 // time is an argument and every value comes from a hash, so the same input paints the same pixels.
 import type { Vec3 } from '../engine/types.ts';
 import {
-  BACK_WALL_M, CEIL_M, coneFactor, DANGER_ACCENT, doorwayQuad, EYE_HEIGHT_M, fog, HIGHLIGHT_COLOUR, MARK_COLOUR,
+  BACK_WALL_M, CEIL_M, coneFactor, DANGER_ACCENT, doorwayQuad, EYE_HEIGHT_M, fog, HIGHLIGHT_COLOUR, HORIZON, MARK_COLOUR,
   projectPoint, RING_COLOUR, WALL_M, type Doorway, type ViewParams,
 } from './visualizer.ts';
 
@@ -537,5 +537,96 @@ export function paintPropUnderlay(g: CanvasRenderingContext2D, pl: PropUnderPlac
     default:
       rect(g, x - hw * k, y - up * k, 2 * hw * k, (up + down) * k, rgba(C_RING, 1));
   }
+  g.restore();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Atmosphere (Requirement 21.15 to 21.17): a light layer over the finished picture. Additive glow, fog bands and dust
+// drift over 40 s or more; the lamp glows follow the fear dim factor (2 Hz at most). With a null time everything is
+// still (t = 0).
+// ---------------------------------------------------------------------------------------------------------------
+
+export const DRIFT_MS = 40000;
+export const DUST_COUNT = 70;
+const FOG_BAND_DEPTHS_M = [2.5, 4.1, 5.7] as const;
+
+export interface AtmosphereLamp { kind: string; x: number; centreY: number; k: number; alpha: number }
+
+export interface AtmosphereInput {
+  view: ViewParams;
+  fogPow: number;
+  lamps: readonly AtmosphereLamp[];
+  dim: number;
+  tMs: number | null;
+}
+
+export function paintAtmosphere(g: CanvasRenderingContext2D, width: number, height: number, input: AtmosphereInput): void {
+  if (!(num(width, 0) > 0 && num(height, 0) > 0)) return;
+  const t = input.tMs === null || !Number.isFinite(input.tMs) ? 0 : input.tMs;
+  const dim = clamp01(num(input.dim, 1));
+  const view = input.view;
+  const hy = height * HORIZON + view.swayY;
+  g.save();
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'lighter';
+  // Warm bloom below the horizon.
+  const bloom = g.createRadialGradient(width / 2 + view.swayX, hy + 0.25 * height, 0, width / 2 + view.swayX, hy + 0.25 * height, 0.65 * width);
+  bloom.addColorStop(0, rgba(C_MARK, 0.06));
+  bloom.addColorStop(1, rgba(C_MARK, 0));
+  g.fillStyle = bloom;
+  g.fillRect(0, 0, width, height);
+  // Fog bands lying on the floor, drifting sideways.
+  FOG_BAND_DEPTHS_M.forEach((depth, i) => {
+    const pr = projectPoint({ x: 0, y: FLOOR_Y, z: -depth }, view);
+    if (!pr) return;
+    const dx = Math.sin(2 * Math.PI * (t / DRIFT_MS + i * 0.37)) * 0.15 * width;
+    const f = fog(depth, input.fogPow);
+    g.save();
+    g.translate(pr.x + dx, pr.y);
+    g.scale(1, 0.12);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, 2.2 * pr.size);
+    gr.addColorStop(0, rgba(C_MARK, 0.07 * f + 0.015));
+    gr.addColorStop(1, rgba(C_MARK, 0));
+    g.fillStyle = gr;
+    g.fillRect(-2.2 * pr.size, -2.2 * pr.size, 4.4 * pr.size, 4.4 * pr.size);
+    g.restore();
+  });
+  // Dust motes inside the cone: hashed positions, falling one canvas height per DRIFT_MS.
+  const r = Math.max(1, Math.min(width, height) / 400);
+  for (let i = 0; i < DUST_COUNT; i++) {
+    const x0 = hash2(i, 11) * width;
+    const y0 = hash2(i, 29) * height;
+    const fall = ((t / DRIFT_MS) * (0.6 + 0.8 * hash2(i, 5)) * height) % height;
+    const y = (y0 + fall) % height;
+    const c = coneFactor(x0, y, view);
+    if (!(c > 0.5)) continue;
+    g.fillStyle = rgba(C_HI, 0.22 * c * (0.5 + 0.5 * hash2(i, 41)));
+    g.beginPath();
+    g.arc(x0, y, r * (0.6 + hash2(i, 53)), 0, Math.PI * 2);
+    g.fill();
+  }
+  // Glows on the lamp bulb and on ON AIR, scaled by the fear dim factor.
+  for (const l of input.lamps) {
+    if (l.kind !== 'lampBuzz' && l.kind !== 'onAir') continue;
+    const a = clamp01(num(l.alpha, 0)) * dim;
+    if (!(a > 0) || !(l.k > 0)) continue;
+    const red = l.kind === 'onAir';
+    const c = red ? C_DANGER : C_HI;
+    radial(g, l.x, l.centreY, (red ? 1.3 : 0.9) * l.k, c, 0.28 * a);
+    g.shadowColor = rgba(c, 1);
+    g.shadowBlur = 0.22 * l.k;
+    g.fillStyle = rgba(c, 0.9 * a);
+    g.beginPath();
+    g.arc(l.x, l.centreY + (red ? 0 : 0.02 * l.k), Math.max(1.5, 0.05 * l.k), 0, Math.PI * 2);
+    g.fill();
+    g.shadowBlur = 0;
+  }
+  // Dark vignette at the edges.
+  g.globalCompositeOperation = 'source-over';
+  const vg = g.createRadialGradient(width / 2, height / 2, 0.35 * Math.min(width, height), width / 2, height / 2, 0.8 * Math.hypot(width, height) / 2 * 1.2);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+  g.fillStyle = vg;
+  g.fillRect(0, 0, width, height);
   g.restore();
 }

@@ -29,12 +29,12 @@ import { clearInert, CREDITS_BACKGROUND_IDS, setInertExcept } from './inert.ts';
 import { soundRadar, type RadarBlip } from '../engine/radar.ts';
 import {
   blipToListenerPoint, BURST_COOLDOWN_MS, cameraShake, doorways, fadeLights, fearDim, fearParams, FOV_DEG, grainFrame, idleSway, lightAlpha,
-  movingIds, paintView, PAN_MS, panDoorFade, panStep, propAnchors, shadowFigure, SHAKE_PX, shortestDelta, staticBurst, stillTrail, STILL_TRAIL_SAMPLES,
+  movingIds, paintView, PAN_MS, panDoorFade, panStep, propAnchors, propPlacements, shadowFigure, SHAKE_PX, shortestDelta, staticBurst, stillTrail, STILL_TRAIL_SAMPLES,
   SWAY_PERIOD_MS, SWAY_PX, TRAIL_SPACING_MS, trailStep, walkStep, type Doorway, type Light, type Pan,
   type ShadowPlacement, type TrailPoint, type ViewScene, type Walk,
 } from './visualizer.ts';
 import { propFor, type PropKind } from './props.ts';
-import { paintPropUnderlay, paintScenery, type SceneryLamp, type SceneryStation } from './scenery.ts';
+import { paintAtmosphere, paintPropUnderlay, paintScenery, type SceneryLamp, type SceneryStation } from './scenery.ts';
 import { initialPhase, phaseOf, phaseStep, type PhaseInput, type PhaseModel } from './phase.ts';
 import { exitButtons, knownExitsStep, noKnownExits, type KnownExits } from './exits.ts';
 
@@ -954,6 +954,12 @@ function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
     g.drawImage(scenery.canvas, swayX - scenery.margin, swayY - scenery.margin);
     g.globalCompositeOperation = 'source-over';
   }
+  // Atmosphere over the finished picture (21.15): bloom, fog bands, dust, lamp glows and a vignette.
+  const atmView = { width, height, fovDeg: FOV_DEG, yawOffsetDeg, swayX, swayY };
+  const atmLamps = propPlacements(propAnchors(lights, props, s.facingDeg, arrivalFacingDeg), atmView, fear.fogPow, placeAlpha)
+    .filter((pl) => pl.mode === 'screen' && (pl.kind === 'lampBuzz' || pl.kind === 'onAir'))
+    .map((pl) => ({ kind: pl.kind, x: pl.x, centreY: pl.centreY, k: pl.k, alpha: pl.alpha }));
+  paintAtmosphere(gfx.g, width, height, { view: atmView, fogPow: fear.fogPow, lamps: atmLamps, dim, tMs: flickerAt });
   return true;
 }
 
