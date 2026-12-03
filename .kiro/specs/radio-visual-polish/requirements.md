@@ -69,6 +69,18 @@ fails, and one dark red Danger_Accent for danger only. Requirement 20 changes no
 `src/player/props.ts` is a new player logic module. Requirement 20 amends Requirements 19.1 and 19.2 and draws the
 19.5 Doorway_Frames as openings (see the note under Requirement 19).
 
+### Change: Props always visible
+
+At checkpoint 26 no Prop showed in the starting view of `f6_landing`, `f3_landing`, `m_carousel` or `b_lobby`. The
+sources there sit beside or behind the player, at the player's own position, below the floor, or 12 m away, so they
+did not project, projected off the canvas, or faded to almost nothing. Requirement 20.22 to 20.35 make every Prop
+visible: a source behind or off-screen gets an Edge_Silhouette on its side, a Self_Source stands on the floor 1.5 m
+ahead, far Props use a fog depth of at most 8 m, Structural_Props and the ON AIR lamp keep an alpha of at least 0.35,
+a near Prop is at least 14 % of the canvas height, Structural_Props stand on the floor, the carousel stands 4 m ahead
+along the Arrival_Facing, and a source below the floor draws steps going down. This change amends Requirement 20.5
+and refines the position of 20.3. It changes no file in `src/engine/` or `story/`, and it does not change
+`GRID_FAR_M`.
+
 ### Open Questions resolved
 
 This spec resolves three `haunted-radio-ui` Open Questions and leaves the rest untouched:
@@ -191,6 +203,21 @@ New terms for Requirement 20 (Haunted_Scenery):
 - **Lock_Fail**: a step whose Engine_Events hold a `play_cue` event whose `cue` is `locked` or `gesture_fail`.
 - **Danger_Accent**: the one dark red colour the First_Person_View may use, for danger only (the ON AIR lamp Prop, the
   Static_Burst tint and the Shadow_Figure edge). Every other drawn element stays in the amber phosphor palette.
+
+New terms for the "Props always visible" change (Requirement 20.22 to 20.35):
+
+- **Structural_Prop**: a Prop whose Prop_Kind is one of `carousel`, `phone`, `tv`, `elevator`, `door`, `mirror`,
+  `gate`, `tape` or `stairs`. These are the kinds whose `structural` flag is true in `src/player/props.ts`.
+- **Self_Source**: a sound source of the current node whose Listener_Space point lies less than 0.5 m from the player
+  in the horizontal plane (the distance from the player measured in x and z only).
+- **Arrival_Facing**: the state `facingDeg` at the moment the player entered the current node, kept by `main.ts` in
+  the view state. It is set on a change of `nodeId`, on a Station change and on a restart.
+- **Prop_Anchor**: the Listener_Space point where the First_Person_View stands a Prop. It is the source's point,
+  moved to the floor plane (y = −`EYE_HEIGHT_M`) for a Structural_Prop or a source below the floor, set 1.5 m ahead
+  for a Self_Source, and set 4 m ahead along the Arrival_Facing for the carousel of the node the player stands in.
+- **Edge_Silhouette**: the Prop's own shape drawn at a fixed scale against the left or right canvas edge, for a Prop
+  whose Prop_Anchor is behind the player, closer than `NEAR_M`, or outside the canvas width. It shows the source's
+  side only.
 
 ## Requirements
 
@@ -503,9 +530,9 @@ This requirement builds on Requirement 19 and keeps every rule Requirement 19 ke
 
 1. THE First_Person_View SHALL draw a Room_Shell of a floor, two side walls at `WALL_M`, a ceiling at a fixed height and a back wall at `DOOR_AHEAD_M` or beyond, and SHALL draw each Doorway_Frame of Requirement 19.5 as a Doorway_Opening cut in the matching wall, keeping the Floor_Grid of Requirement 19.3 as the floor of the Room_Shell (Requirement 19.3, 19.5).
 2. THE First_Person_View SHALL apply Depth_Fog so that the drawn brightness of the Room_Shell, every Prop, every Doorway_Opening and every Sound_Light does not increase as its distance from the player grows, fading into black with distance (Requirement 19.3, 19.9).
-3. THE First_Person_View SHALL draw one Prop for each sound source of the current node whose Listener_Space point is in front of the player, at that source's Listener_Space position from `blipToListenerPoint` and the View_Projection, choosing the Prop_Kind from the source's `soundRef` through the Prop_Table in `src/player/props.ts` (Requirement 19.8, 19.18).
+3. THE First_Person_View SHALL draw one Prop for each sound source of the current node whose Listener_Space point is in front of the player, at that source's Listener_Space position from `blipToListenerPoint` and the View_Projection, choosing the Prop_Kind from the source's `soundRef` through the Prop_Table in `src/player/props.ts` (Requirement 19.8, 19.18). (Refined by the "Props always visible" change: the Prop stands at its Prop_Anchor, criteria 24, 29, 30 and 33, and a source that is not in front of the player gets an Edge_Silhouette, criterion 22.)
 4. THE Prop_Table SHALL hold an entry for every `soundRef` used in `story/tower.json`, `story/maze.json` and `story/booth.json`, and IF a source's `soundRef` is not in the Prop_Table, THEN THE First_Person_View SHALL draw the Fallback_Prop, the soft amber Sound_Light of Requirement 19.8 (Requirement 19.8).
-5. THE First_Person_View SHALL draw no Prop for a source whose Listener_Space point is behind the player or closer than `NEAR_M`, so the view reveals no source the spatial audio has not placed (Requirement 19.10, 19.19).
+5. IF a source's Prop_Anchor is behind the player or closer than `NEAR_M`, THEN THE First_Person_View SHALL draw no Prop at a projected point for that source and SHALL draw its Prop as an Edge_Silhouette on the source's side (criterion 22), which gives the side only, as the spatial audio already does; a Fallback_Prop for such a source draws nothing (Requirement 19.10, 19.19). (Amended by the "Props always visible" change. The earlier text drew no Prop at all for such a source. See "Resolved during analysis" item 29.)
 6. THE First_Person_View SHALL keep the amber phosphor palette of Requirement 19.2 for every drawn element and SHALL use the single Danger_Accent dark red colour only for the ON AIR lamp Prop, the Static_Burst tint and the Shadow_Figure edge (Requirement 19.2).
 7. THE First_Person_View SHALL draw a Flashlight_Cone around the view centre that sways with the Idle_Sway and pans with the Pan, and outside the cone SHALL keep the Room_Shell at or above a fixed minimum ambient level so its edges stay readable (Requirement 19.12, 19.14).
 8. THE First_Person_View SHALL compute its scenery from the Fear_Params, a pure function of the Fear_Level (the value of `body[data-intensity]`, the game state `intensity`), giving fog density, flicker depth and rate, Film_Grain strength, Radio_Static strength, Idle_Sway period and Shadow_Figure chance (Requirement 2.6).
@@ -522,6 +549,24 @@ This requirement builds on Requirement 19 and keeps every rule Requirement 19 ke
 19. THE First_Person_View SHALL keep the caption above the fold at 1280×900 on the first scene of each Station and SHALL keep the `#surface` box at 390×844 unchanged, as Requirement 19.21 requires (Requirement 19.21).
 20. THE First_Person_View SHALL call `soundRadar` at most once per animation frame, reusing its Blips for both the Sound_Lights and the Props, and SHALL read only `soundRadar`, the exits of the current node, the Known_Exit set, `facingDeg`, `nodeId` and the Fear_Level, with no change to any file in `src/engine/` or `story/` (Requirement 9.6, 19.17, 19.18).
 21. THE spec SHALL add fast-check property tests in `test/radio-visual.properties.test.ts` for the Fear_Params (bounded and monotone in level, clamp of a bad level), for the Flash limit of the fear flicker, the Film_Grain and the Static_Burst, and for the Shadow_Figure rule (only at level 3, deterministic in the state, gone after a turn or step), and Vitest unit tests in `test/radio-visual.units.test.ts` for the Prop_Table coverage over every `soundRef` in `story/*.json` and for the Prop and scenery drawing (Requirement 2.10).
+
+Criteria 22 to 35 come from the "Props always visible" change. Every rule of criteria 1 to 21 still holds, with 20.5
+amended and 20.3 refined as noted above.
+
+22. IF a drawn-kind Prop's Prop_Anchor is behind the player, closer than `NEAR_M`, or projects outside the canvas width, THEN THE First_Person_View SHALL draw that Prop as an Edge_Silhouette at the left canvas edge when the Prop_Anchor's Listener_Space x at the Shown_Facing is negative, and at the right canvas edge when that x is positive or 0 (criterion 5; "Resolved during analysis" item 29).
+23. THE First_Person_View SHALL draw every Edge_Silhouette with its own Prop shape at a fixed height of 20 % of the canvas height (smaller only when that would make the shape wider than 25 % of the canvas width), with its base at 80 % of the canvas height, fully inside the canvas, and with no Flashlight_Cone factor on its alpha, so its size and place say the side and nothing about distance or exits (criterion 18).
+24. WHEN a source of the current node is a Self_Source, THE First_Person_View SHALL draw its Prop standing on the floor plane 1.5 m straight ahead of the player at the view centre, at a yaw offset of 0 so the Prop stays ahead during a Pan.
+25. THE First_Person_View SHALL compute the Depth_Fog of every Prop from its depth clamped to at most 8 m (the projected depth on screen, the horizontal distance for an Edge_Silhouette), so a Prop beyond 8 m keeps the fog of 8 m (criterion 2).
+26. THE First_Person_View SHALL draw every Structural_Prop and the ON AIR lamp Prop at an alpha of at least 0.35 times the Walk_Motion fade (`placeAlpha`), after Depth_Fog and the Flashlight_Cone, so at rest such a Prop never goes below alpha 0.35 (criteria 2, 7).
+27. WHEN a Prop is drawn on screen at a depth of 3 m or less, THE First_Person_View SHALL draw it at least 14 % of the canvas height tall, and THE First_Person_View SHALL draw every Prop at most 60 % of the canvas height tall and no taller than the same Prop at a smaller depth.
+28. IF an on-screen Prop's drawn box crosses the top or the bottom canvas edge, THEN THE First_Person_View SHALL shift that Prop vertically by the smallest amount that puts its whole drawn box inside the canvas.
+29. THE First_Person_View SHALL draw every Structural_Prop standing with its base on the floor plane (y = −`EYE_HEIGHT_M` in Listener_Space) at its source's Listener_Space x and z.
+30. WHEN a carousel-kind source of the current node is a Self_Source, THE First_Person_View SHALL draw exactly one carousel Prop for all carousel-kind sources of that node, standing on the floor plane 4 m ahead of the player along the Arrival_Facing, at a place that does not depend on time or on the position of the orbiting bells source.
+31. WHEN the state `nodeId` changes, the selected Station changes or the game restarts, THE Radio_UI SHALL store the state `facingDeg` as the Arrival_Facing in the `main.ts` view state, reading no data other than `facingDeg` and `nodeId` (criterion 20).
+32. WHEN the player turns, THE First_Person_View SHALL keep the carousel Prop of criterion 30 at the same place in the room, so it turns with the room during the Pan and may leave the view and become an Edge_Silhouette (criteria 22, 30; Requirement 19.12).
+33. IF a source's Listener_Space point is below the floor plane, THEN THE First_Person_View SHALL place its Prop_Anchor on the floor plane at the source's x and z and SHALL draw steps going down from the floor line at the Prop's base, with the Prop's own shape at the foot of the steps when its Prop_Kind is not `stairs`.
+34. WHEN the First_Person_View draws the first frame at `f6_landing`, `f3_landing`, `m_carousel` or `b_lobby` at the Arrival_Facing, THE First_Person_View SHALL draw at least one Prop, on screen or as an Edge_Silhouette, at an alpha of at least 0.35 (the checkpoint 26 finding).
+35. THE spec SHALL add fast-check property tests in `test/radio-visual.properties.test.ts` for the Prop placement (on screen or an Edge_Silhouette on the source's side), the alpha floor and fog clamp, the floor-plane base, the minimum Prop height and the carousel anchor, and Vitest unit tests in `test/radio-visual.units.test.ts` for the Structural_Prop list, the Prop_Anchor rules and the four nodes of criterion 34 at their Arrival_Facing (Requirement 2.10).
 
 ## Resolved during analysis
 
@@ -621,6 +666,54 @@ These items were resolved while writing Requirement 20 (Haunted_Scenery):
     (Requirement 20.17), the safest reading, since both are time-driven motion. A still fog and grain texture is
     still allowed in the snapshot.
 
+These items were resolved while writing the "Props always visible" change (Requirement 20.22 to 20.35):
+
+29. **Edge_Silhouettes do not over-disclose (amends 20.5).** Criterion 20.5 drew no Prop for a source behind the
+    player, so the view would show nothing the audio had not placed. An Edge_Silhouette keeps that rule: the spatial
+    audio already places the source on that side, and the silhouette gives the side only (left or right), at a fixed
+    size and place, with no distance and no direction inside the side. It is drawn from a sound source, never from an
+    exit: it gets no Exit_Button, it is not a Doorway_Opening, and the Doorway_Frames, the Behind_Arrow and the
+    Known_Exit set do not change. A Fallback_Prop behind the player still draws nothing (Requirement 19.10). A source
+    with x = 0 (straight behind) goes to the right edge, the same choice as item 20 (±180 degrees is +180, to the
+    right). This links to Open Question 11: a door, stairs or elevator shape at the edge may still read as a way to
+    go, and the owner re-checks it at checkpoint 26b.
+30. **The Structural_Prop list.** `src/player/props.ts` marks 14 kinds as `structural`. The owner's list has 9:
+    `carousel`, `phone`, `tv`, `elevator`, `door`, `mirror`, `gate`, `tape`, `stairs`. So `drip`, `chime`,
+    `speaker`, `lampBuzz` and `onAir` change to `structural: false`. They are small things on a wall or the ceiling,
+    so they stay at their source point and do not stand on the floor. This is a code change for a later task.
+31. **The ON AIR lamp needs the alpha floor too.** At `b_lobby` the lamp is 12 m away. With the 8 m fog clamp alone,
+    its alpha is about 0.04 at Fear_Level 1 (`lightAlpha(0.3, 12)` ≈ 0.17 times `fog(8, 1.4)` ≈ 0.21), which does
+    not show. So criterion 26 gives the 0.35 floor to every Structural_Prop and to the ON AIR lamp, the one Prop whose
+    `danger` flag is true. No new flag is needed.
+32. **The music box and the carousel.** `sfx/music_box` maps to the `carousel` kind, because it is the carousel's
+    music heard from afar in `m_entrance`, `m_hall` and `m_right`. In `m_carousel` both the bells and the music box
+    are carousel-kind sources, and the music box is a Self_Source. Drawing it 1.5 m ahead and the bells' carousel 4 m
+    ahead would show two carousels on one line. So in that node the carousel-kind sources share one carousel at the
+    room anchor (criterion 30), and the 1.5 m rule of criterion 24 covers every other Self_Source (for example the
+    mirror whisper in `end_reflection`, the phone line in `b_phone`, the heartbeat in `b_booth` and the door creak
+    in `end_door`). Owner review point at checkpoint 26b.
+33. **Self_Source uses the horizontal distance.** The music box sits 1 m above the ear at `m_carousel`, so its full
+    distance is 1 m, not 0. A Self_Source is judged in x and z only, with a 0.5 m threshold, so a source above or
+    below the player still counts.
+34. **Arrival_Facing needs no engine data.** The Engine keeps `facingDeg` when the player enters a node (`enter` in
+    `src/engine/step.ts` does not change it), so the Arrival_Facing is the `facingDeg` of the step that changed
+    `nodeId`. It is a stored past value of `facingDeg`, so the data list of 20.20 still holds. No `src/engine/` or
+    `story/` change.
+35. **Why the vertical shift (criterion 28) is needed.** On a wide canvas the floor nearer than
+    `f × EYE_HEIGHT_M / (height × (1 − HORIZON))`, with `f = (width / 2) / tan(FOV_DEG / 2)`, projects below the
+    bottom edge. At the 1280×900 layout (`#surface` about 580×414 px, 46vh tall) that is about 1.6 m, so a
+    Self_Source 1.5 m ahead would be cut off, and the steps of the `f6_landing` stairwell (2 m ahead) would hang
+    below the bottom edge. At the 390×844 layout (about 350×388 px) the limit is about 1.1 m.
+36. **Edge_Silhouettes skip the Flashlight_Cone.** They sit at the canvas edge, where the cone is at its ambient floor
+    of 0.08, which would hide them. They still take the Depth_Fog at the clamped distance and the alpha floor.
+37. **A mode change does not flash.** A Prop changes between on screen and Edge_Silhouette only when its anchor
+    crosses the canvas edge or the player's side plane. That is a change of place, not of brightness. An orbiting
+    source (period at least 8 s) or a 400 ms Pan crosses at most once each way per orbit or turn, below the Flash
+    limit.
+38. **The 14 % rule wins over the old Prop scale cap.** `PROP_MAX_SCALE` capped a Prop at 0.25 × the smaller canvas
+    side per metre. A desk phone is about 0.2 m tall, so at 3 m it would be far below 14 %. Criterion 27 draws small
+    Props larger than true scale when they are near, with a cap of 60 % of the canvas height.
+
 ## Open Questions
 
 These items could not be fully resolved while writing and are recorded for the design phase:
@@ -654,7 +747,9 @@ These items could not be fully resolved while writing and are recorded for the d
 11. **Props that look like exits.** "Resolved during analysis" item 23 draws Props such as stairs, elevator doors and
     doors wherever a sound source plays, even when they are not Known_Exits. They get no button and are not
     Doorway_Openings, but a sighted player may read a drawn stairwell as a way to go. The owner should confirm at
-    checkpoint 26 that this is acceptable and does not over-disclose.
+    checkpoint 26 that this is acceptable and does not over-disclose. The "Props always visible" change adds
+    Edge_Silhouettes (Requirement 20.22, "Resolved during analysis" item 29), which also show such shapes at the
+    canvas edge for a source beside or behind the player. The owner re-checks this at checkpoint 26b.
 12. **Room_Shell and fear tuning values.** The ceiling height, the back-wall distance, the fog curve, the
     Flashlight_Cone angle and ambient floor, the Fear_Params numbers per level, the Shadow_Figure rate and the
     Camera_Shake amplitude in the design are first guesses, bounded by Requirement 20. The owner may tune them at

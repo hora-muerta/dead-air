@@ -40,6 +40,7 @@ baseline item it closes and which requirements it serves.
 | D16 | Prop_Table in a new `src/player/props.ts` (Requirement 20.3, 20.4) | A pure player-side module maps a `soundRef` to a Prop_Kind. It covers every `soundRef` in the three story files (re-grepped, see the Prop_Table); an unknown `soundRef` gives the Fallback_Prop (the 19.8 Sound_Light). `amb/*` sources map to an environment effect; `amb/stairwell_breath` maps to the stairs kind (requirements "Resolved during analysis" item 24). `src/player/props.ts` is a new player logic module, engine-owner work; the team-boundaries grant of Requirement 1 already lets this spec edit `visualizer.ts`, `main.ts` and `public/*.svg`, and a new `src/player/*.ts` module is engine-owner work that needs no new permission. | 20.3, 20.4, 20.5 |
 | D17 | Fear_Params as a pure function of the Fear_Level (Requirement 20.8 to 20.10) | `fearParams(level)` in `visualizer.ts` clamps the level with `clampLevel` (1..3) and returns a frozen record: `fogPow`, `flickerDepth`, `flickerHz`, `grainStrength`, `staticStrength`, `swayPeriodMs` and `shadowChance`. Every field is bounded and monotone in the level (the fear table). `flickerHz` is 0, 1 and 2 at levels 1, 2 and 3, a margin below the 3-per-second Flash limit; `swayPeriodMs` rises (6000, 7000, 8000 ms) so the breathing slows; `shadowChance` is 0, 0 and a small value. The fear flicker is the pure `fearDim(fp, tMs)` in `visualizer.ts`, a smooth cosine dimming in [1 − `flickerDepth`, 1] at `flickerHz`; `main.ts` multiplies the drawn Sound_Light and Prop alphas by it each motion frame, and `paintView` does not read `flickerDepth` or `flickerHz`. Kept in `visualizer.ts` rather than a new module, to hold the new-file count at one (`props.ts`). | 20.8, 20.9, 20.10 |
 | D18 | Flash, Static_Burst, Camera_Shake and the Shadow_Figure (Requirement 20.11 to 20.17) | Pure, clock-as-argument helpers in `visualizer.ts`: `filmGrain`/`radioStatic` re-roll their frame at most every `GRAIN_FRAME_MS` (500 ms: at most 3 distinct frames, so at most 2 changes, in any closed 1 s window); `staticBurst(elapsedMs)` is one rise-and-fall over `BURST_MS` (300 ms), gated in `main.ts` by a cooldown of `BURST_COOLDOWN_MS` (1000 ms); `cameraShake(elapsedMs, amp)` is a bounded one-shot that decays to 0 by `SHAKE_MS` (300 ms), amplitude ≤ `SHAKE_PX` (6 CSS px); `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returns a silhouette placement or null, decided by an FNV-1a hash of the state (no `Math.random`), only at level 3 with motion on, never over a Doorway_Opening, gone on the next `facingDeg` or `nodeId` change. A unit-test helper `shadowStates(world)` lists the states that show it, so checkpoint 26 is reproducible. Under Reduced_Motion `main.ts` passes no burst, no shake, no grain animation and no figure (20.17). | 20.11 to 20.17 |
+| D19 | Prop placement and visibility ("Props always visible", Requirement 20.22 to 20.35) | Two pure steps in `visualizer.ts` place every drawn-kind Prop before `drawProp` runs. `propAnchors` picks the Prop_Anchor in Listener_Space: the carousel of a node with a carousel Self_Source stands once, on the floor, `CAROUSEL_AHEAD_M` (4 m) ahead along the Arrival_Facing; any other Self_Source (horizontal distance < `SELF_M`, 0.5 m) stands on the floor `SELF_AHEAD_M` (1.5 m) ahead at yaw offset 0; a source below the floor plane moves to the floor with a `below` flag (steps going down); a Structural_Prop moves to the floor at its x and z; any other Prop keeps its source point. `propPlacements` then projects each anchor: on screen when it projects with x in [0, width], else an Edge_Silhouette on the side of its rotated x (x = 0 → right) at `EDGE_FRAC` (20 %) of the canvas height. On screen, `propScale` keeps a Prop at least `PROP_MIN_FRAC` (14 %) of the canvas height at 3 m or nearer and at most `PROP_MAX_FRAC` (60 %), and a vertical shift keeps its box inside the canvas. Fog uses `propFogDepth(d) = min(d, PROP_FOG_MAX_M)` (8 m); a Structural_Prop or the ON AIR lamp keeps alpha ≥ `PROP_ALPHA_FLOOR` (0.35) × `placeAlpha`. `props.ts` changes `drip`, `chime`, `speaker`, `lampBuzz` and `onAir` to `structural: false` and adds `kindSpec`. `main.ts` keeps `arrivalFacingDeg` in the view state, set on a `nodeId` change, a Station change and a restart, and passes it with `facingDeg` in a new optional `placement` scene field. Without `placement`, Props draw as task 25.7 did. `GRID_FAR_M`, `src/engine/` and `story/` do not change. | 20.2, 20.3, 20.5, 20.22 to 20.35 |
 
 Open Questions 3 (credits shortcut) and 4 (Spanish credit line) of `requirements.md` stay untouched: this design adds no
 key and keeps the Credit_Line in English. Open Question 5 (blip elevation) is resolved by D11: the View_Projection
@@ -328,7 +329,7 @@ group can ship, be tested and be reviewed on its own, on top of the groups befor
 | 2 | Control_Pad, Exit_Buttons (with `exits.ts` and the strings) | checkpoint 2 |
 | 3 | First_Person_View (D11, D12) with the Phosphor_Screen overlay in the current `#surface` box; Station_Silhouettes. The flat radar painter work (old `PAD`, rings, ticks, head, round scope) is not needed. | checkpoint 3 |
 | 4 | State looks; Intensity_Knob; Visited_Map; Notice card and warm-up; Credits overlay; first-paint phase; the 200 % zoom pass; the Display_Font gate | checkpoint 4 (full capture list) |
-| 5 | Haunted_Scenery (Requirement 20): the Prop_Table in `props.ts`, the Room_Shell and Depth_Fog, the Flashlight_Cone, the Props, the Fear_Params, the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure, wired into `main.ts` | checkpoint 26 |
+| 5 | Haunted_Scenery (Requirement 20): the Prop_Table in `props.ts`, the Room_Shell and Depth_Fog, the Flashlight_Cone, the Props, the Fear_Params, the Film_Grain, Radio_Static, Static_Burst, Camera_Shake and Shadow_Figure, wired into `main.ts`; then the Prop placement and visibility of D19 | checkpoint 26, then checkpoint 26b |
 
 ## Components and Interfaces
 
@@ -1120,6 +1121,13 @@ of 1 s or more, or a frame swap no faster than every 500 ms (at most 3 distinct 
 window), so no Prop flashes (20.16). Only `onAir` uses the
 Danger_Accent (20.6).
 
+**Amended by D19 ("Props always visible").** A Prop now stands at its Prop_Anchor, not always at its source point, and
+a source behind the player or off-screen is drawn as an Edge_Silhouette instead of nothing (20.5 amended, 20.22). The
+`structural` flag is true for exactly nine kinds: `carousel`, `phone`, `tv`, `elevator`, `door`, `mirror`, `gate`,
+`tape` and `stairs`. Task 25.1 had also set it for `drip`, `chime`, `speaker`, `lampBuzz` and `onAir`; those five
+change to `false` (requirements "Resolved during analysis" item 30). The table above is otherwise unchanged. Details in
+"Prop placement and visibility" below.
+
 **Fear_Params table (20.8, 20.9; D17).** `fearParams(level)` after `clampLevel`:
 
 | Field | Level 1 | Level 2 | Level 3 | Bound / meaning |
@@ -1205,6 +1213,123 @@ overlay of task 24.11 still lays the glass look over the view (20.19, 19.21, 19.
 (Testing Strategy).
 
 **Ships in** group 5 (Requirement 20), with checkpoint 26. Needs the First_Person_View of task 24.
+
+#### Prop placement and visibility (Requirement 20.22 to 20.35; D19)
+
+**Why.** At checkpoint 26 the four nodes below showed no Prop in their starting view. The points are the
+`soundRadar` Listener_Space points at the Arrival_Facing (0 in each case: the Tower and the Booth start at facing 0,
+and the forward exits into `f3_landing` and `m_carousel` have heading 0). Every source of these nodes is listed.
+
+| Node | Source (Prop_Kind) | Listener_Space point (m) | Before D19 | After D19 |
+|---|---|---|---|---|
+| `f6_landing` | `drip` (`drip`) | (−3, 1, 0) | depth 0, not drawn | Edge_Silhouette, left |
+| `f6_landing` | `tv` (`tv`) | (3, 0, 0) | depth 0, not drawn | floor anchor (3, −1.6, 0), Edge_Silhouette, right, alpha ≥ 0.35 |
+| `f6_landing` | `stairwell` (`stairs`) | (0, −3, −2) | below the canvas bottom | floor anchor (0, −1.6, −2), `below`, steps going down, shifted up into view |
+| `f3_landing` | `buzz` (`lampBuzz`) | (0.5, 2.2, −0.5) | above the canvas top | source point, on screen at about 0.85 × width, shifted down to the top edge |
+| `f3_landing` | `slam` (`door`) | (0, 3, 2) | behind, not drawn | floor anchor (0, −1.6, 2), behind, Edge_Silhouette, right (x = 0), alpha ≥ 0.35 |
+| `m_carousel` | `bells` (`carousel`) | orbit of radius 2.5 m around (0, 1.2, 0) | circles the player, mostly not drawn | one carousel, floor anchor 4 m ahead along the Arrival_Facing |
+| `m_carousel` | `waltz` (`carousel`) | (0, 1, 0) | depth 0, not drawn | Self_Source, shares that one carousel |
+| `b_lobby` | `ring` (`phone`) | (3, 1, 0) | depth 0, not drawn | floor anchor (3, −1.6, 0), Edge_Silhouette, right, alpha ≥ 0.35 |
+| `b_lobby` | `onair` (`onAir`) | (0, 2.2, −12) | on screen, alpha about 0.04 | on screen, fog depth 8 m, alpha ≥ 0.35 |
+
+**Step 1: the Prop_Anchor (`propAnchors`, 20.24, 20.29, 20.30, 20.33).** For each light whose id the scene `props` map
+names with a drawn Prop_Kind and whose point is finite, the first rule that matches gives the anchor. `h` is the
+horizontal distance `hypot(p.x, p.z)`, `F = −EYE_HEIGHT_M` is the floor plane, `f` is `facingDeg` and `a` is the
+Arrival_Facing.
+
+1. **Room carousel (20.30, 20.32).** If any carousel-kind light of the frame has `h < SELF_M` (0.5 m), every
+   carousel-kind light of the frame gives one anchor together: `(4·sin(a − f), F, −4·cos(a − f))` with
+   `CAROUSEL_AHEAD_M` = 4, `rule: 'room'`, the id of the first carousel-kind light in `lights` order and the largest
+   alpha among them. The point is a fixed point of the room written in Listener_Space at the true facing, so
+   `projectPoint` turns it with the room during a Pan, and it does not depend on time or on the bells' orbit.
+2. **Self_Source (20.24).** If `h < SELF_M`, the anchor is `(0, F, −SELF_AHEAD_M)` (1.5 m ahead), `rule: 'self'`,
+   `fixedYaw: true`: it is projected at yaw offset 0, so it stays ahead during a Pan. A source at the player's own
+   place has no direction, so drawing it ahead adds nothing the audio does not give.
+3. **Below the floor (20.33).** If `p.y < F`, the anchor is `(p.x, F, p.z)`, `rule: 'below'`, `below: true`.
+4. **Structural_Prop (20.29).** If `kindSpec(kind).structural`, the anchor is `(p.x, F, p.z)`, `rule: 'floor'`.
+5. **Any other Prop.** The anchor is the source point `p`, `rule: 'source'`, drawn centred on it as task 25.7 does.
+
+Rules 1 to 4 set `base: true`: the projected anchor is the bottom of the Prop's own box (for a `below` anchor, the
+top of the steps). A fallback or unmapped light gets no anchor and stays the 19.8 Sound_Light, which keeps 19.10
+(nothing behind the player).
+
+**Step 2: on screen or at the edge (`propPlacements`, 20.22, 20.23, 20.27, 20.28).** For each anchor, with
+`d = fixedYaw ? 0 : view.yawOffsetDeg` and the rotated `xr = p.x·cos d + p.z·sin d` (the rotation of
+`projectPoint`):
+
+- **On screen** when `projectPoint(p, { ...view, yawOffsetDeg: d })` is not null and its `x` is in `[0, width]`. The
+  scale is `k = propScale(kind, below, pr.size, pr.depth, width, height)`. A `base` anchor puts the box bottom at
+  `pr.y` (a `below` anchor puts the top of its steps there); a `source` anchor puts the box centre at `pr.y`. Then
+  the vertical shift: if the box crosses `0` or `height`, it moves by the smallest amount that puts it inside
+  (20.28). The fog depth is `propFogDepth(pr.depth)`.
+- **Edge_Silhouette** otherwise. The side is `'left'` when `xr < 0`, else `'right'` (so `xr = 0`, straight behind,
+  is right). The Prop's own shape (no steps) is drawn at
+  `k = min(EDGE_FRAC × height / (up + down), EDGE_W_FRAC × width / (2 × hw))`, so it is 20 % of the canvas height for
+  every kind unless that would make it wider than 25 % of the canvas width (a wide shape such as `rain` on a tall
+  canvas), with its base at `EDGE_BASE × height` (80 %). Its box hugs the edge at an inset
+  of `EDGE_INSET_FRAC × width`; several silhouettes on one side take slots inward by `EDGE_STEP_FRAC × width` each,
+  nearest (by `h` of the anchor, then id) at the edge, with slots past `EDGE_MAX_SLOT` sharing the last slot, so every
+  box stays inside the canvas. An Edge_Silhouette takes no Idle_Sway and no Camera_Shake (it is fixed to the canvas
+  edge) and no Flashlight_Cone factor (requirements "Resolved during analysis" item 36). Its fog depth is
+  `propFogDepth(h)`.
+
+**Alpha (20.25, 20.26).** `a0` is the light's shown alpha before fog, as `shown` in `paintView` already computes it
+(the faded alpha × Light_Flicker × `placeAlpha`; `main.ts` has already applied the fear flicker). Then
+`propShownAlpha(a0, fog(propFogDepth(depth), fogPow), coneF, floored, placeAlpha)` =
+`clamp01(max(floored ? PROP_ALPHA_FLOOR × placeAlpha : 0, a0 × fogF × coneF))`, where `coneF` is
+`coneFactor(x, y, view)` on screen and 1 at the edge, and `floored` is `kindSpec(kind).structural ||
+kindSpec(kind).danger`. Both `propFogDepth` and the floor keep the alpha non-increasing in depth, so 20.2 still holds.
+At `placeAlpha` 1 a Structural_Prop or the ON AIR lamp is never below 0.35. During a Walk_Motion the floor fades in
+with `placeAlpha`, so a floored Prop does not pop in.
+
+**Scale (20.27).** `propBox(kind, below)` gives the Prop's box in metres around its draw centre: half width `hw`,
+extent `up` above and `down` below, read from that kind's `drawProp` shape (first values: `door` 0.45/1/1, `tv`
+0.59/1/1.08, `elevator` 0.68/1.13/1.05, `carousel` 1/0.95/0.62, `stairs` 0.6/0.2/0.67, `mirror` 0.6/0.9/0.9, `phone`
+0.17/0.12/0.08, `tape` 0.43/0.18/0.18, `onAir` 0.42/0.2/0.2; the task measures every kind from its shape). A `below`
+box adds the steps under the floor line and the Prop's own box at `BELOW_FOOT_SCALE` (0.5) at their foot. With
+`hM = up + down`:
+
+```
+minPx = height × min(PROP_MAX_FRAC, PROP_MIN_FRAC × PROP_REF_DEPTH_M / max(depth, NEAR_M))
+px    = min(PROP_MAX_FRAC × height, max(hM × size, minPx, PROP_MIN_SCALE_PX × hM))
+k     = px / hM
+```
+
+At a depth of 3 m or less `minPx ≥ 0.14 × height`, so the box is at least 14 % of the canvas height; it is never
+above 60 %; and both terms fall with depth (`size = f / depth`), so a Prop never grows as it moves away. This replaces
+the task 25.7 cap of `PROP_MAX_SCALE × min(width, height)` per metre when `placement` is present (requirements
+"Resolved during analysis" item 38). `PROP_MAX_SCALE` stays exported.
+
+**Step 3: drawing (`paintView`).** When the scene carries `placement` and `props`, the Props are drawn from
+`propPlacements(propAnchors(...))`: on-screen Props far to near (by fog depth), then the Edge_Silhouettes. A `below`
+placement first draws the descending steps (the `stairs` shape) with the top step on the floor line at its base, then,
+for a kind that is not `stairs`, the kind's own shape at the foot of the steps at `BELOW_FOOT_SCALE`. Every other
+placement calls `drawProp` at its `x`, its draw centre and `k`, animated at `flickerAt` as today (the still form under
+Reduced_Motion). The palette rule holds: only `onAir` uses `DANGER_ACCENT`. Without `placement`, the painter draws the
+Props exactly as task 25.7 did, so the task 25.14 tests stay green.
+
+**Frame loop (`main.ts`, 20.31).** The view state gains `arrivalFacingDeg`. `resetView` sets it to `s.facingDeg`
+(boot, Station change, restart, canvas cleared), and `viewStep` sets it to `s.facingDeg` when `s.nodeId` differs from
+`viewNodeId` (a walk, including a walk under Reduced_Motion). A turn leaves it alone, so the carousel stays put in the
+room. `drawRadar` passes `placement: { facingDeg: s.facingDeg, arrivalFacingDeg }` with the existing `props` map. It
+still makes one `soundRadar` call per frame, and the still snapshot uses the same placement (with `placeAlpha` 1).
+
+**What stays.** The canvas stays `aria-hidden` and decorative (20.18). No Flash: a Prop changes between on screen and
+Edge_Silhouette only when its anchor crosses the canvas edge or the side plane, a change of place, at most once each
+way per turn or per orbit of 8 s or more (item 37), and the alpha floor only holds a value up. Under Reduced_Motion the
+snapshot is still. The `#surface` box, the 390×844 layout and the caption above the fold at 1280×900 do not change.
+Canvas 2D only, no new dependency and no new file. `GRID_FAR_M` stays `MAX_DISTANCE_M` (12 m): the 8 m clamp is a
+Prop fog depth only.
+
+**Error Handling.** The rows are in the "Error Handling" table, marked D19.
+
+**Requirements.** 20.2, 20.3, 20.5, 20.22 to 20.35; 19.10, 19.12, 19.16, 19.18, 19.21.
+
+**Tests.** Properties 21 to 25. Unit: the Structural_Prop list and `kindSpec`, `propAnchors` and `propPlacements`
+examples, the four checkpoint nodes at their Arrival_Facing, and `paintView` with `placement` on the recording fake
+context (Testing Strategy).
+
+**Ships in** group 5, tasks 25.16 to 25.27, with checkpoint 26b.
 
 ### Station_Silhouettes (Requirement 11)
 
@@ -1753,6 +1878,89 @@ DOM; time is an argument and a non-finite input returns the rest value. The exis
 the flat-radar functions are unchanged. `main.ts` builds the `props` map once per frame from the same Blips it already
 reads (`propFor(blip.soundRef).kind`), so `soundRadar` is still called once per frame (20.20).
 
+### Additions for Prop placement and visibility (Requirement 20.22 to 20.35, D19)
+
+`src/player/props.ts`: `drip`, `chime`, `speaker`, `lampBuzz` and `onAir` change to `structural: false`, so exactly
+`carousel`, `phone`, `tv`, `elevator`, `door`, `mirror`, `gate`, `tape` and `stairs` are structural. One new pure
+function:
+
+```ts
+/** The frozen PropSpec of a Prop_Kind (the same object propFor returns for any soundRef of that kind); an unknown
+ *  kind gives the fallback spec. Pure; never throws. The painter reads `structural` and `danger` through it. */
+export function kindSpec(kind: PropKind): PropSpec;
+```
+
+`src/player/visualizer.ts`:
+
+```ts
+import { kindSpec, type PropKind } from './props.ts';
+
+export const SELF_M = 0.5, SELF_AHEAD_M = 1.5, CAROUSEL_AHEAD_M = 4;            // 20.24, 20.30
+export const PROP_FOG_MAX_M = 8, PROP_ALPHA_FLOOR = 0.35;                       // 20.25, 20.26
+export const PROP_MIN_FRAC = 0.14, PROP_REF_DEPTH_M = 3, PROP_MAX_FRAC = 0.6;   // 20.27
+export const EDGE_FRAC = 0.2, EDGE_W_FRAC = 0.25, EDGE_BASE = 0.8, EDGE_INSET_FRAC = 0.02; // 20.23
+export const EDGE_STEP_FRAC = 0.08, EDGE_MAX_SLOT = 5, BELOW_FOOT_SCALE = 0.5;  // 20.23, 20.33
+
+export type PropRule = 'room' | 'self' | 'below' | 'floor' | 'source';
+export interface PropAnchor {
+  id: string; kind: Exclude<PropKind, 'fallback'>;
+  p: Vec3;            // Listener_Space at the true facing
+  rule: PropRule;
+  base: boolean;      // true: p is the bottom of the box (rules room, self, below, floor)
+  below: boolean;     // true only for rule 'below': steps going down from the floor line
+  fixedYaw: boolean;  // true only for rule 'self': projected at yaw offset 0
+  alpha: number;      // the light's shown alpha before fog (a0)
+}
+/** Prop_Anchors for one frame (20.24, 20.29, 20.30, 20.33): one per light whose id `props` maps to a drawn kind and
+ *  whose point is finite, except that all carousel-kind lights of a frame with a carousel Self_Source give one 'room'
+ *  anchor at (4·sin(a − f), −EYE_HEIGHT_M, −4·cos(a − f)). A non-finite facingDeg or arrivalFacingDeg counts as a
+ *  relative angle of 0. Output in `lights` order. Pure; no clock. */
+export function propAnchors(lights: readonly Light[], props: ReadonlyMap<string, PropKind>, facingDeg: number, arrivalFacingDeg: number): PropAnchor[];
+
+export interface PropBox { hw: number; up: number; down: number } // metres around the draw centre
+/** The box of a kind's drawProp shape; with `below`, the steps under the floor line plus the own box at
+ *  BELOW_FOOT_SCALE at their foot. Every value positive and finite. */
+export function propBox(kind: Exclude<PropKind, 'fallback'>, below: boolean): PropBox;
+/** Pixels per metre for an on-screen Prop (20.27): the box is ≥ PROP_MIN_FRAC × height at depth ≤ PROP_REF_DEPTH_M,
+ *  ≤ PROP_MAX_FRAC × height always, non-increasing in depth. A non-finite size or depth counts as the far limit. */
+export function propScale(kind: Exclude<PropKind, 'fallback'>, below: boolean, size: number, depth: number, width: number, height: number): number;
+/** min(depth, PROP_FOG_MAX_M) for a finite depth ≥ 0; a negative depth gives 0; NaN gives PROP_FOG_MAX_M (20.25). */
+export function propFogDepth(depthM: number): number;
+/** clamp01(max(floored ? PROP_ALPHA_FLOOR × placeAlpha : 0, a0 × fogF × coneF)) (20.26). Non-finite inputs count as 0. */
+export function propShownAlpha(a0: number, fogF: number, coneF: number, floored: boolean, placeAlpha: number): number;
+
+export interface PropPlacement {
+  id: string; kind: Exclude<PropKind, 'fallback'>;
+  mode: 'screen' | 'edge';
+  side: 'left' | 'right' | null;  // null on screen
+  x: number; centreY: number; k: number; // draw centre in canvas pixels, pixels per metre
+  box: PropBox; below: boolean;
+  fogDepthM: number;              // propFogDepth of the projected depth (screen) or of the anchor's h (edge)
+  alpha: number;                  // propShownAlpha
+}
+/** Screen or Edge_Silhouette placement of every anchor (20.22, 20.23, 20.27, 20.28): on screen when the anchor
+ *  projects with x in [0, width], with the box shifted vertically inside the canvas; else an Edge_Silhouette on the
+ *  side of the rotated x (x = 0 → right), EDGE_FRAC × height tall (less only if wider than EDGE_W_FRAC × width), base
+ *  at EDGE_BASE × height, in a side slot. Every
+ *  box inside the canvas. Order: on-screen far to near, then the edge ones. A view with no positive size → []. */
+export function propPlacements(anchors: readonly PropAnchor[], view: ViewParams, fogPow: number, placeAlpha: number): PropPlacement[];
+
+/** ViewScene gains one optional field. With it (and `props`), paintView draws the Props from propPlacements;
+ *  without it, the Props draw exactly as task 25.7 did. */
+export interface ViewScene {
+  /* …existing fields… */
+  placement?: { facingDeg: number; arrivalFacingDeg: number };
+}
+```
+
+`src/player/main.ts` view state:
+
+```ts
+/** The Arrival_Facing (20.31): s.facingDeg when the view took in the current node. Set by resetView and by viewStep
+ *  on a nodeId change; a turn does not change it. */
+let arrivalFacingDeg = 0;
+```
+
 ### `src/player/visualizer.ts` additions for the flat radar (Requirement 9), superseded by D11
 
 Kept for the record only; not built.
@@ -1805,8 +2013,9 @@ and machine-verifiable correctness guarantees.*
 
 These properties cover the input-varying logic this spec adds. Properties 7 and 9 belonged to the flat radar and are
 superseded by D11; their numbers are kept so references stay readable. Property 8 is adapted to the
-First_Person_View. Properties 10 to 14 are new for Requirement 19, Property 15 was added at checkpoint 3 (D14), and
-Properties 16 to 20 are new for Requirement 20 (Haunted_Scenery). The rest of the spec is CSS, markup and
+First_Person_View. Properties 10 to 14 are new for Requirement 19, Property 15 was added at checkpoint 3 (D14),
+Properties 16 to 20 are new for Requirement 20 (Haunted_Scenery), and Properties 21 to 25 are new for the "Props
+always visible" change (Requirement 20.22 to 20.35, D19). The rest of the spec is CSS, markup and
 accessibility, which the Testing Strategy covers with hygiene example tests, contrast checks and e2e; those are not
 property-based (a stylesheet is not a function over inputs). Requirement 2.10 asks for property tests over Exit_Direction
 (Property 2), the Known_Exit set with the Maze case (Properties 1 and 3, and the Maze example) and the Map_Projection
@@ -2000,6 +2209,58 @@ one-shot that settles within 300 ms.
 
 **Validates: Requirements 20.15**
 
+### Property 21: Every Prop is placed on screen or as an Edge_Silhouette on its source's side
+
+*For all* light lists (with finite and non-finite points and any alphas), Prop_Kind maps, `facingDeg`,
+Arrival_Facings and views with a positive size and any yaw offset, `propPlacements(propAnchors(...))` returns exactly
+one placement per light that has a drawn Prop_Kind and a finite point, except that the carousel-kind lights of a frame
+with a carousel Self_Source give exactly one placement together, and no placement for a fallback or unmapped light.
+Every placement is either on screen, with its anchor projecting at an x in [0, width] and its whole box inside
+[0, height], or an Edge_Silhouette, with an anchor that does not project or projects outside [0, width], `side`
+`'left'` exactly when the anchor's rotated x is negative (`'right'` for x ≥ 0), a box height of at most
+`EDGE_FRAC × height`, equal to it within 1e-9 whenever that height keeps the box width at most `EDGE_W_FRAC × width`,
+and its whole box inside the canvas.
+
+**Validates: Requirements 20.5, 20.22, 20.23, 20.28, 20.34**
+
+### Property 22: The fog depth is clamped and Structural_Props and the ON AIR lamp keep the alpha floor
+
+*For all* finite depths `d ≥ 0`, `propFogDepth(d)` equals `min(d, 8)`, is at most 8 and does not fall as `d` grows.
+*For all* inputs of Property 21 with any Fear_Params and `placeAlpha` in [0, 1], every placement's alpha is in
+[0, 1]; the alpha of a Structural_Prop or `onAir` placement is at least `0.35 × placeAlpha`; and for one light moved
+along one ray in front of the player, the alpha of its on-screen placement does not rise as its depth grows.
+
+**Validates: Requirements 20.2, 20.25, 20.26**
+
+### Property 23: Floor-standing Props have their base on the floor plane
+
+*For all* lights and Prop_Kind maps, every anchor with rule `room`, `self`, `below` or `floor` has `p.y` equal to
+`−EYE_HEIGHT_M` and `base` true; a `floor` or `below` anchor keeps the light's x and z; a `self` anchor is exactly
+`(0, −EYE_HEIGHT_M, −1.5)` with `fixedYaw` true; `below` is true exactly for a light below the floor plane that is not
+a Self_Source and not part of a room carousel; and a light that is not a Structural_Prop, not a Self_Source and not
+below the floor keeps its point unchanged with rule `source`. Every Structural_Prop light gets a rule other than
+`source`.
+
+**Validates: Requirements 20.24, 20.29, 20.33**
+
+### Property 24: A near Prop is at least 14 % of the canvas height, and no Prop grows as it moves away
+
+*For all* drawn Prop_Kinds, both `below` values, canvas sizes with positive width and height, and depths, the box
+height `propScale(...) × (up + down)` is at least `0.14 × height` for a depth in [`NEAR_M`, 3] with the projected
+size `f / depth`, is at most `0.6 × height` for every depth, and does not rise as the depth grows.
+
+**Validates: Requirements 20.27**
+
+### Property 25: The carousel stands still in the room
+
+*For all* frames with a carousel Self_Source and any number of other carousel-kind lights at any points (any orbit
+phase of the bells, any time), and for all `facingDeg` and Arrival_Facings, `propAnchors` returns exactly one carousel
+anchor, at `(4·sin(a − f), −EYE_HEIGHT_M, −4·cos(a − f))` within 1e-9, whatever the other carousel lights' points
+are; and turning it back by `facingDeg` gives the same room point for every `facingDeg`, so the carousel turns with
+the room and not with the bells.
+
+**Validates: Requirements 20.30, 20.32**
+
 ## Error Handling
 
 The engine, routing and phase code already handle game errors (missing clips, failed `localStorage`, a failed Station
@@ -2024,6 +2285,13 @@ play, which stays possible with no screen.
 | `prefers-reduced-motion` unknown to the browser | the CSS media query simply does not match (motion stays on in CSS); `main.ts` already treats a missing `matchMedia` as motion off | 9.7 |
 | The Display_Font file fails to load | `font-display: swap` keeps the serif stack; no text is lost | 18.7 |
 | A browser in forced-colors mode | the Intensity_Knob falls back to the native slider (`@media (forced-colors: active)`); every control stays operable | 5.1 |
+| D19: a non-finite `facingDeg` or `arrivalFacingDeg` in `placement` | `propAnchors` uses a relative angle of 0, so the room carousel stands 4 m straight ahead; never throws | 20.30 |
+| D19: a light with a non-finite point, or with a `fallback` or unmapped kind | `propAnchors` skips it; a fallback light stays the 19.8 Sound_Light and still draws nothing behind the player | 20.4, 20.5, 19.10 |
+| D19: several carousel-kind lights in a frame with a carousel Self_Source | one `room` anchor, with the first such light's id and the largest of their alphas | 20.30 |
+| D19: more Edge_Silhouettes on one side than slots | slots past `EDGE_MAX_SLOT` share the last slot, so no box leaves the canvas (they may overlap) | 20.23 |
+| D19: a Prop box taller than the canvas allows | `propScale` caps the box at `PROP_MAX_FRAC × height`, so the vertical shift always fits it inside | 20.27, 20.28 |
+| D19: an Edge_Silhouette wider than the canvas allows | its scale drops so the box is at most `EDGE_W_FRAC × width` wide | 20.23 |
+| D19: `placement` omitted, or a view with no positive size | Props draw as task 25.7 did; with no positive size `propPlacements` returns `[]` and the painter only clears | 20.3, 19.20 |
 
 No new code throws on bad input; every pure function returns a safe default, matching the engine's "never break the
 invariant" style.
@@ -2066,6 +2334,11 @@ each tagged with a comment:
 | 18 | elapsed times from `fc.double` including negative, `NaN`, `Infinity`; sequences of start times ≥ `BURST_COOLDOWN_MS` apart | `staticBurst` in [0, 1], 0 outside [0, `BURST_MS`], one peak inside; summed bursts change direction ≤ 2 per 1 s window |
 | 19 | `nodeId` (`fc.string`), `visitedCount` (`fc.nat`), `facingDeg` from `fc.constantFrom(0, 90, 180, 270)` plus any double, levels, motion flags | `null` unless level 3 and motion on; same args → same result; a different `facingDeg`/`nodeId` not also selected → `null`; selected share ≤ `shadowChance` + tolerance |
 | 20 | elapsed times from `fc.double` including negative, `NaN`, `Infinity`; amplitudes in [0, 12] | `|dx|, |dy| ≤ amp`; 0 at or past `SHAKE_MS` and for non-finite; magnitude does not grow after the first frames |
+| 21 | 0 to 8 lights with points from `fc.double` per axis in [−15, 15] (some `NaN`), alphas in [0, 1]; a Prop_Kind map over `fc.constantFrom` of every kind including `fallback` and missing ids; sometimes a carousel light with `h < SELF_M`; `facingDeg` and Arrival_Facing from {0, 90, 180, 270} plus any double; views of width and height in [50, 2000] with any `yawOffsetDeg` in [−180, 180] and sways within `SWAY_PX` | one placement per drawn-kind finite light (one in total for a room carousel), none for fallback or unmapped; on screen: anchor x in [0, width] and box in [0, height]; edge: anchor does not project or x outside, side by the sign of the rotated x (0 → right), box height ≤ `EDGE_FRAC × height` and equal to it when the width allows, box inside the canvas |
+| 22 | depths from `fc.double({ min: 0, max: 100 })`; the inputs of row 21 with Fear_Params of levels 1 to 3 and `placeAlpha` in [0, 1]; one light moved along a random ray in front at increasing depths | `propFogDepth` = min(d, 8), ≤ 8, non-decreasing; every alpha in [0, 1]; Structural_Prop and `onAir` alpha ≥ 0.35 × `placeAlpha`; on-screen alpha non-increasing along the ray |
+| 23 | lights as in row 21, with y in [−6, 4] so some are below the floor plane, every Prop_Kind | `p.y = −EYE_HEIGHT_M` and `base` for rules room, self, below, floor; floor and below keep x and z; self is (0, −1.6, −1.5) with `fixedYaw`; `below` iff below the floor and not self or room; other lights keep their point with rule `source`; no Structural_Prop with rule `source` |
+| 24 | every drawn Prop_Kind, `below` true and false, widths and heights in [50, 2000], depths from `fc.double({ min: NEAR_M, max: 30 })` with size `f / depth` | box height ≥ 0.14 × height for depth ≤ 3; ≤ 0.6 × height always; non-increasing as depth grows |
+| 25 | one carousel light with `h < SELF_M` plus 0 to 3 carousel lights at random points (orbit phases from `fc.double` on a circle of radius in [0, 6]), `facingDeg` and Arrival_Facing from `fc.double` | exactly one carousel anchor at (4·sin(a − f), −1.6, −4·cos(a − f)) within 1e-9, the same for every set of other carousel points; rotated back by `facingDeg` it is the same room point for every `facingDeg` |
 
 ### Unit tests (`test/radio-visual.units.test.ts`, new, and additions to `test/player-units.test.ts`)
 
@@ -2115,6 +2388,32 @@ each tagged with a comment:
   a Doorway_Opening cuts the wall lines (fewer wall segments than a closed wall); a Prop map draws its Prop shape; the
   ON AIR Prop and the Static_Burst and Shadow_Figure edge use `DANGER_ACCENT`, and no other call uses a non-palette
   colour; `globalAlpha` ends at 1; a zero-size canvas only clears.
+- Structural_Prop list (D19): `kindSpec(kind).structural` is true exactly for `carousel`, `phone`, `tv`, `elevator`,
+  `door`, `mirror`, `gate`, `tape` and `stairs`; `kindSpec(propFor(r).kind)` equals `propFor(r)` for every known
+  `soundRef`; an unknown kind gives the fallback spec.
+- `propAnchors` examples: a Structural_Prop at (2, 0.5, −3) gives (2, −1.6, −3) with rule `floor`; a Self_Source at
+  (0.2, 1, 0.1) gives (0, −1.6, −1.5) with rule `self`; a light at (0, −3, −2) gives rule `below`; the `m_carousel`
+  bells at two orbit phases with the waltz give the same single carousel anchor; a non-finite Arrival_Facing gives
+  the anchor straight ahead.
+- `propPlacements` examples: a door at (0, −1.6, 2) (behind, x = 0) is an Edge_Silhouette on the right; one at
+  (−3, −1.6, 0) is on the left; two on the left take slots 0 and 1; a floor anchor 1.5 m ahead on a 580×414 canvas is
+  shifted up so its box ends at the canvas bottom; a lamp at (0.5, 2.2, −0.5) is shifted down to the top edge; a phone
+  at 3 m is at least 14 % of the canvas height.
+- The four checkpoint nodes (20.34). For each of `f6_landing`, `f3_landing`, `m_carousel` and `b_lobby`, build a state
+  at that node with `facingDeg` equal to its Arrival_Facing (0 for all four) and the Arrival_Facing equal to it, take
+  `soundRadar(world, state, t)` at t = 0, 2 and 5 s, build the lights and the `props` map as `main.ts` does, and run
+  `propAnchors` and `propPlacements` on a 580×414 view (about the `#surface` box at 1280×900) and a 350×388 view
+  (about the box at 390×844).
+  Each node gives at least one placement with alpha ≥ 0.35 at every t and both sizes. In addition: `f6_landing` gives a
+  `below` stairs placement on screen and a `tv` Edge_Silhouette on the right; `f3_landing` gives a `door`
+  Edge_Silhouette on the right; `m_carousel` gives exactly one `carousel` placement, on screen near the centre line,
+  at the same place for every t; `b_lobby` gives an `onAir` placement on screen with alpha ≥ 0.35 and a `phone`
+  Edge_Silhouette on the right. The same nodes at facings 90, 180 and 270 (Arrival_Facing kept at 0) still give at
+  least one placement each.
+- `paintView` with `placement` on the recording fake context: a `below` placement draws step lines under its floor
+  line; an Edge_Silhouette draws inside the canvas on its side; only `onAir` uses `DANGER_ACCENT`; every alpha is in
+  [0, 1]; the same scene twice issues the same calls; without `placement` the calls equal those of task 25.7 for the
+  same scene.
 
 ### Contrast checks (contrast block of `test/player-units.test.ts`, granted by Requirement 1.2)
 
@@ -2196,5 +2495,11 @@ The `visual-review` skill runs at the end of each delivery group (`npm run dev`,
   `(nodeId, facingDeg)` from `shadowStates`); and one with `prefers-reduced-motion` on. All at 1280×900, with the
   caption above the fold checked on each Station's first scene. The owner confirms the Scare definition (Open
   Question 10) and the Props-that-look-like-exits reading (Open Question 11).
+- Checkpoint 26b (re-run of checkpoint 26 after D19, tasks 25.16 to 25.27): the same captures, and each of
+  `f6_landing`, `f3_landing`, `m_carousel` and `b_lobby` shows at least one Prop at its Arrival_Facing (the stairwell
+  steps going down and the `tv` at the right edge; the `door` at the right edge; one carousel standing ahead; the ON
+  AIR lamp and the `phone` at the right edge). One extra capture at `m_carousel` after one turn shows the carousel
+  moved with the room. The owner confirms the Edge_Silhouette reading (Open Question 11) and the music box reading
+  (requirements "Resolved during analysis" item 32).
 
 Captures stay out of the repository (they are scratch output).
