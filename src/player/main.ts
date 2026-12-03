@@ -29,11 +29,12 @@ import { clearInert, CREDITS_BACKGROUND_IDS, setInertExcept } from './inert.ts';
 import { soundRadar, type RadarBlip } from '../engine/radar.ts';
 import {
   blipToListenerPoint, BURST_COOLDOWN_MS, cameraShake, doorways, fadeLights, fearDim, fearParams, FOV_DEG, grainFrame, idleSway, lightAlpha,
-  movingIds, paintView, panDoorFade, panStep, shadowFigure, SHAKE_PX, shortestDelta, staticBurst, stillTrail, STILL_TRAIL_SAMPLES,
+  movingIds, paintView, PAN_MS, panDoorFade, panStep, propAnchors, shadowFigure, SHAKE_PX, shortestDelta, staticBurst, stillTrail, STILL_TRAIL_SAMPLES,
   SWAY_PERIOD_MS, SWAY_PX, TRAIL_SPACING_MS, trailStep, walkStep, type Doorway, type Light, type Pan,
   type ShadowPlacement, type TrailPoint, type ViewScene, type Walk,
 } from './visualizer.ts';
 import { propFor, type PropKind } from './props.ts';
+import { paintScenery, type SceneryLamp, type SceneryStation } from './scenery.ts';
 import { initialPhase, phaseOf, phaseStep, type PhaseInput, type PhaseModel } from './phase.ts';
 import { exitButtons, knownExitsStep, noKnownExits, type KnownExits } from './exits.ts';
 
@@ -817,6 +818,61 @@ function blipLights(blips: readonly RadarBlip[]): Light[] {
   return out;
 }
 
+// ---------- Lit_Scenery (radio-visual-polish Requirement 21; design D20) ----------
+/** The one offscreen canvas: made in script, never attached to the DOM (19.1). */
+let sceneryCanvas: HTMLCanvasElement | null = null;
+let sceneryKey = '';
+/** Prop kinds whose anchor lights the room (21.14), and the one that lights it red. */
+const LAMP_KINDS: ReadonlySet<string> = new Set(['lampBuzz', 'onAir', 'tv', 'elevator', 'chime', 'phone']);
+
+/** The lamps of this frame: the anchors of the current lights whose Prop_Kind lights the room, in the true-facing
+ *  Listener_Space. A fixed-yaw anchor is turned back by the yaw offset, the inverse of what projectPoint applies. */
+function sceneryLamps(props: ReadonlyMap<string, PropKind>, yawOffsetDeg: number): SceneryLamp[] {
+  const d = (yawOffsetDeg * Math.PI) / 180;
+  const out: SceneryLamp[] = [];
+  for (const a of propAnchors(lights, props, s.facingDeg, arrivalFacingDeg)) {
+    if (!LAMP_KINDS.has(a.kind)) continue;
+    const p = a.fixedYaw
+      ? { x: a.p.x * Math.cos(d) - a.p.z * Math.sin(d), y: a.p.y, z: a.p.x * Math.sin(d) + a.p.z * Math.cos(d) }
+      : a.p;
+    out.push({ p, danger: a.kind === 'onAir', gain: a.alpha });
+  }
+  return out;
+}
+
+/** Repaints the offscreen scenery only when its inputs change (21.13), then returns it. */
+function scenerySurface(
+  width: number, height: number, dpr: number, yawOffsetDeg: number, fearLevel: number, fogPow: number,
+  doors: readonly Doorway[], lamps: readonly SceneryLamp[], coarse: boolean,
+): { canvas: HTMLCanvasElement; margin: number } | null {
+  const margin = Math.ceil((SWAY_PX + SHAKE_PX) * dpr);
+  if (!sceneryCanvas) sceneryCanvas = document.createElement('canvas');
+  const sc = sceneryCanvas;
+  const w = width + 2 * margin;
+  const h = height + 2 * margin;
+  const station = document.body.dataset.station ?? '';
+  const q = (v: number): number => Math.round(v * 4) / 4;
+  const key = [
+    s.nodeId, s.facingDeg, yawOffsetDeg.toFixed(2), w, h, dpr, fearLevel, station, coarse ? 1 : 0,
+    doors.map((d) => `${d.dir}${d.slot}/${d.of}`).join(','),
+    lamps.map((l) => `${l.p.x.toFixed(2)},${l.p.y.toFixed(2)},${l.p.z.toFixed(2)},${l.danger ? 1 : 0},${q(l.gain)}`).join(';'),
+  ].join('|');
+  if (sc.width !== w) sc.width = w;
+  if (sc.height !== h) sc.height = h;
+  if (key !== sceneryKey) {
+    const og = sc.getContext('2d');
+    if (!og) return null;
+    og.setTransform(1, 0, 0, 1, margin, margin);
+    paintScenery(og, width, height, {
+      view: { width, height, fovDeg: FOV_DEG, yawOffsetDeg, swayX: 0, swayY: 0 },
+      doorways: doors, fogPow, lamps, coarse, dpr,
+      station: station === 'tower' || station === 'maze' || station === 'booth' ? (station as SceneryStation) : null,
+    });
+    sceneryKey = key;
+  }
+  return { canvas: sc, margin };
+}
+
 /** One First_Person_View frame. Motion on (`still` false): one soundRadar call with the selected Station's `world`,
  *  the latest `s` and the audio clock (19.17), then the Pan, Walk_Motion, light fade, Trail, Idle_Sway and Light_Flicker.
  *  Reduced_Motion (`still` true): one still snapshot at the true facing with no Pan, Walk_Motion, sway or flicker, the
@@ -884,7 +940,19 @@ function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
     fear, props, grainFrameIndex, staticBurstStrength, shadow,
     // The same placement in the motion frames and the still snapshot (placeAlpha 1 there) (20.22 to 20.34).
     placement: { facingDeg: s.facingDeg, arrivalFacingDeg },
+    shellScale: 0.45,
   });
+  // The scenery goes behind everything paintView drew, shifted by the sway and shake (21.13, 21.14).
+  const scenery = scenerySurface(
+    width, height, dpr, yawOffsetDeg, s.intensity, fear.fogPow, doors, sceneryLamps(props, yawOffsetDeg),
+    !still && nowMs - pan.startMs < PAN_MS,
+  );
+  if (scenery) {
+    const g = gfx.g;
+    g.globalCompositeOperation = 'destination-over';
+    g.drawImage(scenery.canvas, swayX - scenery.margin, swayY - scenery.margin);
+    g.globalCompositeOperation = 'source-over';
+  }
   return true;
 }
 

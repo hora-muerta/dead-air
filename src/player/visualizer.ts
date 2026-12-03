@@ -507,6 +507,10 @@ export interface ViewScene {
    *  Film_Grain, and not at all when its side holds a Doorway_Opening of `doorways` or `oldDoorways` (shadowBlocked).
    *  Optional; omitted, null or not a valid placement → no figure. */
   shadow?: ShadowPlacement | null;
+  /** Lit_Scenery (Requirement 21.8): multiplies the base alpha of the walls, the ceiling, the Floor_Grid and the
+   *  Horizon_Line, so the lines read as seams over the filled scenery. Optional; missing or non-finite counts as 1,
+   *  and the value is clamped to [0, 1]. */
+  shellScale?: number;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -739,6 +743,7 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   // position; without them `cone` is 1 everywhere, so the Requirement 19 room is unchanged.
   const lit = fogPow !== null;
   const cone = (x: number, y: number): number => (lit ? coneFactor(x, y, view) : 1);
+  const shell = finite(s.shellScale) ? clamp01(s.shellScale as number) : 1;
   const newFade = finite(s.doorFade) ? clamp01(s.doorFade as number) : 1;
   const old = s.oldDoorways;
   const hasOld = typeof old === 'object' && old !== null && Array.isArray(old.doorways) && finite(old.yawOffsetDeg, old.fade);
@@ -750,8 +755,8 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   // like the doorways, so during a Pan they cross-fade with the doorway sets (D14): the old shell (old openings, old
   // yaw offset) at the old share, the new shell at the new share; at rest only the new shell, at full alpha.
   if (fogPow !== null) {
-    drawWalls(g, view, doors, WALL_ALPHA * (hasOld ? newFade : 1), fogPow);
-    if (hasOld && old) drawWalls(g, { ...view, yawOffsetDeg: old.yawOffsetDeg }, old.doorways, WALL_ALPHA * clamp01(old.fade), fogPow);
+    drawWalls(g, view, doors, WALL_ALPHA * shell * (hasOld ? newFade : 1), fogPow);
+    if (hasOld && old) drawWalls(g, { ...view, yawOffsetDeg: old.yawOffsetDeg }, old.doorways, WALL_ALPHA * shell * clamp01(old.fade), fogPow);
   }
 
   // Ceiling (20.1, D15): the mirror of the Floor_Grid at CEIL_M above the floor plane, fainter, the same in every
@@ -760,10 +765,10 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
     const cy = -EYE_HEIGHT_M + CEIL_M;
     for (let k = -GRID_HALF_M; k <= GRID_HALF_M; k += GRID_M) {
       const z = k + shift;
-      for (let x = -GRID_HALF_M; x < GRID_HALF_M; x += GRID_M) fogSegment(g, view, { x, y: cy, z }, { x: x + GRID_M, y: cy, z }, CEIL_ALPHA, fogPow, true);
+      for (let x = -GRID_HALF_M; x < GRID_HALF_M; x += GRID_M) fogSegment(g, view, { x, y: cy, z }, { x: x + GRID_M, y: cy, z }, CEIL_ALPHA * shell, fogPow, true);
     }
     for (let x = -GRID_HALF_M; x <= GRID_HALF_M; x += GRID_M) {
-      for (let z = -GRID_HALF_M; z < GRID_HALF_M; z += GRID_M) fogSegment(g, view, { x, y: cy, z }, { x, y: cy, z: z + GRID_M }, CEIL_ALPHA, fogPow, true);
+      for (let z = -GRID_HALF_M; z < GRID_HALF_M; z += GRID_M) fogSegment(g, view, { x, y: cy, z }, { x, y: cy, z: z + GRID_M }, CEIL_ALPHA * shell, fogPow, true);
     }
   }
 
@@ -773,10 +778,10 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   const fy = -EYE_HEIGHT_M;
   for (let k = -GRID_HALF_M; k <= GRID_HALF_M; k += GRID_M) {
     const z = k + shift;
-    for (let x = -GRID_HALF_M; x < GRID_HALF_M; x += GRID_M) fogSegment(g, view, { x, y: fy, z }, { x: x + GRID_M, y: fy, z }, GRID_ALPHA, gridPow, lit);
+    for (let x = -GRID_HALF_M; x < GRID_HALF_M; x += GRID_M) fogSegment(g, view, { x, y: fy, z }, { x: x + GRID_M, y: fy, z }, GRID_ALPHA * shell, gridPow, lit);
   }
   for (let x = -GRID_HALF_M; x <= GRID_HALF_M; x += GRID_M) {
-    for (let z = -GRID_HALF_M; z < GRID_HALF_M; z += GRID_M) fogSegment(g, view, { x, y: fy, z }, { x, y: fy, z: z + GRID_M }, GRID_ALPHA, gridPow, lit);
+    for (let z = -GRID_HALF_M; z < GRID_HALF_M; z += GRID_M) fogSegment(g, view, { x, y: fy, z }, { x, y: fy, z: z + GRID_M }, GRID_ALPHA * shell, gridPow, lit);
   }
 
   // Horizon_Line (19.4): the full width, at the horizon level plus the vertical sway. With the Haunted_Scenery it is
@@ -788,7 +793,7 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   for (let i = 0; i < pieces; i++) {
     const x0 = (width * i) / pieces;
     const x1 = (width * (i + 1)) / pieces;
-    g.globalAlpha = lit ? clamp01(HORIZON_ALPHA * coneFactor((x0 + x1) / 2, hy, view)) : HORIZON_ALPHA;
+    g.globalAlpha = lit ? clamp01(HORIZON_ALPHA * shell * coneFactor((x0 + x1) / 2, hy, view)) : HORIZON_ALPHA * shell;
     g.beginPath();
     g.moveTo(x0, hy);
     g.lineTo(x1, hy);

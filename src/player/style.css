@@ -287,7 +287,7 @@ input[type=range] { accent-color: var(--amber); width: 8rem; min-height: 44px; }
 /* Tube glow: rests at opacity .6 (same look as before), breathes slowly, and the lock_open flourish
    is one rise to opacity 1 and one return within 800 ms, played once (R7.4, R7.5). */
 .glow {
-  position: absolute; inset: 0; opacity: .6;
+  position: absolute; inset: 0; opacity: .6; z-index: 1; mix-blend-mode: screen;
   background: radial-gradient(circle at 50% 60%, rgba(232,163,61,.16), transparent 45%);
   animation: breathe 6s ease-in-out infinite;
 }
@@ -305,7 +305,7 @@ body.listening .glow { background: radial-gradient(circle at 50% 60%, rgba(232,1
 /* Phosphor_Screen (R9.1, R19.22): glass tint, vignette and still scanlines over the First_Person_View, inside the
    current #surface box. Decorative and aria-hidden; nothing on it moves (no animation, no transition). */
 .phosphor {
-  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
   background:
     linear-gradient(150deg, rgba(255, 220, 160, .07), transparent 40%),
     radial-gradient(circle, transparent 58%, rgba(0, 0, 0, .7) 100%),
