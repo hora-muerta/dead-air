@@ -81,6 +81,13 @@ along the Arrival_Facing, and a source below the floor draws steps going down. T
 and refines the position of 20.3. It changes no file in `src/engine/` or `story/`, and it does not change
 `GRID_FAR_M`.
 
+### Change: Lit_Scenery
+
+Requirement 20 draws the room as lines on black, so the walls, floor and ceiling read as thin wire and the Props float
+in the dark. Requirement 21 lights the room: opaque lit surfaces, solid Props, Station dressing, a lamp-lit
+atmosphere and a wider, taller Game_Surface. It changes no file in `src/engine/` or `story/`, adds no dependency and
+moves no information a blind player needs into the picture. It amends 19.1, 19.2 and 20.36.
+
 ### Open Questions resolved
 
 This spec resolves three `haunted-radio-ui` Open Questions and leaves the rest untouched:
@@ -218,6 +225,24 @@ New terms for the "Props always visible" change (Requirement 20.22 to 20.35):
 - **Edge_Silhouette**: the Prop's own shape drawn at a fixed scale against the left or right canvas edge, for a Prop
   whose Prop_Anchor is behind the player, closer than `NEAR_M`, or outside the canvas width. It shows the source's
   side only.
+
+New terms for Requirement 21 (Lit_Scenery):
+
+- **Lit_Scenery**: the lit, opaque picture of the room that `src/player/scenery.ts` draws under the lines of the
+  First_Person_View: surfaces, Prop solids, Station_Dressing and Atmosphere.
+- **Scenery_Cell**: one square patch of a Room_Shell surface, 0.2 m wide (0.4 m when the paint is coarse), filled with
+  one colour.
+- **Offscreen_Canvas**: the one canvas that `main.ts` creates in script, never attaches to the DOM, and uses to hold
+  the Lit_Scenery between repaints.
+- **Shell_Scale**: the optional `ViewScene.shellScale` number that multiplies the base alpha of the walls, the
+  ceiling, the Floor_Grid and the Horizon_Line.
+- **Prop_Solid**: the filled drawing of one Prop under its outline, from `paintPropUnderlay`.
+- **Station_Dressing**: the fixed decoration of a Station's room (Tower, Maze or Booth) plus the common skirting,
+  wainscot and swung side-door leaves.
+- **Atmosphere**: the translucent layer of warm bloom, fog bands, dust motes, lamp glows and vignette that
+  `paintAtmosphere` draws over the lines.
+- **Scenery_Accent**: one of the two colours BONE `#cfc4ae` and NIGHT `#1c2633`, used only inside `scenery.ts` for
+  drawn detail.
 
 ## Requirements
 
@@ -489,8 +514,8 @@ This requirement replaces the radar presentation of Requirement 9 (see the note 
 
 #### Acceptance Criteria
 
-1. THE Visualizer SHALL draw the First_Person_View on the existing single `canvas.radar` inside the Game_Surface, with the Canvas 2D context in `src/player/visualizer.ts`, `src/player/main.ts` and the new pure module `src/player/props.ts` only, using no WebGL, no new runtime dependency and no image file other than same-origin SVG files under `public/` (the existing files, and any new hand-written same-origin SVG this spec adds, each with presentation attributes only, no `<style>` element and no external reference) (Requirement 2.1, 2.3; amended by Requirement 20).
-2. THE First_Person_View SHALL draw only amber phosphor vector lines and glows in the Cabinet palette (`--amber` `#e8a33d`, `--line` `#3a2f22` and the highlight `#ffb347`) on the black Game_Surface background, and MAY use the single Danger_Accent dark red colour for danger only, as Requirement 20.6 allows (visual-design steering; amended by Requirement 20).
+1. THE Visualizer SHALL draw the First_Person_View on the existing single `canvas.radar` inside the Game_Surface, with the Canvas 2D context in `src/player/visualizer.ts`, `src/player/main.ts` and the new pure module `src/player/props.ts` (and, from Requirement 21, `src/player/scenery.ts`) only, using no WebGL, no new runtime dependency and no image file other than same-origin SVG files under `public/` (the existing files, and any new hand-written same-origin SVG this spec adds, each with presentation attributes only, no `<style>` element and no external reference); `src/player/scenery.ts` is a fifth module that may draw on the Canvas 2D context, and `main.ts` may keep one Offscreen_Canvas created in script and never attached to the DOM (Requirement 2.1, 2.3; amended by Requirements 20 and 21).
+2. THE First_Person_View SHALL draw only lines, filled surfaces and gradients whose colours are blends, with alpha, of `#000000`, RING_COLOUR `#3a2f22`, MARK_COLOUR `#e8a33d` (`--amber`) and HIGHLIGHT_COLOUR `#ffb347`, on the black Game_Surface background, and MAY use the single Danger_Accent dark red colour `#7a1f14` for danger only, as Requirement 20.6 allows; `src/player/scenery.ts` MAY also use the scenery accents BONE `#cfc4ae` and NIGHT `#1c2633` for drawn detail only, and Danger_Accent for the ON AIR lamp, the light under the Booth door, the Booth carpet runner, the Static_Burst and the Shadow_Figure (visual-design steering; amended by Requirements 20 and 21).
 3. THE First_Person_View SHALL draw a Floor_Grid in perspective on the floor plane, with a line brightness that does not increase with distance from the player, so that the grid fades into the dark.
 4. THE First_Person_View SHALL draw one Horizon_Line across the full width of the view.
 5. THE First_Person_View SHALL draw one Doorway_Frame for each Known_Exit of the current node (Requirement 7.1) whose Exit_Direction (Requirement 7.5, computed by the same function) is ahead, left or right, placing an ahead Doorway_Frame in the centre of the view, a left Doorway_Frame on the left wall and a right Doorway_Frame on the right wall.
@@ -517,6 +542,12 @@ This requirement replaces the radar presentation of Requirement 9 (see the note 
 **Note: Requirement 20 (Haunted_Scenery) builds on this requirement.** The Floor_Grid of 19.3 becomes the floor of the
 Room_Shell, and the Doorway_Frames of 19.5 are drawn as Doorway_Openings cut in the Room_Shell walls (Requirement
 20.1). Requirements 19.1 and 19.2 are amended above. Every other criterion of Requirement 19 still holds.
+
+**Note: Requirement 21 (Lit_Scenery) amends Requirements 19.1, 19.2 and 20.36.** 19.1 now allows the module
+`src/player/scenery.ts` and one Offscreen_Canvas that is never attached to the DOM. 19.2 now allows filled surfaces and
+gradients in the palette blends, the scenery accents BONE and NIGHT, and Danger_Accent for the ON AIR lamp, the light
+under the Booth door, the Booth carpet runner, the Static_Burst and the Shadow_Figure. 20.36 now yields to `propUnder`
+when the scene carries it. Every other criterion of Requirements 19 and 20 still holds.
 
 ### Requirement 20: Haunted_Scenery
 
@@ -571,12 +602,49 @@ amended and 20.3 refined as noted above.
 
 Criterion 36 comes from the checkpoint 26b findings (the faint drip stays as specified).
 
-36. THE First_Person_View SHALL fill the box of every drawn Prop placement with opaque black (the background colour, so the palette gains no entry) at the Prop's shown alpha factor with canvas 2D, before it strokes that Prop's shape, so the Floor_Grid and the Doorway_Frame lines do not show through an outline-only Prop.
+36. THE First_Person_View SHALL fill the box of every drawn Prop placement with opaque black (the background colour, so the palette gains no entry) at the Prop's shown alpha factor with canvas 2D, before it strokes that Prop's shape, so the Floor_Grid and the Doorway_Frame lines do not show through an outline-only Prop. WHEN the scene carries `propUnder` (Requirement 21.12), THE First_Person_View SHALL call `propUnder` for that placement instead of the black box fill (Requirement 21).
 
 Criteria 37 and 38 come from the checkpoint 26c findings.
 
 37. THE First_Person_View SHALL draw the ON AIR lamp Prop so that its visible outline, and not only its box, has a visible height of at least 0.10 times the canvas height at every depth up to 12 m (the guaranteed box of criterion 27 is `ONAIR_MIN_FRAC` = 0.12 times the canvas height), with the inner bar filling the outline in proportion and the Danger_Accent colour kept (criteria 6, 27).
 38. THE First_Person_View SHALL draw the `tv` Prop as a squat screen that is wider than tall, with a rounded screen outline, an inner glow ellipse and short legs or a stand, and with no door-height frame and no handle, so that the `tv` Prop does not read as a door (Open Question 11; criteria 22, 27).
+
+### Requirement 21: Lit_Scenery
+
+**User Story:** As a sighted player, I want the haunted room drawn as lit walls, floor, ceiling and solid objects with a warm, foggy atmosphere, so that the screen looks like a real place instead of wire lines on black, while blind players lose nothing and no rule of the First_Person_View is broken.
+
+This requirement builds on Requirements 19 and 20 and amends 19.1, 19.2 and 20.36. It changes no file in `src/engine/` or `story/`.
+
+#### Acceptance Criteria
+
+1. THE Visualizer SHALL draw the Lit_Scenery from the new module `src/player/scenery.ts`, which exports `paintScenery(g, width, height, input)`, `paintPropUnder`-style `paintPropUnderlay(g, pl, tMs | null, onAirText)` and `paintAtmosphere(g, width, height, input)`, and which reads no clock and calls no `Math.random`.
+2. WHEN `paintScenery` is called, THE Lit_Scenery SHALL fill the canvas with black, then draw the floor, the ceiling, the back wall and the two side walls as Scenery_Cells of 0.2 m, or of 0.4 m when `input.coarse` is true.
+3. WHILE `input.coarse` is false, THE Lit_Scenery SHALL split a Scenery_Cell that is wider than 26 CSS px into 2 by 2 cells, at most twice, and WHILE `input.coarse` is true, THE Lit_Scenery SHALL split no cell.
+4. THE Lit_Scenery SHALL skip a Scenery_Cell that lies off the canvas, that does not project, or whose centre lies inside a Doorway_Opening (`doorwayQuad`).
+5. THE Lit_Scenery SHALL compute the light `a` of a Scenery_Cell as `0.02 + 0.44 * fog * coneFactor^1.6` plus the terms of the lamps in `input.lamps`, multiplied by the surface base (floor 1, walls 0.9, ceiling 0.32) and by a deterministic stain term, with no grime on the ceiling, so that deep blacks stay.
+6. WHEN a lamp in `input.lamps` has `danger` set to true, THE Lit_Scenery SHALL add that lamp's term to the red channel of the Scenery_Cell and not to the amber light.
+7. THE Lit_Scenery SHALL colour a Scenery_Cell by a ramp from black to RING_COLOUR over `a` in [0, 0.3], to MARK_COLOUR over [0.3, 1.1], to HIGHLIGHT_COLOUR over [1.1, 1.7], plus DANGER_ACCENT times `1.6 * clamp(red)`.
+8. THE Lit_Scenery SHALL draw each Scenery_Cell opaque with a 0.8 px stroke of the same colour, and SHALL fill each Doorway_Opening quad with pure black.
+9. WHERE the scene carries `shellScale`, THE First_Person_View SHALL multiply the base alpha of the walls, the ceiling, the Floor_Grid and the Horizon_Line by `shellScale`, treating a missing or non-finite value as 1 and clamping the value to [0, 1].
+10. WHERE the scene carries neither `shellScale` nor `propUnder`, THE `paintView` function SHALL issue the same canvas calls as before this requirement.
+11. WHERE the scene carries `propUnder`, THE `paintView` function SHALL call `propUnder` for each drawn Prop placement instead of the black box fill of Requirement 20.36.
+12. THE `paintPropUnderlay` function SHALL draw a Prop_Solid for each of the kinds `lampBuzz`, `stairs`, `door`, `carousel`, `mirror`, `gate`, `phone`, `tv`, `elevator` and `onAir`, and a RING_COLOUR box for every other kind.
+13. THE Prop_Solids SHALL use only blends of the palette colours of Requirement 19.2, BONE and NIGHT for drawn detail, and DANGER_ACCENT only for the ON AIR Prop, the light under the Booth door, the Booth carpet runner, the Static_Burst and the Shadow_Figure.
+14. THE `main.ts` module SHALL keep one Offscreen_Canvas, created in script with a margin of `(SWAY_PX + SHAKE_PX) * dpr` on every side and never attached to the DOM, and SHALL call `paintScenery` on it.
+15. THE `main.ts` module SHALL repaint the Offscreen_Canvas only when the node, `facingDeg`, the shown yaw offset, the canvas size, the Fear_Level, the Station or the set of lamps changes, and SHALL repaint it with `coarse` true while a Pan runs.
+16. WHEN the First_Person_View draws a frame, THE `main.ts` module SHALL call `paintView` with `shellScale` 0.45, then blit the Offscreen_Canvas with the `destination-over` composite operation at `(swayX - margin, swayY - margin)`.
+17. THE `src/player/style.css` file SHALL give `.glow` a `z-index` of 1 with `mix-blend-mode: screen`, and `.phosphor` a `z-index` of 2, so that the order from bottom to top is the canvas, the glow and the Phosphor_Screen.
+18. THE `paintAtmosphere` function SHALL draw a warm bloom with a peak alpha of 0.06, three fog bands at the floor depths 2.5 m, 4.1 m and 5.7 m that drift over 40 s, 70 dust motes inside the Flashlight_Cone, the lamp glows scaled by the fear dim factor, and a vignette.
+19. WHEN `paintAtmosphere` or `paintPropUnderlay` is called with a time of `null`, THE Lit_Scenery SHALL draw its still form as if `t` were 0.
+20. THE Lit_Scenery SHALL draw Station_Dressing for the `tower`, `maze` and `booth` Stations chosen by `input.station`, and the common skirting, wainscot and side-door leaves swung 0.45 rad, and SHALL draw no Station_Dressing when `input.station` is null.
+21. WHILE the Shadow_Figure is shown under the rules of Requirement 20.11 (Fear_Level 3), THE Lit_Scenery SHALL draw its lower body, and THE `drawShadowFigure` function SHALL stay unchanged.
+22. THE Lit_Scenery SHALL produce no Flash: no part added by this requirement SHALL change luminance more than three times in any 1 second window, the lamp glows SHALL follow the existing fear flicker at 2 Hz or less, and the fog bands and the dust motes SHALL drift over 40 s or more (Requirement 2.6).
+23. WHILE Reduced_Motion is on, THE Lit_Scenery SHALL pass a time of `null` and SHALL show every part added by this requirement still (Requirement 2.5, 19.16).
+24. THE Lit_Scenery SHALL use no WebGL, no bitmap image, no SVG backdrop, no font file, no new dependency, no external URL, no `innerHTML` and no `eval` (Requirement 2.1 to 2.4).
+25. THE `.cabinet` element SHALL lay out as the two columns `minmax(0, 2fr) minmax(0, 1fr)` at a viewport width of 56em or more, and `#surface` SHALL have a height of `clamp(220px, 52vh, 34rem)`.
+26. IF the `#caption` box leaves the viewport at 1280×900 on the first scene of a Station, THEN THE `#surface` height SHALL be lowered to 48vh (Requirement 19.21).
+27. THE Lit_Scenery SHALL stay decorative inside the `aria-hidden` canvas and SHALL move no information a blind player needs into the picture: the captions, the sounds, the controls, the focus order and the Live_Region stay unchanged, and `index.html` keeps exactly one `canvas.radar` (Requirement 19.19).
+28. THE test suites SHALL keep their totals unchanged, and THE spec SHALL add unit tests for `paintScenery`, `paintPropUnderlay` and `paintAtmosphere` on the recording fake context and fast-check property tests for the cell light bounds and the `shellScale` clamp (Requirement 2.10).
 
 ## Resolved during analysis
 

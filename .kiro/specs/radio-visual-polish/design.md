@@ -31,7 +31,7 @@ baseline item it closes and which requirements it serves.
 | D8 | Radar Trail under Reduced_Motion | **Adapted by D11:** the same rule now applies to the First_Person_View, with Trail points in Listener_Space. With motion, the Trail comes from a short history of drawn positions (one `soundRadar` call per frame). With Reduced_Motion, each still snapshot draws a still tail from a few extra `soundRadar` samples taken at that snapshot only, never per frame. The snapshot is redrawn after every non-tick step; a tick changes neither `nodeId` nor `facingDeg`, so its redraw would only move orbiting sources, which is the motion Reduced_Motion removes. | 9.3, 9.6, 9.7 |
 | D9 | Display_Font | Gated. A `--display` token holds the current serif stack and is used only by selectors at 1.25 rem or larger. No font file, no `@font-face` and no `THIRD_PARTY.md` row until the engine owner approves Limelight. | 18 |
 | D10 | Reading of 3.4 | The Cabinet's own drawn parts (grille, glow, magic eye, lamp, badge, trim, scale) add no focusable element. The controls the Cabinet holds (3.1) keep their own Tab stops. | 3.1, 3.4 |
-| D11 | First_Person_View instead of the flat radar | The Game_Surface draws the current node from the player's eyes on the same `canvas.radar`, with Canvas 2D only: a Floor_Grid in perspective, a Horizon_Line, Doorway_Frames, a Behind_Arrow and Sound_Lights, all in amber phosphor lines. A pinhole View_Projection with a 110 degree horizontal field of view (D13) maps Listener_Space points to the screen. A turn Pans in 400 ms, a walk runs a 600 ms Walk_Motion, and a slow Idle_Sway and Light_Flicker keep it alive, all bounded below 1 Hz. The old `paintRadar`, `blipMarks` and `PAD` stay in the module unchanged and are no longer called by `main.ts`, so their tests stay green. `#surface` keeps its current box; the round scope of the old Phosphor_Screen section is not adopted. | 19.1 to 19.24, 9.1, 9.6 to 9.9 |
+| D11 | First_Person_View instead of the flat radar | The Game_Surface draws the current node from the player's eyes on the same `canvas.radar`, with Canvas 2D only: a Floor_Grid in perspective, a Horizon_Line, Doorway_Frames, a Behind_Arrow and Sound_Lights, all in amber phosphor lines. A pinhole View_Projection with a 110 degree horizontal field of view (D13) maps Listener_Space points to the screen. A turn Pans in 400 ms, a walk runs a 600 ms Walk_Motion, and a slow Idle_Sway and Light_Flicker keep it alive, all bounded below 1 Hz. The old `paintRadar`, `blipMarks` and `PAD` stay in the module unchanged and are no longer called by `main.ts`, so their tests stay green. `#surface` keeps its current box; the round scope of the old Phosphor_Screen section is not adopted. | 19.1 to 19.24 (19.1 and 19.2 amended by D20), 9.1, 9.6 to 9.9 |
 | D12 | Which exits get a Doorway_Frame | Only Known_Exits of the current node, the same set as the Exit_Buttons (`known` in `main.ts`, task 8.6). Doorway directions come from `exitDirection` in `src/player/exits.ts` (task 8.1), not from a second formula. Drawing every exit would show directions the audio has not given (requirements "Resolved during analysis" item 12). Owner review point. | 19.5 to 19.7, 7.2, 7.4 |
 | D13 | View tuning (requirements Open Question 8) | **Decided by the owner at checkpoint 3.** `FOV_DEG` 90 → **110**, `HORIZON` 0.45 → **0.52**, `EYE_HEIGHT_M` stays **1.6**, `GRID_ALPHA` 0.45 → **0.75**, `HORIZON_ALPHA` 0.3 → **0.6**, Floor_Grid line width 1 → **1.25** CSS px (times `lineScale`). The doorway distances and light sizes keep their first values. `requirements.md` Open Question 8 is not edited by this design; this row records its answer. | 19.2 to 19.4, 19.12 |
 | D14 | No jump at the start of a Pan (19.12) | **Decided by the owner at checkpoint 3.** (a) The Floor_Grid is the same in every direction: lines at x = −12 … 12 m and z = −12 … 12 m in 1 m cells, so a 90 degree rotation maps it onto itself. (b) During a Pan the OLD doorway set (built for the true facing before the turn) is drawn rotated with the view for the first half of the Pan, then the old set fades out and the NEW set fades in over the second half (`panDoorFade`), one monotone fade each, so no frame or segment vanishes at the first frame. Under Reduced_Motion nothing changes: the view snaps to the new set. Doorways stay Known_Exits only (D12) and a locked exit keeps the open look. | 19.3, 19.5, 19.12, 19.15, 19.16 |
@@ -41,6 +41,7 @@ baseline item it closes and which requirements it serves.
 | D17 | Fear_Params as a pure function of the Fear_Level (Requirement 20.8 to 20.10) | `fearParams(level)` in `visualizer.ts` clamps the level with `clampLevel` (1..3) and returns a frozen record: `fogPow`, `flickerDepth`, `flickerHz`, `grainStrength`, `staticStrength`, `swayPeriodMs` and `shadowChance`. Every field is bounded and monotone in the level (the fear table). `flickerHz` is 0, 1 and 2 at levels 1, 2 and 3, a margin below the 3-per-second Flash limit; `swayPeriodMs` rises (6000, 7000, 8000 ms) so the breathing slows; `shadowChance` is 0, 0 and a small value. The fear flicker is the pure `fearDim(fp, tMs)` in `visualizer.ts`, a smooth cosine dimming in [1 − `flickerDepth`, 1] at `flickerHz`; `main.ts` multiplies the drawn Sound_Light and Prop alphas by it each motion frame, and `paintView` does not read `flickerDepth` or `flickerHz`. Kept in `visualizer.ts` rather than a new module, to hold the new-file count at one (`props.ts`). | 20.8, 20.9, 20.10 |
 | D18 | Flash, Static_Burst, Camera_Shake and the Shadow_Figure (Requirement 20.11 to 20.17) | Pure, clock-as-argument helpers in `visualizer.ts`: `filmGrain`/`radioStatic` re-roll their frame at most every `GRAIN_FRAME_MS` (500 ms: at most 3 distinct frames, so at most 2 changes, in any closed 1 s window); `staticBurst(elapsedMs)` is one rise-and-fall over `BURST_MS` (300 ms), gated in `main.ts` by a cooldown of `BURST_COOLDOWN_MS` (1000 ms); `cameraShake(elapsedMs, amp)` is a bounded one-shot that decays to 0 by `SHAKE_MS` (300 ms), amplitude ≤ `SHAKE_PX` (6 CSS px); `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returns a silhouette placement or null, decided by an FNV-1a hash of the state (no `Math.random`), only at level 3 with motion on, never over a Doorway_Opening, gone on the next `facingDeg` or `nodeId` change. A unit-test helper `shadowStates(world)` lists the states that show it, so checkpoint 26 is reproducible. Under Reduced_Motion `main.ts` passes no burst, no shake, no grain animation and no figure (20.17). | 20.11 to 20.17 |
 | D19 | Prop placement and visibility ("Props always visible", Requirement 20.22 to 20.35) | Two pure steps in `visualizer.ts` place every drawn-kind Prop before `drawProp` runs. `propAnchors` picks the Prop_Anchor in Listener_Space: the carousel of a node with a carousel Self_Source stands once, on the floor, `CAROUSEL_AHEAD_M` (4 m) ahead along the Arrival_Facing; any other Self_Source (horizontal distance < `SELF_M`, 0.5 m) stands on the floor `SELF_AHEAD_M` (1.5 m) ahead at yaw offset 0; a source below the floor plane moves to the floor with a `below` flag (steps going down); a Structural_Prop moves to the floor at its x and z; any other Prop keeps its source point. `propPlacements` then projects each anchor: on screen when it projects with x in [0, width], else an Edge_Silhouette on the side of its rotated x (none for a behind anchor with an absolute x below `EDGE_BEHIND_EPS_M`, except the room carousel, which keeps its right edge) at `EDGE_FRAC` (20 %) of the canvas height. On screen, `propScale` keeps a Prop at least `PROP_MIN_FRAC` (14 %) of the canvas height at 3 m or nearer and at most `PROP_MAX_FRAC` (60 %), and a vertical shift keeps its box inside the canvas. Fog uses `propFogDepth(d) = min(d, PROP_FOG_MAX_M)` (8 m); a Structural_Prop, the ON AIR lamp or the `lampBuzz` Prop keeps alpha ≥ `PROP_ALPHA_FLOOR` (0.35) × `placeAlpha`. `props.ts` changes `drip`, `chime`, `speaker`, `lampBuzz` and `onAir` to `structural: false` and adds `kindSpec`. `main.ts` keeps `arrivalFacingDeg` in the view state, set on a `nodeId` change, a Station change and a restart, and passes it with `facingDeg` in a new optional `placement` scene field. Without `placement`, Props draw as task 25.7 did. `GRID_FAR_M`, `src/engine/` and `story/` do not change. | 20.2, 20.3, 20.5, 20.22 to 20.35 |
+| D20 | Lit_Scenery (Requirement 21; amends 19.1, 19.2 and 20.36) | A new module `src/player/scenery.ts` paints the room as opaque lit Scenery_Cells, Prop_Solids, Station_Dressing and an Atmosphere layer. `main.ts` paints the surfaces once into one Offscreen_Canvas (created in script, never attached to the DOM) and blits it under the lines with `destination-over`, so a frame costs one `drawImage`. `paintView` gains two optional scene fields, `shellScale` and `propUnder`; with both absent it issues the same calls as before. 19.1 now names `scenery.ts` and the Offscreen_Canvas, 19.2 allows palette blends, BONE, NIGHT and Danger_Accent in the listed places, and 20.36 yields to `propUnder`. `#surface` gets a taller box and `.cabinet` two columns at 56em. | 21, 19.1, 19.2, 20.36 |
 
 Open Questions 3 (credits shortcut) and 4 (Spanish credit line) of `requirements.md` stay untouched: this design adds no
 key and keeps the Credit_Line in English. Open Question 5 (blip elevation) is resolved by D11: the View_Projection
@@ -1314,7 +1315,7 @@ the task 25.7 cap of `PROP_MAX_SCALE × min(width, height)` per metre when `plac
 placement first draws the descending steps (the `stairs` shape) with the top step on the floor line at its base, then,
 for a kind that is not `stairs`, the kind's own shape at the foot of the steps at `BELOW_FOOT_SCALE`. Every other
 placement calls `drawProp` at its `x`, its draw centre and `k`, animated at `flickerAt` as today (the still form under
-Reduced_Motion). The palette rule holds: only `onAir` uses `DANGER_ACCENT`. Without `placement`, the painter draws the
+Reduced_Motion). The palette rule holds: only `onAir` uses `DANGER_ACCENT` in `paintView` (Lit_Scenery, Requirement 21, widens it for `scenery.ts` only). When the scene carries `propUnder` (D20), it is called for each placement instead of the black box fill of 20.36. Without `placement`, the painter draws the
 Props exactly as task 25.7 did, so the task 25.14 tests stay green.
 
 **Frame loop (`main.ts`, 20.31).** The view state gains `arrivalFacingDeg`. `resetView` sets it to `s.facingDeg`
@@ -1332,13 +1333,131 @@ Prop fog depth only.
 
 **Error Handling.** The rows are in the "Error Handling" table, marked D19.
 
-**Requirements.** 20.2, 20.3, 20.5, 20.22 to 20.36; 19.10, 19.12, 19.16, 19.18, 19.21.
+**Requirements.** 20.2, 20.3, 20.5, 20.22 to 20.36 (20.36 amended by Requirement 21.11); 19.10, 19.12, 19.16, 19.18, 19.21.
 
 **Tests.** Properties 21 to 25. Unit: the Structural_Prop list and `kindSpec`, `propAnchors` and `propPlacements`
 examples, the four checkpoint nodes at their Arrival_Facing, and `paintView` with `placement` on the recording fake
 context (Testing Strategy).
 
 **Ships in** group 5, tasks 25.16 to 25.27, with checkpoint 26b; the checkpoint 26b fixes (no false exit, ON AIR minimum size, black fill) are tasks 25.29 to 25.31, with checkpoint 26c.
+
+### Lit_Scenery (Requirement 21; D20)
+
+**Parts.** The new module `src/player/scenery.ts` draws the lit room under the lines of `paintView`. It needs no DOM, no
+clock and no `Math.random`; every function takes the time as an argument (`tMs | null`, with `null` meaning the still
+form, `t = 0`). `src/engine/` and `story/` do not change, and no file, font, dependency or URL is added. `index.html`
+keeps its one `canvas.radar`; `.glow` and `.phosphor` already exist.
+
+**Module layout.**
+
+```ts
+import type { Vec3 } from '../engine/types.ts';
+import type { ViewParams, Doorway, PropPlacement } from './visualizer.ts';
+
+export type SceneryStation = 'tower' | 'maze' | 'booth';
+export interface SceneryLamp { p: Vec3; danger: boolean; gain: number }
+export interface SceneryInput {
+  view: ViewParams;                 // camera, shown yaw, canvas size, as for paintView
+  doorways: readonly Doorway[];     // cut as black Doorway_Opening quads (doorwayQuad)
+  fogPow: number;                   // from fearParams(level)
+  station: SceneryStation | null;   // null draws no Station_Dressing
+  lamps: readonly SceneryLamp[];    // one per lamp-like source; danger lamps feed the red channel
+  coarse: boolean;                  // true while a Pan runs
+}
+export const BONE = '#cfc4ae', NIGHT = '#1c2633';   // Scenery_Accents, drawn detail only
+export function paintScenery(g: CanvasRenderingContext2D, width: number, height: number, input: SceneryInput): void;
+export function paintPropUnderlay(g: CanvasRenderingContext2D, pl: PropPlacement, tMs: number | null, onAirText: string): void;
+export function paintAtmosphere(g: CanvasRenderingContext2D, width: number, height: number, input: SceneryInput): void;
+```
+
+`ViewScene` in `visualizer.ts` gains two optional fields: `shellScale?: number` (a missing or non-finite value is 1;
+the value is clamped to [0, 1]; it multiplies the base alpha of the walls, the ceiling, the Floor_Grid and the
+Horizon_Line) and `propUnder?: (g, pl) => void` (called instead of the black box fill of 20.36). With both absent,
+`paintView` issues the same canvas calls as before (21.10), so the earlier tests stay green.
+
+**`paintScenery` (21.2 to 21.8).** It fills the canvas with black. It then walks the floor, the ceiling, the back wall
+and the two side walls in 0.2 m cells (0.4 m when `coarse`). A cell wider than 26 CSS px on screen is split 2 by 2, at
+most twice, and never when `coarse`. A cell is skipped when it is off the canvas, does not project, or has its centre
+inside a Doorway_Opening (`doorwayQuad`). The light of a cell is
+
+`a = (0.02 + 0.44 * fog * coneFactor^1.6 + lampTerms) * base * stain`
+
+with `base` 1 for the floor, 0.9 for the walls and 0.32 for the ceiling, `stain` a deterministic hash of the cell
+indices (no grime on the ceiling), and `lampTerms` summed over `input.lamps`. A lamp with `danger` adds its term to a
+separate `red` value instead. The colour ramp runs black to RING_COLOUR over `a` in [0, 0.3], to MARK_COLOUR over
+[0.3, 1.1], to HIGHLIGHT_COLOUR over [1.1, 1.7], and adds DANGER_ACCENT times `1.6 * clamp(red)`. Each cell is filled
+opaque and stroked 0.8 px in the same colour, which hides the seams. Each Doorway_Opening quad is filled pure black
+last. The coarse mode and the offscreen cache keep the cell count affordable: the surfaces are not repainted per frame.
+
+**Prop_Solids (`paintPropUnderlay`, 21.12, 21.13).** The function receives the placement `pl` (centre, scale, alpha)
+and fills the solid under the Prop's outline. Colours are blends of the palette, plus BONE and NIGHT for drawn detail.
+
+| Kind | Solid |
+|---|---|
+| `lampBuzz` | a small warm bulb with a halo disc in MARK_COLOUR and HIGHLIGHT_COLOUR |
+| `stairs` | stacked step treads, each tread lighter than the riser below it, fading into black down the flight |
+| `door` | a dark leaf in RING_COLOUR with a BONE frame edge and a NIGHT gap at the bottom |
+| `carousel` | a canopy disc, a pole and a base disc in RING_COLOUR and MARK_COLOUR, with NIGHT shading |
+| `mirror` | a NIGHT glass pane with a faint HIGHLIGHT_COLOUR diagonal sheen |
+| `gate` | vertical bars in RING_COLOUR over NIGHT, with a BONE top rail |
+| `phone` | a RING_COLOUR body with a BONE handset and a NIGHT dial |
+| `tv` | a squat RING_COLOUR case with a NIGHT screen and a MARK_COLOUR glow (wider than tall, as 20.38) |
+| `elevator` | two RING_COLOUR door leaves with a NIGHT centre gap and a MARK_COLOUR floor indicator |
+| `onAir` | a NIGHT plate with the lamp lit in `DANGER_ACCENT` and the `onAirText` label in BONE |
+| any other kind | a RING_COLOUR box |
+
+Only `onAir` uses `DANGER_ACCENT` in this table. The light under the Booth door, the Booth carpet runner, the
+Static_Burst and the Shadow_Figure use it elsewhere (21.13).
+
+**Station_Dressing (21.20).** `paintScenery` adds, after the surfaces: a skirting board and a wainscot band on the side
+walls, and the side-door leaves swung 0.45 rad open, in every Station. Then by `input.station`: the **Tower** gets
+stair rails and a window with a pale NIGHT sky; the **Maze** gets mirror panels along the walls and fairground bunting
+in dull amber; the **Booth** gets a carpet runner and a strip of light under the door in `DANGER_ACCENT`. With
+`station: null` only the common parts are drawn.
+
+**`paintAtmosphere` (21.18, 21.19).** Drawn over the lines in this order: a warm bloom (a radial gradient, peak alpha
+0.06); three fog bands at the floor depths 2.5, 4.1 and 5.7 m, which drift sideways over a 40 s cycle; 70 dust motes
+inside the Flashlight_Cone, whose positions come from a hash of the index and drift over 40 s or more; the lamp glows,
+each scaled by the fear dim factor that the existing fear flicker produces (at most 2 Hz); and a vignette. With `tMs`
+`null` (Reduced_Motion) the function uses `t = 0` and everything is still.
+
+**Repaint triggers and the offscreen cache (21.14 to 21.16).** `main.ts` keeps one Offscreen_Canvas created with
+`document.createElement('canvas')`, never attached, sized to the view plus a margin of `(SWAY_PX + SHAKE_PX) * dpr` on
+each side. It repaints it with `paintScenery` only when one of these changes: the node, `facingDeg`, the shown yaw
+offset, the canvas size, the Fear_Level, the Station, or the lamp set. While a Pan runs it repaints with `coarse: true`
+(the shown yaw changes every frame); the frame after the Pan ends repaints once with `coarse: false`.
+
+**Blit order and z-order (21.16, 21.17).** Each frame: clear, `paintView` with `shellScale: 0.45` and `propUnder`, then
+`g.globalCompositeOperation = 'destination-over'` and `g.drawImage(offscreen, swayX - margin, swayY - margin)`, then
+`paintAtmosphere`, and the composite operation goes back to `source-over`. The surfaces therefore land under the lines.
+Because the Idle_Sway and the Camera_Shake move the blit position, the margin keeps their offsets inside the cache. In
+CSS the order from bottom to top is `canvas.radar`, then `.glow` (`z-index: 1`, `mix-blend-mode: screen`), then
+`.phosphor` (`z-index: 2`).
+
+**Shadow_Figure body (21.21).** `scenery.ts` receives no new state for it. WHEN the existing rules of 20.11 show the
+figure (Fear_Level 3), the frame loop passes the figure's place and `paintScenery` draws the lower body (legs and a
+hem) as a NIGHT silhouette under the existing figure. `drawShadowFigure` is unchanged.
+
+**Layout (21.25, 21.26).** In `style.css`, `.cabinet` uses `grid-template-columns: minmax(0, 2fr) minmax(0, 1fr)` in
+a `@media (min-width: 56em)` block, and `#surface` uses `height: clamp(220px, 52vh, 34rem)`. Checkpoint 26 measures the
+`#caption` box at 1280×900; when it leaves the fold, the height becomes `48vh`. The Tab order is the DOM order, so it
+does not change (Requirement 15.3), and the 390 px layout stays one column.
+
+**Flash and motion (21.22, 21.23).** The only new time-driven changes are the lamp glows, which follow the existing
+fear flicker at 2 Hz or less, and the fog bands and dust motes, which move over 40 s or more. Under Reduced_Motion the
+frame loop passes `null`, so one still frame is drawn per snapshot.
+
+**Error handling.** A zero or non-finite canvas size makes `paintScenery` and `paintAtmosphere` return after the black
+fill; a non-finite lamp point is skipped; an unknown `station` draws only the common parts; a missing Offscreen_Canvas
+context makes `main.ts` skip the blit.
+
+**Requirements.** 21.1 to 21.28; amends 19.1, 19.2 and 20.36.
+**Tests.** Unit tests on the recording fake context: `paintScenery` fills black first, skips doorway cells, strokes
+0.8 px, and draws no `Math.random` dependence (equal calls for equal input); `shellScale` clamp and the unchanged call
+list when both new fields are absent; `paintPropUnderlay` per kind, with `DANGER_ACCENT` only for `onAir`;
+`paintAtmosphere` with `null` equal to `t = 0`. Properties: the cell light and colour ramp are bounded and monotone in
+`a`; `shellScale` outside [0, 1] clamps. Test totals of the earlier suites stay unchanged.
+**Ships in** group 5, after checkpoint 26c.
 
 ### Station_Silhouettes (Requirement 11)
 
@@ -2395,8 +2514,8 @@ each tagged with a comment:
   `shadowStates` lists at least one `(nodeId, facingDeg)` for the Tower at level 3 (used by checkpoint 26).
 - `paintView` with the Room_Shell and fear fields on the recording fake context: walls, ceiling and back wall stroke;
   a Doorway_Opening cuts the wall lines (fewer wall segments than a closed wall); a Prop map draws its Prop shape; the
-  ON AIR Prop and the Static_Burst and Shadow_Figure edge use `DANGER_ACCENT`, and no other call uses a non-palette
-  colour; `globalAlpha` ends at 1; a zero-size canvas only clears.
+  ON AIR Prop and the Static_Burst and Shadow_Figure edge use `DANGER_ACCENT`, and no other call in `paintView` uses a non-palette
+  colour (`scenery.ts` may also use BONE, NIGHT and `DANGER_ACCENT`, Requirement 19.2 as amended); `globalAlpha` ends at 1; a zero-size canvas only clears.
 - Structural_Prop list (D19): `kindSpec(kind).structural` is true exactly for `carousel`, `phone`, `tv`, `elevator`,
   `door`, `mirror`, `gate`, `tape` and `stairs`; `kindSpec(propFor(r).kind)` equals `propFor(r)` for every known
   `soundRef`; an unknown kind gives the fallback spec.

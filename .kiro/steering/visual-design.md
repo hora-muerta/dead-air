@@ -16,6 +16,7 @@ fileMatchPattern: ["index.html", "src/player/style.css", "public/*.svg", "src/pl
 - Flash means any luminance or color change that repeats more than 3 times in 1 second. Never do it.
 - Slow moves only. A breathing cycle lasts 2 seconds or longer.
 - Every animation and transition is off under `prefers-reduced-motion`, and every state still shows in its final form.
+- Lit_Scenery: filled, lit surfaces in palette blends behind the vector lines, with the BONE and NIGHT scenery accents for drawn detail; still no bitmap.
 ## Assets
 - Use inline SVG, CSS gradients, or same-origin files under `public/`.
 - No external URL, CDN or remote font.
