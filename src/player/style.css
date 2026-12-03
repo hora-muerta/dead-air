@@ -367,7 +367,7 @@ input[type=text] { font: inherit; width: 100%; background: #14100b; color: var(-
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     grid-template-areas: "top top" "dial dial" "knobs knobs" "screen deck";
   }
-  #surface { height: clamp(220px, 48vh, 34rem); }
+  #surface { height: clamp(220px, 47vh, 34rem); }
   .dial-stations { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fm-num:nth-of-type(1), .fm-num:nth-of-type(4) { display: revert; } /* all five FM numerals on a wide track */
 }
