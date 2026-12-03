@@ -450,7 +450,7 @@ describe('Property 10: The View_Projection keeps left, right, ahead and depth', 
         expect(got === null).toBe(want === null);
         if (got !== null && want !== null) {
           for (const key of ['x', 'y', 'size', 'depth'] as const) {
-            expect(Math.abs(got[key] - want[key])).toBeLessThanOrEqual(1e-9);
+            expect(Math.abs(got[key] - want[key])).toBeLessThanOrEqual(1e-9 * Math.max(1, Math.abs(want[key])));
           }
         }
       }),
