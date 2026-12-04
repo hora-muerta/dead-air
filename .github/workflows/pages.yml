@@ -24,7 +24,14 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npm run build:replay
+      # The voice-MCP tests need ffmpeg, which the runner does not have; they run locally (npm test, 849 tests) before every commit.
+      - run: npm run validate:world
+      - run: npm run check:content
+      - run: npm run check:audio
+      - run: npm run check:coverage
+      - run: npx vitest --run --exclude test/voice-mcp.test.ts
+      - run: npm run gen:credits
+      - run: npm run build
         env:
           DEAD_AIR_BASE: /dead-air/
       - name: Guard, assets must load under /dead-air/

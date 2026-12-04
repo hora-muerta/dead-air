@@ -5,7 +5,7 @@ about a missing listener, and pulls you into three places, one per frequency: yo
 fair's mirror maze (94.7) and the station's booth (101.1). Every sound has a place around you. You answer the host out
 loud, or with keys, touch or typing, and open each place's lock by listening. The name in the bulletin is yours.
 
-Built to be played with the screen off: blind and low-vision players can finish it end to end.
+Built to be played with the screen off. The team has played it end to end with the screen off; playtests with blind and low-vision players are the next step.
 
 Kiroween 2026 entry, Costume Contest category. **Use headphones.**
 
@@ -43,10 +43,16 @@ Kiroween 2026 entry, Costume Contest category. **Use headphones.**
   checks the license of each voice there.
 
 ## How Kiro was used
-- Spec-driven: `.kiro/specs/dead-air-story-engine/` holds requirements, design (with 17 correctness properties) and
-  the task plan that drove the build.
-- Steering: `.kiro/steering/` sets product, hackathon rules and tech conventions for every session.
-- Property-based tests (fast-check) implement each correctness property; `npm test` runs them.
+- Specs (requirements, design, tasks each): `dead-air-story-engine`, `haunted-radio-ui`, `radio-visual-polish`, `voice-mcp`.
+- 72 correctness properties in the designs: 17 + 28 + 25 + 2. fast-check property tests implement them; `npm test` runs them.
+- 7 steering files in `.kiro/steering/`. Always included: `accessibility`, `team-boundaries`.
+- Steering with `fileMatch`: `story-authoring` (`story/**/*.json`), `visual-design` (page, style sheet, SVGs, visualizer).
+- Steering with no front matter: `hackathon-rules`, `product`, `tech`.
+- 5 hooks in `.kiro/hooks/`. Command hooks on file save: `audio-gate`, `contrast-gate`, `validate-world`.
+- Agent hooks: `a11y-review` (on file save of the player or page) and `privacy-gate` (after each spec task).
+- 5 skills we wrote in `.kiro/skills/`: `demo-video`, `mirror-review`, `security-gate`, `visual-review`, `voice-direction`.
+- 2 MCP servers in `.kiro/settings/mcp.json`: `dead-air-voice` (ours, `tools/voice-mcp`) and `playwright`.
+- `docs/kiro-journal.md` records the modes used: Spec task execution, Vibe, Agent task, and a requirements-first subagent.
 
 ## Develop
 Contributors: read [CONTRIBUTING.md](CONTRIBUTING.md) before your first change. It covers setup, the `.kiro` folder,
