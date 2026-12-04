@@ -1476,6 +1476,34 @@ Checkpoint 26c (a re-run of task 26) follows them.
   - Ensure all tests pass, ask the user if questions arise.
   - Journal line.
 
+- [ ] 27. Lit_Scenery without lines (Requirement 21.10, 21.16, 21.29 to 21.34)
+  - [x] 27.1 Spec amendment (docs only: `requirements.md`, `design.md`, `tasks.md`)
+    - Done: criteria 21.29 to 21.34 are in `requirements.md`, the matching design text is in `design.md`, and this task
+      is in `tasks.md`. No other file changed.
+    - _Requirements: 21.10, 21.16, 21.29 to 21.34_
+  - [ ] 27.2 Remove the Room_Shell lines (`src/player/main.ts`)
+    - Pass `shellScale` 0 to `paintView` (it was 0.45). Change nothing else in the file.
+    - Verify with `npm test` (25 files, 849 tests) and `npm run build`. Make one local commit. Never push.
+    - Never edit `test/`, `story/`, `src/engine/` or `src/adapters/`.
+    - Journal line.
+    - _Requirements: 21.10, 21.16, 21.34_
+  - [ ] 27.3 Draw each Doorway_Opening as a solid door frame (`src/player/scenery.ts`, `src/player/visualizer.ts`, `src/player/main.ts`)
+    - In `src/player/scenery.ts`, draw each Doorway_Opening as a Door_Frame_Solid: filled jambs and a lintel a little
+      lighter than the wall, lit like the wall, around the black opening.
+    - In `src/player/visualizer.ts`, add the optional `ViewScene` field `frameScale`. Change only that field and its
+      read in `paintView`. When the field is absent, `paintView` makes the same canvas calls as before.
+    - In `src/player/main.ts`, pass `frameScale` 0. Leave the Behind_Arrow unchanged.
+    - Verify with `npm test` (25 files, 849 tests) and `npm run build`. Make one local commit. Never push.
+    - Never edit `test/`, `story/`, `src/engine/` or `src/adapters/`.
+    - Journal line.
+    - _Requirements: 21.29, 21.30, 21.31, 21.32, 21.33, 21.34_
+  - [ ] 27.4 Look for what is left (report only)
+    - Retake the 13 captures into `/tmp/hora-muerta-capturas/look-21/` (outside the repository).
+    - List every amber stroke still on screen and what draws it (file and function). Report only: remove nothing and
+      edit no file.
+    - Never edit `test/`, `story/`, `src/engine/` or `src/adapters/`. Never push. Commit no capture.
+    - _Requirements: 21.10, 21.16, 21.29 to 21.33_
+
 ## Notes
 
 - **Optional tasks.** Sub-tasks marked `*` are optional and can be skipped for a faster demo build: the new hygiene
@@ -1595,7 +1623,10 @@ Checkpoint 26c (a re-run of task 26) follows them.
     { "id": 50, "tasks": ["19.2", "18.3"] },
     { "id": 51, "tasks": ["18.2", "20.1", "20.3"] },
     { "id": 52, "tasks": ["19.3", "20.2", "21.2"] },
-    { "id": 53, "tasks": ["21.1", "14.4"] }
+    { "id": 53, "tasks": ["21.1", "14.4"] },
+    { "id": 54, "tasks": ["27.2"] },
+    { "id": 55, "tasks": ["27.3"] },
+    { "id": 56, "tasks": ["27.4"] }
   ]
 }
 ```

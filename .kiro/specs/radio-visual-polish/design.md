@@ -41,7 +41,7 @@ baseline item it closes and which requirements it serves.
 | D17 | Fear_Params as a pure function of the Fear_Level (Requirement 20.8 to 20.10) | `fearParams(level)` in `visualizer.ts` clamps the level with `clampLevel` (1..3) and returns a frozen record: `fogPow`, `flickerDepth`, `flickerHz`, `grainStrength`, `staticStrength`, `swayPeriodMs` and `shadowChance`. Every field is bounded and monotone in the level (the fear table). `flickerHz` is 0, 1 and 2 at levels 1, 2 and 3, a margin below the 3-per-second Flash limit; `swayPeriodMs` rises (6000, 7000, 8000 ms) so the breathing slows; `shadowChance` is 0, 0 and a small value. The fear flicker is the pure `fearDim(fp, tMs)` in `visualizer.ts`, a smooth cosine dimming in [1 − `flickerDepth`, 1] at `flickerHz`; `main.ts` multiplies the drawn Sound_Light and Prop alphas by it each motion frame, and `paintView` does not read `flickerDepth` or `flickerHz`. Kept in `visualizer.ts` rather than a new module, to hold the new-file count at one (`props.ts`). | 20.8, 20.9, 20.10 |
 | D18 | Flash, Static_Burst, Camera_Shake and the Shadow_Figure (Requirement 20.11 to 20.17) | Pure, clock-as-argument helpers in `visualizer.ts`: `filmGrain`/`radioStatic` re-roll their frame at most every `GRAIN_FRAME_MS` (500 ms: at most 3 distinct frames, so at most 2 changes, in any closed 1 s window); `staticBurst(elapsedMs)` is one rise-and-fall over `BURST_MS` (300 ms), gated in `main.ts` by a cooldown of `BURST_COOLDOWN_MS` (1000 ms); `cameraShake(elapsedMs, amp)` is a bounded one-shot that decays to 0 by `SHAKE_MS` (300 ms), amplitude ≤ `SHAKE_PX` (6 CSS px); `shadowFigure(nodeId, visitedCount, facingDeg, level, motionOn)` returns a silhouette placement or null, decided by an FNV-1a hash of the state (no `Math.random`), only at level 3 with motion on, never over a Doorway_Opening, gone on the next `facingDeg` or `nodeId` change. A unit-test helper `shadowStates(world)` lists the states that show it, so checkpoint 26 is reproducible. Under Reduced_Motion `main.ts` passes no burst, no shake, no grain animation and no figure (20.17). | 20.11 to 20.17 |
 | D19 | Prop placement and visibility ("Props always visible", Requirement 20.22 to 20.35) | Two pure steps in `visualizer.ts` place every drawn-kind Prop before `drawProp` runs. `propAnchors` picks the Prop_Anchor in Listener_Space: the carousel of a node with a carousel Self_Source stands once, on the floor, `CAROUSEL_AHEAD_M` (4 m) ahead along the Arrival_Facing; any other Self_Source (horizontal distance < `SELF_M`, 0.5 m) stands on the floor `SELF_AHEAD_M` (1.5 m) ahead at yaw offset 0; a source below the floor plane moves to the floor with a `below` flag (steps going down); a Structural_Prop moves to the floor at its x and z; any other Prop keeps its source point. `propPlacements` then projects each anchor: on screen when it projects with x in [0, width], else an Edge_Silhouette on the side of its rotated x (none for a behind anchor with an absolute x below `EDGE_BEHIND_EPS_M`, except the room carousel, which keeps its right edge) at `EDGE_FRAC` (20 %) of the canvas height. On screen, `propScale` keeps a Prop at least `PROP_MIN_FRAC` (14 %) of the canvas height at 3 m or nearer and at most `PROP_MAX_FRAC` (60 %), and a vertical shift keeps its box inside the canvas. Fog uses `propFogDepth(d) = min(d, PROP_FOG_MAX_M)` (8 m); a Structural_Prop, the ON AIR lamp or the `lampBuzz` Prop keeps alpha ≥ `PROP_ALPHA_FLOOR` (0.35) × `placeAlpha`. `props.ts` changes `drip`, `chime`, `speaker`, `lampBuzz` and `onAir` to `structural: false` and adds `kindSpec`. `main.ts` keeps `arrivalFacingDeg` in the view state, set on a `nodeId` change, a Station change and a restart, and passes it with `facingDeg` in a new optional `placement` scene field. Without `placement`, Props draw as task 25.7 did. `GRID_FAR_M`, `src/engine/` and `story/` do not change. | 20.2, 20.3, 20.5, 20.22 to 20.35 |
-| D20 | Lit_Scenery (Requirement 21; amends 19.1, 19.2 and 20.36) | A new module `src/player/scenery.ts` paints the room as opaque lit Scenery_Cells, Prop_Solids, Station_Dressing and an Atmosphere layer. `main.ts` paints the surfaces once into one Offscreen_Canvas (created in script, never attached to the DOM) and blits it under the lines with `destination-over`, so a frame costs one `drawImage`. `paintView` gains two optional scene fields, `shellScale` and `propUnder`; with both absent it issues the same calls as before. 19.1 now names `scenery.ts` and the Offscreen_Canvas, 19.2 allows palette blends, BONE, NIGHT and Danger_Accent in the listed places, and 20.36 yields to `propUnder`. `#surface` gets a taller box and `.cabinet` two columns at 56em. | 21, 19.1, 19.2, 20.36 |
+| D20 | Lit_Scenery (Requirement 21; amends 19.1, 19.2 and 20.36) | A new module `src/player/scenery.ts` paints the room as opaque lit Scenery_Cells, Prop_Solids, Station_Dressing and an Atmosphere layer. `main.ts` paints the surfaces once into one Offscreen_Canvas (created in script, never attached to the DOM) and blits it under the lines with `destination-over`, so a frame costs one `drawImage`. `paintView` gains three optional scene fields, `shellScale`, `propUnder` and `frameScale`; with all three absent it issues the same canvas calls as before. `main.ts` passes `shellScale: 0` and `frameScale: 0`, so no wall, ceiling, Floor_Grid, Horizon_Line or Doorway_Frame outline is stroked over the scenery, and `scenery.ts` draws each Doorway_Opening as a Door_Frame_Solid (a solid door frame around the black opening). The Behind_Arrow is unchanged. 19.1 now names `scenery.ts` and the Offscreen_Canvas, 19.2 allows palette blends, BONE, NIGHT and Danger_Accent in the listed places, and 20.36 yields to `propUnder`. `#surface` gets a taller box and `.cabinet` two columns at 56em. | 21 (21.10, 21.16, 21.29 to 21.34), 19.1, 19.2, 20.36 |
 
 Open Questions 3 (credits shortcut) and 4 (Spanish credit line) of `requirements.md` stay untouched: this design adds no
 key and keeps the Credit_Line in English. Open Question 5 (blip elevation) is resolved by D11: the View_Projection
@@ -1370,10 +1370,14 @@ export function paintPropUnderlay(g: CanvasRenderingContext2D, pl: PropPlacement
 export function paintAtmosphere(g: CanvasRenderingContext2D, width: number, height: number, input: SceneryInput): void;
 ```
 
-`ViewScene` in `visualizer.ts` gains two optional fields: `shellScale?: number` (a missing or non-finite value is 1;
+`ViewScene` in `visualizer.ts` gains three optional fields: `shellScale?: number` (a missing or non-finite value is 1;
 the value is clamped to [0, 1]; it multiplies the base alpha of the walls, the ceiling, the Floor_Grid and the
-Horizon_Line) and `propUnder?: (g, pl) => void` (called instead of the black box fill of 20.36). With both absent,
-`paintView` issues the same canvas calls as before (21.10), so the earlier tests stay green.
+Horizon_Line), `propUnder?: (g, pl) => void` (called instead of the black box fill of 20.36) and
+`frameScale?: number` (the Frame_Scale: a missing or non-finite value is 1, the value is clamped to [0, 1], and it
+multiplies the alpha of the Doorway_Frame strokes only; 21.31). With all three absent, `paintView` issues the same
+canvas calls as before (21.10), so the earlier tests stay green. `main.ts` passes `shellScale: 0` and
+`frameScale: 0` while the Lit_Scenery is on (21.16, 21.32), so the lines of the shell and of the Doorway_Frames are not
+stroked over the scenery. The Behind_Arrow keeps its alpha and is unchanged (21.33).
 
 **`paintScenery` (21.2 to 21.8).** It fills the canvas with black. It then walks the floor, the ceiling, the back wall
 and the two side walls in 0.2 m cells (0.4 m when `coarse`). A cell wider than 26 CSS px on screen is split 2 by 2, at
@@ -1387,7 +1391,10 @@ indices (no grime on the ceiling), and `lampTerms` summed over `input.lamps`. A 
 separate `red` value instead. The colour ramp runs black to RING_COLOUR over `a` in [0, 0.3], to MARK_COLOUR over
 [0.3, 1.1], to HIGHLIGHT_COLOUR over [1.1, 1.7], and adds DANGER_ACCENT times `1.6 * clamp(red)`. Each cell is filled
 opaque and stroked 0.8 px in the same colour, which hides the seams. Each Doorway_Opening quad is filled pure black
-last. The coarse mode and the offscreen cache keep the cell count affordable: the surfaces are not repainted per frame.
+last, and each Doorway_Opening is then drawn as a Door_Frame_Solid (21.29, 21.30): filled jambs and a lintel around the
+black opening, lit like the wall the opening sits in (same fog, cone and lamp terms) and slightly lighter than that wall
+by a visible margin. A Known_Exit whose Exit_Direction is ahead, left or right therefore reads as a solid frame
+without an outline. The solid uses the same palette ramp and adds no new colour. The coarse mode and the offscreen cache keep the cell count affordable: the surfaces are not repainted per frame.
 
 **Prop_Solids (`paintPropUnderlay`, 21.12, 21.13).** The function receives the placement `pl` (centre, scale, alpha)
 and fills the solid under the Prop's outline. Colours are blends of the palette, plus BONE and NIGHT for drawn detail.
@@ -1427,7 +1434,7 @@ each side. It repaints it with `paintScenery` only when one of these changes: th
 offset, the canvas size, the Fear_Level, the Station, or the lamp set. While a Pan runs it repaints with `coarse: true`
 (the shown yaw changes every frame); the frame after the Pan ends repaints once with `coarse: false`.
 
-**Blit order and z-order (21.16, 21.17).** Each frame: clear, `paintView` with `shellScale: 0.45` and `propUnder`, then
+**Blit order and z-order (21.16, 21.17).** Each frame: clear, `paintView` with `shellScale: 0`, `frameScale: 0` and `propUnder`, then
 `g.globalCompositeOperation = 'destination-over'` and `g.drawImage(offscreen, swayX - margin, swayY - margin)`, then
 `paintAtmosphere`, and the composite operation goes back to `source-over`. The surfaces therefore land under the lines.
 Because the Idle_Sway and the Camera_Shake move the blit position, the margin keeps their offsets inside the cache. In
@@ -1451,12 +1458,13 @@ frame loop passes `null`, so one still frame is drawn per snapshot.
 fill; a non-finite lamp point is skipped; an unknown `station` draws only the common parts; a missing Offscreen_Canvas
 context makes `main.ts` skip the blit.
 
-**Requirements.** 21.1 to 21.28; amends 19.1, 19.2 and 20.36.
+**Requirements.** 21.1 to 21.34; amends 19.1, 19.2 and 20.36.
 **Tests.** Unit tests on the recording fake context: `paintScenery` fills black first, skips doorway cells, strokes
 0.8 px, and draws no `Math.random` dependence (equal calls for equal input); `shellScale` clamp and the unchanged call
-list when both new fields are absent; `paintPropUnderlay` per kind, with `DANGER_ACCENT` only for `onAir`;
+list when all optional fields are absent; `paintPropUnderlay` per kind, with `DANGER_ACCENT` only for `onAir`;
 `paintAtmosphere` with `null` equal to `t = 0`. Properties: the cell light and colour ramp are bounded and monotone in
-`a`; `shellScale` outside [0, 1] clamps. Test totals of the earlier suites stay unchanged.
+`a`; `shellScale` outside [0, 1] clamps. Test totals stay at 25 files and 849 tests (21.34): the Door_Frame_Solid and
+`frameScale` changes (21.29 to 21.32) edit no test file and add no test.
 **Ships in** group 5, after checkpoint 26c.
 
 ### Station_Silhouettes (Requirement 11)

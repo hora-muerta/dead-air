@@ -86,7 +86,7 @@ and refines the position of 20.3. It changes no file in `src/engine/` or `story/
 Requirement 20 draws the room as lines on black, so the walls, floor and ceiling read as thin wire and the Props float
 in the dark. Requirement 21 lights the room: opaque lit surfaces, solid Props, Station dressing, a lamp-lit
 atmosphere and a wider, taller Game_Surface. It changes no file in `src/engine/` or `story/`, adds no dependency and
-moves no information a blind player needs into the picture. It amends 19.1, 19.2 and 20.36.
+moves no information a blind player needs into the picture. It amends 19.1, 19.2, 19.5 and 20.36.
 
 ### Open Questions resolved
 
@@ -229,13 +229,18 @@ New terms for the "Props always visible" change (Requirement 20.22 to 20.35):
 New terms for Requirement 21 (Lit_Scenery):
 
 - **Lit_Scenery**: the lit, opaque picture of the room that `src/player/scenery.ts` draws under the lines of the
-  First_Person_View: surfaces, Prop solids, Station_Dressing and Atmosphere.
+  First_Person_View: surfaces, Door_Frame_Solids, Prop solids, Station_Dressing and Atmosphere.
 - **Scenery_Cell**: one square patch of a Room_Shell surface, 0.2 m wide (0.4 m when the paint is coarse), filled with
   one colour.
 - **Offscreen_Canvas**: the one canvas that `main.ts` creates in script, never attaches to the DOM, and uses to hold
   the Lit_Scenery between repaints.
 - **Shell_Scale**: the optional `ViewScene.shellScale` number that multiplies the base alpha of the walls, the
-  ceiling, the Floor_Grid and the Horizon_Line.
+  ceiling, the Floor_Grid and the Horizon_Line. `main.ts` passes 0 while the Lit_Scenery is on, so that these lines
+  are not stroked over the scenery.
+- **Frame_Scale**: the optional `ViewScene.frameScale` number that multiplies the alpha of the Doorway_Frame strokes
+  in `paintView`. `main.ts` passes 0 while the Lit_Scenery is on.
+- **Door_Frame_Solid**: the solid door frame that `scenery.ts` draws around a Doorway_Opening while the
+  Lit_Scenery is on: filled jambs and a lintel a little lighter than the wall they sit in, around the black opening.
 - **Prop_Solid**: the filled drawing of one Prop under its outline, from `paintPropUnderlay`.
 - **Station_Dressing**: the fixed decoration of a Station's room (Tower, Maze or Booth) plus the common skirting,
   wainscot and swung side-door leaves.
@@ -613,7 +618,7 @@ Criteria 37 and 38 come from the checkpoint 26c findings.
 
 **User Story:** As a sighted player, I want the haunted room drawn as lit walls, floor, ceiling and solid objects with a warm, foggy atmosphere, so that the screen looks like a real place instead of wire lines on black, while blind players lose nothing and no rule of the First_Person_View is broken.
 
-This requirement builds on Requirements 19 and 20 and amends 19.1, 19.2 and 20.36. It changes no file in `src/engine/` or `story/`.
+This requirement builds on Requirements 19 and 20 and amends 19.1, 19.2, 19.5 and 20.36. It changes no file in `src/engine/` or `story/`.
 
 #### Acceptance Criteria
 
@@ -626,13 +631,13 @@ This requirement builds on Requirements 19 and 20 and amends 19.1, 19.2 and 20.3
 7. THE Lit_Scenery SHALL colour a Scenery_Cell by a ramp from black to RING_COLOUR over `a` in [0, 0.3], to MARK_COLOUR over [0.3, 1.1], to HIGHLIGHT_COLOUR over [1.1, 1.7], plus DANGER_ACCENT times `1.6 * clamp(red)`.
 8. THE Lit_Scenery SHALL draw each Scenery_Cell opaque with a 0.8 px stroke of the same colour, and SHALL fill each Doorway_Opening quad with pure black.
 9. WHERE the scene carries `shellScale`, THE First_Person_View SHALL multiply the base alpha of the walls, the ceiling, the Floor_Grid and the Horizon_Line by `shellScale`, treating a missing or non-finite value as 1 and clamping the value to [0, 1].
-10. WHERE the scene carries neither `shellScale` nor `propUnder`, THE `paintView` function SHALL issue the same canvas calls as before this requirement.
+10. WHERE the scene carries none of `shellScale`, `propUnder` and `frameScale`, THE `paintView` function SHALL issue the same canvas calls as before this requirement.
 11. WHERE the scene carries `propUnder`, THE `paintView` function SHALL call `propUnder` for each drawn Prop placement instead of the black box fill of Requirement 20.36.
 12. THE `paintPropUnderlay` function SHALL draw a Prop_Solid for each of the kinds `lampBuzz`, `stairs`, `door`, `carousel`, `mirror`, `gate`, `phone`, `tv`, `elevator` and `onAir`, and a RING_COLOUR box for every other kind.
 13. THE Prop_Solids SHALL use only blends of the palette colours of Requirement 19.2, BONE and NIGHT for drawn detail, and DANGER_ACCENT only for the ON AIR Prop, the light under the Booth door, the Booth carpet runner, the Static_Burst and the Shadow_Figure.
 14. THE `main.ts` module SHALL keep one Offscreen_Canvas, created in script with a margin of `(SWAY_PX + SHAKE_PX) * dpr` on every side and never attached to the DOM, and SHALL call `paintScenery` on it.
 15. THE `main.ts` module SHALL repaint the Offscreen_Canvas only when the node, `facingDeg`, the shown yaw offset, the canvas size, the Fear_Level, the Station or the set of lamps changes, and SHALL repaint it with `coarse` true while a Pan runs.
-16. WHEN the First_Person_View draws a frame, THE `main.ts` module SHALL call `paintView` with `shellScale` 0.45, then blit the Offscreen_Canvas with the `destination-over` composite operation at `(swayX - margin, swayY - margin)`.
+16. WHEN the First_Person_View draws a frame, THE `main.ts` module SHALL call `paintView` with `shellScale` 0 and `frameScale` 0, then blit the Offscreen_Canvas with the `destination-over` composite operation at `(swayX - margin, swayY - margin)`.
 17. THE `src/player/style.css` file SHALL give `.glow` a `z-index` of 1 with `mix-blend-mode: screen`, and `.phosphor` a `z-index` of 2, so that the order from bottom to top is the canvas, the glow and the Phosphor_Screen.
 18. THE `paintAtmosphere` function SHALL draw a warm bloom with a peak alpha of 0.06, three fog bands at the floor depths 2.5 m, 4.1 m and 5.7 m that drift over 40 s, 70 dust motes inside the Flashlight_Cone, the lamp glows scaled by the fear dim factor, and a vignette.
 19. WHEN `paintAtmosphere` or `paintPropUnderlay` is called with a time of `null`, THE Lit_Scenery SHALL draw its still form as if `t` were 0.
@@ -645,6 +650,12 @@ This requirement builds on Requirements 19 and 20 and amends 19.1, 19.2 and 20.3
 26. IF the `#caption` box leaves the viewport at 1280×900 on the first scene of a Station, THEN THE `#surface` height SHALL be lowered to 48vh (Requirement 19.21).
 27. THE Lit_Scenery SHALL stay decorative inside the `aria-hidden` canvas and SHALL move no information a blind player needs into the picture: the captions, the sounds, the controls, the focus order and the Live_Region stay unchanged, and `index.html` keeps exactly one `canvas.radar` (Requirement 19.19).
 28. THE test suites SHALL keep their totals unchanged, and THE spec SHALL add unit tests for `paintScenery`, `paintPropUnderlay` and `paintAtmosphere` on the recording fake context and fast-check property tests for the cell light bounds and the `shellScale` clamp (Requirement 2.10).
+29. WHILE the Lit_Scenery is on, THE `scenery.ts` module SHALL draw each Doorway_Opening as a Door_Frame_Solid: filled jambs and a lintel, lit like the wall the Doorway_Opening sits in and lighter than that wall by a visible margin, around the black opening of criterion 8.
+30. WHILE the Lit_Scenery is on, THE First_Person_View SHALL keep every Known_Exit whose Exit_Direction is ahead, left or right visible in the view as a Door_Frame_Solid, so that an exit reads at a glance without an outline (Requirement 19.5, 19.7).
+31. WHERE the scene carries `frameScale`, THE `paintView` function SHALL multiply the alpha of the Doorway_Frame strokes by `frameScale`, treating a missing or non-finite value as 1 and clamping the value to [0, 1].
+32. WHILE the Lit_Scenery is on, THE `main.ts` module SHALL pass `frameScale` 0 to `paintView`, so that no Doorway_Frame outline is stroked over the Door_Frame_Solid.
+33. THE First_Person_View SHALL keep the Behind_Arrow unchanged, and THE Radio_UI SHALL keep the caption, the Live_Region status, the hints and the keyboard path unchanged.
+34. THE test suites SHALL keep their totals at 25 files and 849 tests, and THE change of criteria 29 to 32 SHALL edit no test file.
 
 ## Resolved during analysis
 
