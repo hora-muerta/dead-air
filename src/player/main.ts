@@ -947,6 +947,7 @@ function drawRadar(dtMs: number, nowMs: number, still: boolean): boolean {
     // The same placement in the motion frames and the still snapshot (placeAlpha 1 there) (20.22 to 20.34).
     placement: { facingDeg: s.facingDeg, arrivalFacingDeg },
     shellScale: 0,
+    frameScale: 0,
     propUnder: (pl) => paintPropUnderlay(gfx.g, pl, flickerAt, ui().onAir),
   });
   // The scenery goes behind everything paintView drew, shifted by the sway and shake (21.13, 21.14).

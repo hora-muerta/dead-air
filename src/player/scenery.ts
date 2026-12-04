@@ -228,6 +228,7 @@ export function paintScenery(g: CanvasRenderingContext2D, width: number, height:
     g.closePath();
     g.fill();
   }
+  doorFrames(c, input);
   doorDetail(c, input);
   g.globalAlpha = 1;
 }
@@ -512,6 +513,40 @@ function shadowBody(c: Ctx, input: SceneryInput): void {
   g.ellipse(pr.x, pr.y - 0.13 * k, 0.09 * k, 0.115 * k, 0, 0, Math.PI * 2);
   g.fill();
   g.globalAlpha = 1;
+}
+
+const FRAME_T_M = 0.14;
+const FRAME_LIFT = 1.5;
+
+/** Solid door frame around each Doorway_Opening (21.29): filled jambs and a lintel in the wall plane, lit like the wall
+ *  and lifted a little above it, so an exit reads without an outline. Drawn after the black opening, around it. */
+function doorFrames(c: Ctx, input: SceneryInput): void {
+  for (const d of Array.isArray(input.doorways) ? input.doorways : []) {
+    if (typeof d !== 'object' || d === null) continue;
+    const q = doorwayQuad(d);
+    if (!q) continue;
+    const top = DOOR_TOP_M;
+    const t = FRAME_T_M;
+    const side = d.dir === 'left' || d.dir === 'right';
+    const n: Vec3 = d.dir === 'left' ? { x: 1, y: 0, z: 0 } : d.dir === 'right' ? { x: -1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 };
+    const u0 = side ? Math.min(q[0].z, q[2].z) : Math.min(q[0].x, q[2].x);
+    const u1 = side ? Math.max(q[0].z, q[2].z) : Math.max(q[0].x, q[2].x);
+    const plane = side ? q[0].x : q[0].z;
+    const at = (ua: number, ub: number, y0: number, y1: number): Vec3[] =>
+      side ? sideRect(plane, ua, ub, y0, y1)
+        : [{ x: ua, y: y0, z: plane }, { x: ub, y: y0, z: plane }, { x: ub, y: y1, z: plane }, { x: ua, y: y1, z: plane }];
+    const pieces: [number, number, number, number][] = [
+      [u0 - t, u0, FLOOR_Y, top + t],
+      [u1, u1 + t, FLOOR_Y, top + t],
+      [u0, u1, top, top + t],
+    ];
+    for (const [ua, ub, y0, y1] of pieces) {
+      const mid: Vec3 = side ? { x: plane, y: (y0 + y1) / 2, z: (ua + ub) / 2 } : { x: (ua + ub) / 2, y: (y0 + y1) / 2, z: plane };
+      const L = litAt(c, mid, n);
+      quad3(c, at(ua, ub, y0, y1), rampColour(L.a * FRAME_LIFT * 0.9 + 0.05, L.red * FRAME_LIFT * 0.9), 1);
+    }
+  }
+  c.g.globalAlpha = 1;
 }
 
 /** Side Doorway_Openings get a door leaf swung into the room; the Booth ahead door gets its light line. */

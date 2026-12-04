@@ -514,6 +514,9 @@ export interface ViewScene {
   /** Lit_Scenery (Requirement 21.9, 20.36): called with each Prop placement, before the Prop's strokes, instead of the
    *  opaque black box fill. Optional; missing or not a function keeps the black fill. */
   propUnder?: (pl: PropPlacement) => void;
+  /** Lit_Scenery (Requirement 21.31): multiplies the alpha of the Doorway_Frame strokes. Missing or non-finite is 1;
+   *  clamped to [0, 1]. */
+  frameScale?: number;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -747,6 +750,7 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   const lit = fogPow !== null;
   const cone = (x: number, y: number): number => (lit ? coneFactor(x, y, view) : 1);
   const shell = finite(s.shellScale) ? clamp01(s.shellScale as number) : 1;
+  const frame = finite(s.frameScale) ? clamp01(s.frameScale as number) : 1;
   const newFade = finite(s.doorFade) ? clamp01(s.doorFade as number) : 1;
   const old = s.oldDoorways;
   const hasOld = typeof old === 'object' && old !== null && Array.isArray(old.doorways) && finite(old.yawOffsetDeg, old.fade);
@@ -807,11 +811,11 @@ export function paintView(g: ViewContext, width: number, height: number, scene: 
   // cross-fade; at rest only the new set is drawn, at full alpha. The Behind_Arrow takes the share of the sets that
   // have a behind exit, at most 1, so it stays steady when both sets have one.
   // With Fear_Params each frame is a Doorway_Opening edge and its alpha also passes through Depth_Fog.
-  let behindShare = drawDoorSet(g, doors, view, clamp01(DOOR_ALPHA * place * newFade), lw, fogPow) ? newFade : 0;
+  let behindShare = drawDoorSet(g, doors, view, clamp01(DOOR_ALPHA * place * newFade * frame), lw, fogPow) ? newFade : 0;
   if (hasOld && old) {
     const oldFade = clamp01(old.fade);
     const oldView: ViewParams = { ...view, yawOffsetDeg: old.yawOffsetDeg };
-    if (drawDoorSet(g, old.doorways, oldView, clamp01(DOOR_ALPHA * place * oldFade), lw, fogPow)) behindShare += oldFade;
+    if (drawDoorSet(g, old.doorways, oldView, clamp01(DOOR_ALPHA * place * oldFade * frame), lw, fogPow)) behindShare += oldFade;
   }
   const behind = behindShare > 0;
 
