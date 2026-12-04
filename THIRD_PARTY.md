@@ -22,3 +22,4 @@ voices are stock models trained on datasets donated for speech synthesis, and no
 | Advisory | Severity | Package and chain | Scope | Decision | Date checked |
 |---|---|---|---|---|---|
 | GHSA-g3hv-75wg-m249 | moderate | `minimatch`, pulled in by `eslint` (development dependency chain) | development only: not in the production dependency tree, not in `dist/`, not served | Accepted exception (voice-mcp R14.6). `npm audit --audit-level=high` still fails the release gate on any high or critical finding. Revisit when eslint ships a fixed `minimatch`. | 2026-11-13 |
+| GHSA-c859-jr93-m5j4 | moderate | `minimatch`, pulled in by `eslint` (development dependency chain) | development only: not in the production dependency tree, not in `dist/`, not served | Accepted exception (voice-mcp R14.6). `npm audit --audit-level=high` still fails the release gate on any high or critical finding. Revisit when eslint ships a fixed `minimatch`. | 2026-12-03 |
