@@ -1,289 +1,126 @@
 # Demo video script: Dead Air
-
-Build: commit `644aeba` on branch `spec/radio-visual-polish` (see `README.md` in this folder).
-Total length: **2:37**. Hard limit for this cut: under 2:45.
-
+Build: commit `51d45a3` on branch `spec/radio-visual-polish` (see `README.md` in this folder).
+Cut: **v5**. Total length: **2:31.3**. Hard limit: under 3:00.
 How to read this script:
-
-- **VO** is the voice-over, rendered with a synthetic voice (see `README.md`, "Voice-over"). Times are when the
-  line plays. Numbers are written the way they must be spoken.
-- **GAME** is real in-game audio from the recording: the host (synthetic ZONOS3-Mini voice), system lines and the
-  game's own procedural sounds. Duck game audio about 10 dB under every VO line.
-- **ON SCREEN** is burned-in text. Captions come from `captions.en.srt` and are not burned in.
-- Every time below matches `shot-list.md` and `captions.en.srt`.
-
+- **VO** is the narrator, a synthetic voice (ZONOS3-Mini, `voices-new/narrator_en.wav`, sped up with `atempo=1.18`).
+- **GAME** is real in-game audio from the recordings: the host (synthetic voice), system lines and the game's own sounds.
+- Times are times in the final cut and match `shot-list.md` and `captions.en.srt`. Captions are not burned in.
+- **Voice rules.** The narrator never speaks while the game speaks; there are at least 0.35 s of air between two voices; no
+  cut falls inside a host sentence (a piece ends at least 0.2 s after a sentence end); no stretch of digital silence over 0.6 s
+  except the tail of the end card. Nothing is sped up or slowed down.
+- **Human check.** VO-04 and VO-11 were re-rendered for v5: **needs human listen** (VO-11 renders 3 words over 5.5 s with
+  several pauses; it may stutter).
 ---
 
-## 1. Hook (0:00 to 0:07)
+## Shot 1 (0:00.0 to 0:10.3)
+ON SCREEN: The Maze at Intensity 3: the carousel with its striped canopy and horses, ahead between the mirrors. Then the Tower lobby at Intensity 3 with the Shadow_Figure standing by the left wall (2.5 s, ambience, no speech).
+GAME (0:00.2 to 0:01.7): "It turns slowly around you,"
+GAME (0:02.1 to 0:03.3): "and bells ride on it,"
+GAME (0:03.5 to 0:05.3): "ringing as they pass your left ear,"
+GAME (0:05.7 to 0:07.6): "then behind you, then your right."
+
+## Shot 2 (0:10.3 to 0:12.5)
+ON SCREEN: Title card: "Dead Air" in amber over the game's own static.
+
+## Shot 3 (0:12.5 to 0:22.0)
+ON SCREEN: The Notice screen in English, name and city empty. Tab moves to "Start with headphones"; Enter starts the game (static).
+VO (0:12.8 to 0:16.6) [VO-01]: "This is Dead Air, a horror radio drama you play with your voice."
+VO (0:16.9 to 0:19.4) [VO-02]: "It's made for blind and low-vision players."
+VO (0:19.8 to 0:21.7) [VO-03]: "You can finish it with the screen off."
+
+## Shot 4 (0:22.0 to 0:34.1)
+ON SCREEN: The Tower, `f6_landing`: stairs going down in the floor of the view, the painted floor number 6 on the back wall, the television at the right edge.
+GAME (0:22.2 to 0:26.5): "This is Dead Air, and you are on the sixth floor. The lights are out."
+GAME (0:27.0 to 0:29.5): "Will you take the stairs, or knock on 6B?"
+VO (0:29.9 to 0:31.5) [VO-04]: "The radio paints what you hear:"
+VO (0:31.8 to 0:33.7) [VO-04]: "a stairwell going down into the dark."
+
+## Shot 5 (0:34.1 to 0:39.6)
+ON SCREEN: Key label "↑ Forward". `f5_landing`: floor number 5.
+GAME (0:34.7 to 0:39.4): "Fifth floor. The elevator hums ahead and to your right, its doors half open."
+
+## Shot 6 (0:39.6 to 0:45.5)
+ON SCREEN: Key label "↑ Forward". `f4_landing`: floor number 4.
+GAME (0:40.1 to 0:42.6): "Fourth floor. The footsteps are above you now,"
+GAME (0:42.9 to 0:45.3): "on the floor you just left."
+
+## Shot 7 (0:45.5 to 0:55.5)
+ON SCREEN: Key label "↑ Forward". `f3_landing`: checkered floor, the hanging lamp with its cone of light. VO-05 over the ambience.
+GAME (0:46.1 to 0:50.5): "Third floor. The emergency light buzzes like an insect trapped in glass."
+GAME (0:50.9 to 0:52.0): "Will you go down?"
+VO (0:52.4 to 0:55.2) [VO-05]: "On the third floor, a lamp hangs and buzzes."
+
+## Shot 8 (0:55.5 to 1:00.7)
+ON SCREEN: The Maze, 94.7. The picture opens on the Maze with its caption: `m_entrance`, then `m_hall`.
+GAME (0:55.7 to 0:57.5): "This is 94.7, and the fair is closed."
+GAME (0:57.9 to 0:59.3): "Mirrors on every side."
+GAME (0:59.8 to 1:00.6): "Which way?"
+
+## Shot 9 (1:00.7 to 1:12.6)
+ON SCREEN: Screen off: black with burned-in key labels "H · Help" and "→ Turn right". The picture fades to black at the start.
+VO (1:00.9 to 1:02.2) [VO-06]: "Now the screen goes dark."
+VO (1:02.6 to 1:04.4) [VO-06]: "Everything you need is in the sound."
+GAME (1:05.0 to 1:07.3): "Turn slowly and listen to your steps."
+GAME (1:07.8 to 1:10.7): "Three. The right path"
+GAME (1:11.5 to 1:12.4): "The right path"
+
+## Shot 10 (1:12.6 to 1:16.6)
+ON SCREEN: The picture fades back in: the glass bends, then a turn left (key label "← Turn left").
+GAME (1:12.8 to 1:14.7): "Keep going toward the music."
+GAME (1:15.3 to 1:16.4): "Toward the music"
+
+## Shot 11 (1:16.6 to 1:25.5)
+ON SCREEN: The carousel ahead (canopy and horses between the mirrors), then at the left edge after a turn right (bells circling), then the turn back toward the gate.
+GAME (1:17.1 to 1:18.3): "You are at the carousel."
+GAME (1:23.8 to 1:25.3): "The gate"
+
+## Shot 12 (1:25.5 to 1:30.7)
+ON SCREEN: The gate (key label "↑ Forward"), then "Enter · Act": the lock prompt.
+GAME (1:26.0 to 1:26.8): "The gate."
+GAME (1:27.2 to 1:28.7): "The little lock rings once."
+GAME (1:29.0 to 1:30.5): "How many ride the carousel?"
+
+## Shot 13 (1:30.7 to 1:36.3)
+ON SCREEN: Key label "Type · Enter". The Say box scrolled into view with `four` typed. VO-06b plays before the typing.
+VO (1:30.9 to 1:33.1) [VO-06B]: "Type the answer, or hold to talk."
+
+## Shot 14 (1:36.3 to 1:46.4)
+ON SCREEN: The lock opens and the ending, `end_maze_escape`.
+GAME (1:36.7 to 1:39.2): "Four. The lock rings four times,"
+GAME (1:39.4 to 1:41.2): "and the chain slides to the ground."
+GAME (1:41.5 to 1:43.6): "The gate opens onto the dark parking lot."
+GAME (1:44.1 to 1:46.2): "You are out of the fair. Turn the dial."
+
+## Shot 15 (1:46.4 to 2:06.3)
+ON SCREEN: 101.1 · The Booth. The picture opens on the Booth with its caption: portraits and the carpet runner, the phone at the right edge, then the hallway and, last, the red ON AIR lamp. VO-13 over the ambience.
+GAME (1:46.7 to 1:48.9): "101.1."
+GAME (1:49.4 to 1:51.3): "You are inside the station now."
+GAME (1:51.7 to 1:54.6): "At the front desk, to your right, a phone is ringing."
+GAME (1:55.4 to 1:58.9): "The hallway is lined with framed photographs of the station's hosts,"
+GAME (1:59.1 to 2:00.3): "one for every year."
+GAME (2:00.7 to 2:02.2): "Ahead, the red light."
+VO (2:02.6 to 2:03.9) [VO-13]: "A phone rings at the edge."
+VO (2:04.2 to 2:05.9) [VO-13]: "The ON AIR lamp waits ahead."
+
+## Shot 16 (2:06.3 to 2:13.1)
+ON SCREEN: Kiro IDE (placeholder, black): the spec, `requirements.md` Requirement 20 and `tasks.md` task 25.
+VO (2:06.4 to 2:08.1) [VO-07]: "Kiro built this view from a spec."
+VO (2:08.5 to 2:11.4) [VO-08]: "Requirement twenty became task twenty-five,"
+VO (2:11.7 to 2:12.8) [VO-08]: "with property tests."
+
+## Shot 17 (2:13.1 to 2:19.7)
+ON SCREEN: Kiro IDE (placeholder, black): `story/maze.json` saved; the hook `validate-world` runs.
+VO (2:13.2 to 2:16.6) [VO-09]: "A hook re-checks the story graph when a station file is saved."
+VO (2:16.9 to 2:19.3) [VO-10]: "No dead ends. No room you can't reach."
+
+## Shot 18 (2:19.7 to 2:25.5)
+ON SCREEN: Terminal (placeholder, black): the end of `npm test`, every test file and every test passing.
+VO (2:19.8 to 2:25.2) [VO-11]: "Every test passes."
 
-ON SCREEN (0:00 to 0:07, centred, amber on black): **Use headphones.**
+## Shot 19 (2:25.5 to 2:28.7)
+ON SCREEN: The Credits dialog (game audio is paused while it is open). VO-12.
+VO (2:25.6 to 2:28.6) [VO-12]: "It's free software, and every voice is synthetic."
 
-GAME (0:00.5 to 0:02.4): [radio static]
-
-GAME (0:02.5 to 0:06.5), host: "Three a.m. bulletin from XDAM, the dead hour."
-
-Source: the opening of the Tower's no-name bulletin (`story/tower.json`, `bulletin.noName`), taken from the shot 3
-recording. Trimmed with a cut after the first sentence.
-
-## 2. Who it is for (0:07 to 0:19)
-
-ON SCREEN: the Notice screen in English. The name and city fields are empty.
-
-VO (0:07.0 to 0:10.8): "This is Dead Air, a horror radio drama you play with your voice."
-
-VO (0:11.0 to 0:13.8): "It's made for blind and low-vision players."
-
-VO (0:14.0 to 0:17.0): "You can finish it with the screen off."
-
-Action at 0:18: focus is on "Start with headphones"; the player presses Enter.
-
-## 3. The Tower, first node (0:19 to 0:36)
-
-ON SCREEN (0:19 to 0:23, small, top left): **88.3 · The Tower**
-
-GAME (0:18.0 to 0:19.4): [static]
-
-GAME (0:19.5 to 0:22.9), host: "This is Dead Air, and you are on the sixth floor."
-
-GAME (0:23.0 to 0:24.8), host: "The lights are out."
-
-(Cut inside the narration.)
-
-GAME (0:25.0 to 0:28.0), host: "Will you take the stairs, or knock on 6B?"
-
-VO (0:28.2 to 0:32.8): "The radio shows where you stand: a floor, a horizon, a light for each sound."
-
-VO (0:33.0 to 0:35.8): "No doorways yet. The host hasn't named any."
-
-Picture: the First_Person_View at node `f6_landing`. Amber floor grid fading into the dark, one horizon line, a soft
-Sound_Light low and ahead where the stairwell breathes. No doorway frames.
-
-## 4. Listen around: doorways appear (0:36 to 0:43)
-
-ON SCREEN (0:36 to 0:41, small key label, bottom right): **E · Listen around**
-
-GAME (0:36.5 to 0:41.0), system voice: "Options. One: go down. Two: knock on six B."
-
-Picture: two doorway frames fade in. One in the centre (the stairs, `stairs_down`) and one on the right wall
-(apartment 6B, `door_6b`). They are the exits the audio has just named.
-
-## 5. A turn: the pan (0:43 to 0:49)
-
-ON SCREEN (0:43 to 0:46): **→ Turn right**, then (0:46 to 0:49) **← Turn left**
-
-GAME (0:43.0 to 0:44.0): [turn click]
-
-GAME (0:44.1 to 0:46.0), system voice: "Knock on six B."
-
-GAME (0:47.0 to 0:48.8): [turn click] "Go down."
-
-Picture: the view pans right in 400 ms. The 6B doorway slides to the centre and the television's light comes in
-front. The left turn pans back.
-
-## 6. A walk (0:49 to 0:57)
-
-ON SCREEN (0:49 to 0:52): **↑ Forward**
-
-GAME (0:49.0 to 0:50.0): [footsteps on stairs]
-
-GAME (0:50.1 to 0:51.5), host: "Fifth floor."
-
-GAME (0:51.6 to 0:55.4), host: "The elevator hums ahead and to your right, its doors half open."
-
-GAME (0:55.5 to 0:57.0), host: "Below you, footsteps."
-
-Picture: the floor grid moves forward one cell. The new place, `f5_landing`, fades in with its own sound lights.
-No doorways, because the host has not named an exit here yet.
-
-## 7. The Maze: tuning (0:57 to 1:08)
-
-ON SCREEN (0:57 to 1:01, small, top left): **94.7 · The Maze**
-
-GAME (0:57.2 to 0:59.0): [tuning static]
-
-GAME (0:59.1 to 1:02.5), host: "This is 94.7, and the fair is closed."
-
-(Cut. The player walks in with ↑.)
-
-GAME (1:02.7 to 1:03.7): [footsteps, echoing]
-
-GAME (1:03.8 to 1:05.8), host: "Mirrors on every side."
-
-GAME (1:06.0 to 1:07.5), host: "Which way?"
-
-## 8. Screen off (1:08 to 1:33)
-
-Picture: in the edit, fade the picture to black over 1 second at 1:08. Only the burned-in key labels stay. The
-audio and the captions are the real recording. Bring the picture back over 1 second at 1:27.
-
-VO (1:08.0 to 1:11.8): "Now the screen goes dark. Everything you need is in the sound."
-
-ON SCREEN (1:12 to 1:17): **H · Help**
-
-GAME (1:12.5 to 1:15.0), host: "Turn slowly and listen to your steps."
-
-GAME (1:15.1 to 1:17.4), host: "A long echo means the way is open."
-
-GAME (1:17.6 to 1:22.0), system voice: "Options. One: go out. Two: the left path. Three: the right path."
-
-ON SCREEN (1:22 to 1:25): **→ Turn right**
-
-GAME (1:22.1 to 1:23.4): [long echo]
-
-GAME (1:23.5 to 1:25.0), system voice: "The right path."
-
-ON SCREEN (1:25 to 1:27): **↑ Forward**
-
-GAME (1:25.2 to 1:27.0): [footsteps]
-
-(Picture returns.)
-
-GAME (1:27.5 to 1:29.5), host: "Keep going toward the music."
-
-ON SCREEN (1:29.8 to 1:33): **← Turn left**, then **↑ Forward**
-
-GAME (1:30.0 to 1:31.5), system voice: "Toward the music."
-
-GAME (1:31.7 to 1:33.0): [footsteps, a music box waltz grows louder]
-
-## 9. The carousel bells (1:33 to 1:47)
-
-GAME (1:33.5 to 1:35.4), host: "You are at the carousel."
-
-GAME (1:35.5 to 1:38.9), host: "It turns slowly around you, and bells ride on it,"
-
-GAME (1:39.0 to 1:43.4), host: "ringing as they pass your left ear, then behind you, then your right."
-
-GAME (1:43.5 to 1:45.0), host: "Count them."
-
-GAME (1:45.1 to 1:47.0): [carousel bells circling]
-
-Picture: node `m_carousel`. The bells are a moving Sound_Light with a fading Trail. They cross the view while they
-are in front of the player.
-
-## 10. A lock opened by listening (1:47 to 2:03)
-
-ON SCREEN (1:47 to 1:49): **↑ Forward**, then (1:48.6 to 1:50) **Enter · Act**
-
-GAME (1:47.2 to 1:48.6), host: "The gate."
-
-(Cut inside the `m_gate` narration.)
-
-GAME (1:48.8 to 1:49.8): [low locked tone]
-
-GAME (1:49.9 to 1:53.0), host: "The little lock rings once. How many ride the carousel?"
-
-ON SCREEN (1:53 to 1:58): **Type · Enter**
-
-VO (1:53.2 to 1:56.5): "Type the answer, or hold to talk."
-
-Picture (1:53 to 1:57.5): the player clicks into the Say box ("No microphone? Type what you would say"), types
-"four" and presses Enter at 1:57.5. The box clears. The knob row stays in frame with "Hold to talk" unpressed; it is
-not used. The typed text is not echoed in the caption, and no sound plays while typing.
-
-GAME (1:57.6 to 1:58.7): [unlock chime] (the `unlock` cue; the tube glow rises once, the `lock_open` flourish)
-
-GAME (1:58.8 to 2:03.0), host: "Four. The lock rings four times, and the chain slides to the ground."
-
-## 11. The ending (2:03 to 2:10)
-
-GAME (2:03.2 to 2:06.2), host: "The gate opens onto the dark parking lot."
-
-(Cut inside the `end_maze_escape` narration.)
-
-GAME (2:06.5 to 2:09.5), host: "You are out of the fair. Turn the dial."
-
-Picture: the ending screen of the Maze.
-
-## 12. How Kiro built it (2:10 to 2:29)
-
-ON SCREEN (2:10 to 2:17): **Kiro spec: radio-visual-polish**
-
-VO (2:10.0 to 2:12.4): "Kiro built this view from a spec."
-
-VO (2:12.5 to 2:16.8): "Requirement nineteen became task twenty-four, with property tests for every motion."
-
-Picture: `requirements.md`, Requirement 19 "First_Person_View", then `tasks.md`, task 24 with its sub-tasks checked.
-
-ON SCREEN (2:17 to 2:24): **Hook: validate-world**
-
-VO (2:17.0 to 2:20.4): "A hook re-checks the story graph when a station file is saved."
-
-VO (2:20.5 to 2:23.6): "No dead ends. No room you can't reach."
-
-Picture: a save of `story/maze.json` fires the `validate-world` hook (`.kiro/hooks/validate-world.json`).
-
-ON SCREEN (2:24 to 2:29): **npm test**
-
-VO (2:24.0 to 2:27.0): "All seven hundred thirty-four tests pass."
-
-Picture: the terminal summary "Test Files 25 passed (25)" and "Tests 734 passed (734)".
-
-## 13. Close (2:29 to 2:37)
-
-Picture: the Credits dialog opened from the keyboard (Tab to "Credits", Enter). It shows the line "Based on Dead Air
-(La Hora Muerta) by the Dead Air team", the license and the synthetic voices.
-
-VO (2:29.0 to 2:32.0): "It's free software, and every voice is synthetic."
-
-End card (2:32 to 2:37), amber on black:
-
-- **Dead Air**
-- **Play: [LIVE URL]** (Replay Mode, no login)
-- **Code: github.com/hora-muerta/dead-air** (AGPL-3.0-or-later)
-- **Use headphones.**
-
-VO (2:32.2 to 2:35.0): "Play it in your browser at [LIVE URL, spoken]."
-
-VO (2:35.1 to 2:36.8): "Use headphones."
-
-Fade to black at 2:37.0.
-
----
-
-## VO lines for rendering (in order)
-
-Render each line as its own clip. File names are a suggestion; keep the clips outside the repository. vo-06b was
-added after vo-07 to vo-14 were numbered; the suffix keeps the other numbers stable.
-
-| # | Start | Line |
-|---|---|---|
-| vo-01 | 0:07.0 | This is Dead Air, a horror radio drama you play with your voice. |
-| vo-02 | 0:11.0 | It's made for blind and low-vision players. |
-| vo-03 | 0:14.0 | You can finish it with the screen off. |
-| vo-04 | 0:28.2 | The radio shows where you stand: a floor, a horizon, a light for each sound. |
-| vo-05 | 0:33.0 | No doorways yet. The host hasn't named any. |
-| vo-06 | 1:08.0 | Now the screen goes dark. Everything you need is in the sound. |
-| vo-06b | 1:53.2 | Type the answer, or hold to talk. |
-| vo-07 | 2:10.0 | Kiro built this view from a spec. |
-| vo-08 | 2:12.5 | Requirement nineteen became task twenty-four, with property tests for every motion. |
-| vo-09 | 2:17.0 | A hook re-checks the story graph when a station file is saved. |
-| vo-10 | 2:20.5 | No dead ends. No room you can't reach. |
-| vo-11 | 2:24.0 | All seven hundred thirty-four tests pass. |
-| vo-12 | 2:29.0 | It's free software, and every voice is synthetic. |
-| vo-13 | 2:32.2 | Play it in your browser at [LIVE URL, spoken]. |
-| vo-14 | 2:35.1 | Use headphones. |
-
-If a rendered line runs longer than its slot, shorten the words, not the gap to the next line. Keep the captions in
-step with any change.
-
-## Where each claim comes from
-
-| Claim | Evidence in the repository |
-|---|---|
-| Playable with the screen off; built for blind and low-vision players | `.kiro/steering/product.md`, `docs/front-contract.md` section 7 |
-| Doorways only for exits the audio has named | `.kiro/specs/radio-visual-polish/requirements.md` Requirement 19.5 and 19.7; `src/player/exits.ts` `knownExitsStep` |
-| Pan, walk, Sound_Lights and Trail | Requirement 19.8 to 19.13; `src/player/visualizer.ts`; `src/player/main.ts` |
-| Property tests for every motion | `tasks.md` task 24.6 (Property 13: Pan, Walk_Motion, Idle_Sway, Light_Flicker) and 24.7 (Property 8: Trail); `test/radio-visual.properties.test.ts` |
-| The bells lock opens by listening | `story/maze.json`: node `m_gate`, lock `bells`, exit `gate` (`requiresLock: "bells"`), answers "4" and "four bells"; `src/intent/answer.ts` turns "four" into "4"; `tools/e2e/play-all.mjs` plays the same path with the answer "four" |
-| The answer can be typed, or spoken with push-to-talk | `index.html` `#say-form` and `#btn-talk`; `src/player/i18n.ts` `sayLabel` ("No microphone? Type what you would say") and `talk` ("Hold to talk"); `src/player/main.ts` say-form submit handler sends the text through `resolveUtterance` to `step` |
-| A hook re-checks the story graph on save | `.kiro/hooks/validate-world.json`: PostFileSave on `story/*.json`, runs `npm run validate:world && npm run check:content && npm test` |
-| No dead ends, no unreachable room | `README.md` "How it works" (the validator); `src/engine/validate.ts` |
-| 734 tests pass | `npm test` at this build: 25 files, 734 tests (see `README.md` in this folder) |
-| Free software | `LICENSE` (AGPL-3.0-or-later), `NOTICE` |
-| Every voice is synthetic | `THIRD_PARTY.md`: host voices are ZONOS3-Mini with synthetic speaker references designed with VoxCPM2; the VO voice is Piper `en_US-joe-medium` |
-| Replay Mode, no login | `src/adapters/live-llm-mapper.ts` `liveGuideUrl()` returns null unless `VITE_GUIDE_URL` is set; `.kiro/steering/tech.md` |
-
-Note for the editor: the carousel narration says the bells pass the left ear first. The sound and the view follow
-the orbit in `src/engine/radar.ts`, which goes right first (open question logged in `docs/kiro-journal.md`, 2 Dec
-2026). The VO makes no claim about the direction, so the video is accurate either way.
+## Shot 20 (2:28.7 to 2:31.3)
+ON SCREEN: End card: "Dead Air" in amber on black. VO-14. The tail is silent.
+VO (2:28.9 to 2:29.8) [VO-14]: "Use headphones."

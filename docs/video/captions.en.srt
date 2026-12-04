@@ -1,240 +1,228 @@
 1
-00:00:00,500 --> 00:00:02,400
-[radio static]
+00:00:00,210 --> 00:00:01,745
+It turns slowly around you,
 
 2
-00:00:02,500 --> 00:00:06,500
-HOST: Three a.m. bulletin from XDAM,
-the dead hour.
-
-3
-00:00:07,000 --> 00:00:10,800
-This is Dead Air, a horror radio drama
-you play with your voice.
-
-4
-00:00:11,000 --> 00:00:13,800
-It's made for blind
-and low-vision players.
-
-5
-00:00:14,000 --> 00:00:17,000
-You can finish it with the screen off.
-
-6
-00:00:18,000 --> 00:00:19,400
-[static]
-
-7
-00:00:19,500 --> 00:00:22,900
-HOST: This is Dead Air,
-and you are on the sixth floor.
-
-8
-00:00:23,000 --> 00:00:24,800
-The lights are out.
-
-9
-00:00:25,000 --> 00:00:28,000
-Will you take the stairs,
-or knock on 6B?
-
-10
-00:00:28,200 --> 00:00:32,800
-The radio shows where you stand: a floor,
-a horizon, a light for each sound.
-
-11
-00:00:33,000 --> 00:00:35,800
-No doorways yet.
-The host hasn't named any.
-
-12
-00:00:36,500 --> 00:00:41,000
-Options. One: go down.
-Two: knock on six B.
-
-13
-00:00:43,000 --> 00:00:44,000
-[turn click]
-
-14
-00:00:44,100 --> 00:00:46,000
-Knock on six B.
-
-15
-00:00:47,000 --> 00:00:48,800
-[turn click] Go down.
-
-16
-00:00:49,000 --> 00:00:50,000
-[footsteps on stairs]
-
-17
-00:00:50,100 --> 00:00:51,500
-Fifth floor.
-
-18
-00:00:51,600 --> 00:00:55,400
-The elevator hums ahead and to your right,
-its doors half open.
-
-19
-00:00:55,500 --> 00:00:57,000
-Below you, footsteps.
-
-20
-00:00:57,200 --> 00:00:59,000
-[tuning static]
-
-21
-00:00:59,100 --> 00:01:02,500
-HOST: This is 94.7,
-and the fair is closed.
-
-22
-00:01:02,700 --> 00:01:03,700
-[footsteps, echoing]
-
-23
-00:01:03,800 --> 00:01:05,800
-Mirrors on every side.
-
-24
-00:01:06,000 --> 00:01:07,500
-Which way?
-
-25
-00:01:08,000 --> 00:01:11,800
-Now the screen goes dark.
-Everything you need is in the sound.
-
-26
-00:01:12,500 --> 00:01:15,000
-Turn slowly and listen to your steps.
-
-27
-00:01:15,100 --> 00:01:17,400
-A long echo means the way is open.
-
-28
-00:01:17,600 --> 00:01:22,000
-Options. One: go out. Two: the left path.
-Three: the right path.
-
-29
-00:01:22,100 --> 00:01:23,400
-[long echo]
-
-30
-00:01:23,500 --> 00:01:25,000
-The right path.
-
-31
-00:01:25,200 --> 00:01:27,000
-[footsteps]
-
-32
-00:01:27,500 --> 00:01:29,500
-Keep going toward the music.
-
-33
-00:01:30,000 --> 00:01:31,500
-Toward the music.
-
-34
-00:01:31,700 --> 00:01:33,000
-[footsteps, a music box waltz]
-
-35
-00:01:33,500 --> 00:01:35,400
-You are at the carousel.
-
-36
-00:01:35,500 --> 00:01:38,900
-It turns slowly around you,
+00:00:02,086 --> 00:00:03,304
 and bells ride on it,
 
-37
-00:01:39,000 --> 00:01:43,400
+3
+00:00:03,495 --> 00:00:05,347
 ringing as they pass your left ear,
+
+4
+00:00:05,737 --> 00:00:07,622
 then behind you, then your right.
 
-38
-00:01:43,500 --> 00:01:45,000
-Count them.
+5
+00:00:12,833 --> 00:00:16,618
+This is Dead Air, a horror radio
+drama you play with your voice.
 
-39
-00:01:45,100 --> 00:01:47,000
-[carousel bells circling]
+6
+00:00:16,944 --> 00:00:19,445
+It's made for blind and
+low-vision players.
 
-40
-00:01:47,200 --> 00:01:48,600
+7
+00:00:19,845 --> 00:00:21,745
+You can finish it with the screen off.
+
+8
+00:00:22,167 --> 00:00:26,515
+This is Dead Air, and you are on the
+sixth floor. The lights are out.
+
+9
+00:00:26,953 --> 00:00:29,513
+Will you take the stairs, or knock on 6B?
+
+10
+00:00:29,913 --> 00:00:31,463
+The radio paints what you hear:
+
+11
+00:00:31,801 --> 00:00:33,746
+a stairwell going down into the dark.
+
+12
+00:00:34,668 --> 00:00:39,428
+Fifth floor. The elevator hums ahead
+and to your right, its doors half open.
+
+13
+00:00:40,138 --> 00:00:42,634
+Fourth floor.
+The footsteps are above you now,
+
+14
+00:00:42,903 --> 00:00:45,271
+on the floor you just left.
+
+15
+00:00:46,114 --> 00:00:50,474
+Third floor. The emergency light buzzes
+like an insect trapped in glass.
+
+16
+00:00:50,920 --> 00:00:51,950
+Will you go down?
+
+17
+00:00:52,350 --> 00:00:55,172
+On the third floor,
+a lamp hangs and buzzes.
+
+18
+00:00:55,653 --> 00:00:57,503
+This is 94.7, and the fair is closed.
+
+19
+00:00:57,892 --> 00:00:59,300
+Mirrors on every side.
+
+20
+00:00:59,753 --> 00:01:00,553
+Which way?
+
+21
+00:01:00,945 --> 00:01:02,195
+Now the screen goes dark.
+
+22
+00:01:02,561 --> 00:01:04,361
+Everything you need is in the sound.
+
+23
+00:01:04,974 --> 00:01:07,321
+Turn slowly and listen to your steps.
+
+24
+00:01:07,753 --> 00:01:10,682
+Three.
+The right path
+
+25
+00:01:11,468 --> 00:01:12,388
+The right path
+
+26
+00:01:12,820 --> 00:01:14,656
+Keep going toward the music.
+
+27
+00:01:15,296 --> 00:01:16,388
+Toward the music
+
+28
+00:01:17,126 --> 00:01:18,326
+You are at the carousel.
+
+29
+00:01:23,770 --> 00:01:25,294
+The gate
+
+30
+00:01:25,961 --> 00:01:26,761
 The gate.
 
-41
-00:01:48,800 --> 00:01:49,800
-[low locked tone]
-
-42
-00:01:49,900 --> 00:01:53,000
+31
+00:01:27,229 --> 00:01:28,697
 The little lock rings once.
+
+32
+00:01:28,952 --> 00:01:30,525
 How many ride the carousel?
 
-43
-00:01:53,200 --> 00:01:56,500
+33
+00:01:30,925 --> 00:01:33,116
 Type the answer, or hold to talk.
 
-44
-00:01:57,600 --> 00:01:58,700
-[unlock chime]
+34
+00:01:36,656 --> 00:01:39,212
+Four.
+The lock rings four times,
 
-45
-00:01:58,800 --> 00:02:03,000
-Four. The lock rings four times,
+35
+00:01:39,444 --> 00:01:41,223
 and the chain slides to the ground.
 
-46
-00:02:03,200 --> 00:02:06,200
+36
+00:01:41,483 --> 00:01:43,621
 The gate opens onto the dark parking lot.
 
-47
-00:02:06,500 --> 00:02:09,500
+37
+00:01:44,053 --> 00:01:46,228
 You are out of the fair.
 Turn the dial.
 
-48
-00:02:10,000 --> 00:02:12,400
+38
+00:01:46,653 --> 00:01:48,871
+101.1.
+
+39
+00:01:49,439 --> 00:01:51,254
+You are inside the station now.
+
+40
+00:01:51,687 --> 00:01:54,641
+At the front desk, to your
+right, a phone is ringing.
+
+41
+00:01:55,426 --> 00:01:58,934
+The hallway is lined with framed
+photographs of the station's hosts,
+
+42
+00:01:59,081 --> 00:02:00,254
+one for every year.
+
+43
+00:02:00,687 --> 00:02:02,184
+Ahead, the red light.
+
+44
+00:02:02,584 --> 00:02:03,884
+A phone rings at the edge.
+
+45
+00:02:04,202 --> 00:02:05,946
+The ON AIR lamp waits ahead.
+
+46
+00:02:06,400 --> 00:02:08,112
 Kiro built this view from a spec.
 
-49
-00:02:12,500 --> 00:02:16,800
-Requirement 19 became task 24,
-with property tests for every motion.
+47
+00:02:08,512 --> 00:02:11,373
+Requirement twenty
+became task twenty-five,
 
-50
-00:02:17,000 --> 00:02:20,400
+48
+00:02:11,723 --> 00:02:12,827
+with property tests.
+
+49
+00:02:13,233 --> 00:02:16,576
 A hook re-checks the story graph
 when a station file is saved.
 
+50
+00:02:16,913 --> 00:02:19,350
+No dead ends.
+No room you can't reach.
+
 51
-00:02:20,500 --> 00:02:23,600
-No dead ends. No room you can't reach.
+00:02:19,767 --> 00:02:25,223
+Every test passes.
 
 52
-00:02:24,000 --> 00:02:27,000
-All 734 tests pass.
-
-53
-00:02:29,000 --> 00:02:32,000
+00:02:25,633 --> 00:02:28,563
 It's free software,
 and every voice is synthetic.
 
-54
-00:02:32,200 --> 00:02:35,000
-Play it in your browser at
-[LIVE URL]
-
-55
-00:02:35,100 --> 00:02:36,800
+53
+00:02:28,900 --> 00:02:29,792
 Use headphones.
+
