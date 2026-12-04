@@ -1,6 +1,6 @@
 # Demo video script: Dead Air
 Build: commit `40d66fe` on branch `spec/radio-visual-polish` (see `README.md` in this folder).
-Cut: **v6**. Total length: **2:24.8**. Target: under 2:25. Hard limit: 2:40.
+Cut: **v7**. Total length: **2:27.8**. Target: about 2:28. Hard limit: 2:32.
 How to read this script:
 - **VO** is the narrator, a synthetic voice (ZONOS3-Mini, `voices-new/narrator_en.wav`, whispered delivery with the controls `texture.deep` 2.0, `delivery.whisper` 3.0, `mood.tempo` 0.0, seed 1234 except VO-07 1236, VO-11 1235, VO-13 1237, VO-14 1236; no `atempo` on the voice).
 - **GAME** is real in-game audio from the recordings: the host (synthetic voice), system lines and the game's own sounds.
@@ -128,6 +128,9 @@ ON SCREEN: Card "How it was made" in amber serif over the game's static, six lin
 VO (2:14.1 to 2:17.3) [VO-15]: "Built with Kiro: four specs, five hooks,"
 VO (2:17.6 to 2:20.5) [VO-15]: "steering files, and two MCP servers."
 
-## Shot 21 (2:23.2 to 2:24.8)
+## Shot 21 (2:23.2 to 2:26.3)
+ON SCREEN: Card "Created by" in amber serif over the game's static, three lines: "Created by"; "Emigdio Zárate · Engineering · Master's in IT Engineering"; "Luis Daniel García · Design". 3.0 s, no narrator, no caption.
+
+## Shot 22 (2:26.3 to 2:27.8)
 ON SCREEN: End card: "Dead Air" in amber on black. VO-14.
-VO (2:23.4 to 2:24.3) [VO-14]: "Use headphones."
+VO (2:26.5 to 2:27.3) [VO-14]: "Use headphones."

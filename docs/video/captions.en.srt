@@ -235,6 +235,6 @@ Built with Kiro: four specs, five hooks,
 steering files, and two MCP servers.
 
 56
-00:02:23,437 --> 00:02:24,315
+00:02:26,451 --> 00:02:27,329
 Use headphones.
 

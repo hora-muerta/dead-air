@@ -1,11 +1,11 @@
 # Shot list: Dead Air demo video
-Build: commit `40d66fe` on `spec/radio-visual-polish`. Cut v6, total: **2:24.8**. Times match `script.md` and
+Build: commit `40d66fe` on `spec/radio-visual-polish`. Cut v7, total: **2:27.8**. Times match `script.md` and
 `captions.en.srt`.
 Sources: **Live** = screen recording of the game in the browser (1280x900). **Kiro** = the Kiro window. **Terminal** = a
 terminal window. **Edit** = made in the editor from material already recorded.
 Shots 16, 17 and 18 are black placeholders: each opens 0.10 s before its narrator line and closes at most 0.5 s after it.
 Replace each with the real recording of the same length. The narrator lines stay where they are. The times in this file are on the faster
-timeline (x1.15); the recordings are inserted at normal speed from `work/seg6/cut.mkv` and `mix-14.wav`, so a shot lasts 1.15 times its length here.
+timeline (x1.15); the recordings are inserted at normal speed from `work/seg7/cut.mkv` and `mix-14.wav`, so a shot lasts 1.15 times its length here.
 ## Shots
 | # | Start | End | On screen | Audio | Source | Action to capture |
 |---|---|---|---|---|---|---|
@@ -29,7 +29,8 @@ timeline (x1.15); the recordings are inserted at normal speed from `work/seg6/cu
 | 18 | 2:08.6 | 2:10.2 | Terminal (placeholder, black): the end of `npm test`, every test file and every test passing. | VO-11 | Terminal (to be recorded) | Run `npm test` in the clean clone. Show only the last lines. |
 | 19 | 2:10.2 | 2:13.9 | The Credits dialog (game audio is paused while it is open). VO-12. | VO-12 | Live (take C) | Tab to "Credits", Enter, Escape after the take. |
 | 20 | 2:13.9 | 2:23.2 | Card "How it was made" in amber serif over the game's static, six lines: Kiro (4 specs, 5 hooks, 7 steering files, 5 skills, 2 MCP servers); TypeScript, Web Audio, Canvas 2D, no runtime dependencies; Vitest and fast-check, 849 tests; voices ZONOS3-Mini and VoxCPM2, synthetic, rendered on one local GPU; free software, AGPL-3.0-or-later. VO-15 over it. | VO-15 | Edit |  |
-| 21 | 2:23.2 | 2:24.8 | End card: "Dead Air" in amber on black. VO-14. | VO-14 | Edit |  |
+| 21 | 2:23.2 | 2:26.3 | Card "Created by" in amber serif over the game's static, three lines: "Created by"; "Emigdio Zárate · Engineering · Master's in IT Engineering"; "Luis Daniel García · Design". 3.0 s, no narrator, no caption. | no narrator | Edit |  |
+| 22 | 2:26.3 | 2:27.8 | End card: "Dead Air" in amber on black. VO-14. | VO-14 | Edit |  |
 ## Pre-recording checklist
 
 Browser and page
