@@ -33,6 +33,8 @@ const ROOT = resolve(process.argv[2] ?? 'dist');
 const HOST = '127.0.0.1';
 const PORT = 4317;
 const ORIGIN = `http://${HOST}:${PORT}`;
+/** URL base the site is served under: '/' by default, '/dead-air/' for GitHub Pages (E2E_BASE). */
+const BASE = process.env.E2E_BASE ?? '/';
 /** Longest wait for one step, polled every POLL_MS. */
 const STEP_MS = 15_000;
 /** The Tower bulletin: the intro clip alone is about 8 s before the name line starts. */
@@ -155,7 +157,9 @@ const TYPES = {
 };
 const server = createServer(async (req, res) => {
   try {
-    const urlPath = decodeURIComponent(new URL(req.url ?? '/', ORIGIN).pathname);
+    const fullPath = decodeURIComponent(new URL(req.url ?? '/', ORIGIN).pathname);
+    if (!fullPath.startsWith(BASE)) throw new Error('outside base');
+    const urlPath = `/${fullPath.slice(BASE.length)}`;
     const file = resolve(ROOT, `.${urlPath === '/' ? '/index.html' : urlPath}`);
     if (!file.startsWith(ROOT + sep)) throw new Error('outside dist');
     const body = await readFile(file);
@@ -991,7 +995,7 @@ async function setup() {
 
 async function playTower() {
   stepName = 'open the page';
-  await page.send('Page.navigate', { url: `${ORIGIN}/` });
+  await page.send('Page.navigate', { url: `${ORIGIN}${BASE}` });
   if (!(await waitBoot())) throw new Error('the page did not load');
   await bootAttributesCheck();
   await motionCheck('Reduced motion: the Notice_Screen runs no animation or transition (emulated before it loaded)');
@@ -1190,7 +1194,7 @@ function browserChecks(final) {
   const perPhase = ['notice', 'tower', 'maze', 'booth', 'final'].map((ph) => `${ph} ${reqs.filter((r) => r.phase === ph).length}`).join(', ');
   const foreign = reqs.filter((r) => !r.url.startsWith('data:') && originOf(r.url) !== ORIGIN);
   const notGet = reqs.filter((r) => r.method !== 'GET');
-  const guide = reqs.filter((r) => pathOf(r.url).startsWith('/guide'));
+  const guide = reqs.filter((r) => pathOf(r.url).startsWith(`${BASE}guide`));
   const list = (rs) => (rs.length ? rs.slice(0, 5).map((r) => `${r.method} ${r.url}`).join(', ') : 'none');
   check("Network: no request to another origin in any Station's play-through, only GET, no live guide",
     ['tower', 'maze', 'booth'].every((st) => reqs.some((r) => r.phase === st)) && foreign.length === 0 && notGet.length === 0 && guide.length === 0,

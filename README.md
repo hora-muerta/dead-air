@@ -10,7 +10,7 @@ Built to be played with the screen off: blind and low-vision players can finish 
 Kiroween 2026 entry, Costume Contest category. **Use headphones.**
 
 ## Play
-- Live: _URL pending (public VPS, Replay Mode, no login)._
+- Live: https://hora-muerta.github.io/dead-air/ (Replay Mode, no login)
 - Local: `npm ci && npm run dev`, then open the printed URL in Chrome or Edge.
 
 | Action | Voice (en / es) | Keyboard | Touch |

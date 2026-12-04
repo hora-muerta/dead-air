@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 
 // COOP/COEP headers enable multi-threaded WASM for the optional Whisper layer.
 export default defineConfig({
+  // GitHub Pages serves the site under /dead-air/. Local dev and deploy/ stay at '/'.
+  base: process.env.DEAD_AIR_BASE ?? '/',
   server: {
     port: 5173,
     strictPort: true,
